@@ -1,0 +1,98 @@
+name: Reusable — Publish HTML Game to Staging
+
+on:
+  workflow_call:
+    inputs:
+      game_id:
+        description: 'URL slug for the game (defaults to repository name)'
+        required: false
+        type: string
+        default: ''
+      dist_dir:
+        description: 'Path to the built static HTML directory inside the caller repo'
+        required: true
+        type: string
+      build_cmd:
+        description: 'Optional shell command to build the game before publishing (e.g. npm ci && npm run build)'
+        required: false
+        type: string
+        default: ''
+      title:
+        description: 'Optional display title (defaults to prettified game_id)'
+        required: false
+        type: string
+        default: ''
+      thumbnail:
+        description: 'Optional thumbnail path relative to dist_dir (auto-detected if omitted)'
+        required: false
+        type: string
+        default: ''
+      is_wip:
+        description: 'Publish to /<game_id>/wip/ without overwriting the stable staging build'
+        required: false
+        type: boolean
+        default: false
+      node_version:
+        description: 'Node.js version'
+        required: false
+        type: string
+        default: '22'
+    secrets:
+      STAGING_TOKEN:
+        description: 'Fine-grained PAT with Contents: Read & Write on Kaksaveksaka/bluhook-staging'
+        required: true
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout game repository
+        uses: actions/checkout@v4
+        with:
+          path: game-src
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ inputs.node_version }}
+
+      - name: Build game (if build_cmd provided)
+        if: ${{ inputs.build_cmd != '' }}
+        working-directory: game-src
+        run: ${{ inputs.build_cmd }}
+
+      - name: Checkout staging hub
+        uses: actions/checkout@v4
+        with:
+          repository: Kaksaveksaka/bluhook-staging
+          ref: main
+          token: ${{ secrets.STAGING_TOKEN }}
+          path: hub
+
+      - name: Register and copy game build into hub
+        env:
+          GAME_ID: ${{ inputs.game_id }}
+          GAME_DIST_DIR: ${{ inputs.dist_dir }}
+          GAME_TITLE: ${{ inputs.title }}
+          GAME_THUMBNAIL: ${{ inputs.thumbnail }}
+          GAME_IS_WIP: ${{ inputs.is_wip }}
+          CALLER_REPO: ${{ github.repository }}
+          CALLER_BRANCH: ${{ github.ref_name }}
+          CALLER_SHA: ${{ github.sha }}
+        run: node hub/scripts/register-game.mjs
+
+      - name: Commit and push updated staging build
+        working-directory: hub
+        run: |
+          git config user.name "bluhook-staging-bot"
+          git config user.email "staging-bot@thebluhook.com"
+          git add site/
+          if git diff --cached --quiet; then
+            echo "No staging changes to publish."
+            exit 0
+          fi
+          SLUG="${{ inputs.game_id || github.event.repository.name }}"
+          TAG="${{ inputs.is_wip && 'wip' || 'staging' }}"
+          git commit -m "stage(${SLUG}): update ${TAG} from ${GITHUB_REPOSITORY}@${GITHUB_SHA::7}"
+          git pull --rebase origin main
+          git push origin main

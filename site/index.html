@@ -1,0 +1,156 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow">
+  <title>Bluhook — Staging Library</title>
+  <style>
+    :root {
+      --bg: #fff9ed;
+      --card: #fffdf7;
+      --ink: #160b83;
+      --muted: #76668a;
+      --yellow: #ffea3d;
+      --lavender: #e8e3f4;
+      --pink: #ff356c;
+      --border: #d7ccdf;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; background: var(--bg); color: var(--ink); font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; }
+    .wrap { max-width: 1080px; margin: 0 auto; padding: 28px 20px 56px; }
+    header {
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 14px;
+      padding-bottom: 18px; border-bottom: 2px solid var(--border); margin-bottom: 22px;
+    }
+    h1 { margin: 0; font-size: 26px; letter-spacing: -0.4px; }
+    .sub { margin: 4px 0 0; font-size: 13px; color: var(--muted); }
+    .search {
+      padding: 9px 13px; width: min(280px, 100%); font-size: 14px; color: var(--ink);
+      background: var(--card); border: 2px solid var(--ink); border-radius: 11px; outline: none;
+    }
+    .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 18px; }
+    .card {
+      display: flex; flex-direction: column; overflow: hidden;
+      background: var(--card); border: 2px solid var(--ink); border-radius: 16px;
+      box-shadow: 0 4px 0 var(--ink); text-decoration: none; color: inherit;
+      transition: transform .1s, box-shadow .1s;
+    }
+    .card:hover { transform: translateY(-2px); box-shadow: 0 6px 0 var(--ink); }
+    .thumb-wrap {
+      aspect-ratio: 16 / 10; background: var(--lavender); border-bottom: 2px solid var(--ink);
+      display: grid; place-items: center; overflow: hidden; position: relative;
+    }
+    .thumb-wrap img { width: 100%; height: 100%; object-fit: cover; display: block; }
+    .thumb-wrap img.icon-thumb { width: 64px; height: 64px; object-fit: contain; }
+    .monogram { font-size: 40px; font-weight: 800; color: var(--ink); opacity: .75; }
+    .body { padding: 12px 14px; display: flex; flex-direction: column; gap: 6px; }
+    .row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+    .title { margin: 0; font-size: 16px; font-weight: 800; }
+    .meta { font-size: 11.5px; color: var(--muted); }
+    .wip-link {
+      font-size: 11px; font-weight: 800; text-decoration: none; color: var(--ink);
+      background: var(--yellow); border: 1.5px solid var(--ink); border-radius: 999px;
+      padding: 2px 9px; white-space: nowrap;
+    }
+    .wip-link:hover { background: #fff176; }
+    .empty { grid-column: 1 / -1; padding: 40px; text-align: center; color: var(--muted); border: 2px dashed var(--border); border-radius: 16px; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <div>
+        <h1>Bluhook Staging</h1>
+        <p class="sub">Internal HTML game builds · staging.thebluhook.com</p>
+      </div>
+      <input id="q" class="search" type="search" placeholder="Filter games…" aria-label="Filter games">
+    </header>
+    <main id="grid" class="grid" aria-live="polite"></main>
+  </div>
+  <script type="module">
+    const grid = document.getElementById('grid');
+    const search = document.getElementById('q');
+    let games = [];
+
+    function timeAgo(iso) {
+      if (!iso) return '';
+      const mins = Math.max(0, Math.round((Date.now() - new Date(iso).getTime()) / 60000));
+      if (mins < 1) return 'just now';
+      if (mins < 60) return `${mins}m ago`;
+      const hrs = Math.round(mins / 60);
+      if (hrs < 48) return `${hrs}h ago`;
+      return new Date(iso).toLocaleDateString();
+    }
+
+    function render() {
+      const term = search.value.trim().toLowerCase();
+      const list = games.filter(g => !term || `${g.title} ${g.id}`.toLowerCase().includes(term));
+      if (!list.length) {
+        grid.innerHTML = '<div class="empty">No staged games yet. Push a game repo to publish it here.</div>';
+        return;
+      }
+      grid.replaceChildren(...list.map(g => {
+        const card = document.createElement('div');
+        card.className = 'card';
+        const thumbLink = document.createElement('a');
+        thumbLink.href = g.url;
+        thumbLink.className = 'thumb-wrap';
+        if (g.thumbnail) {
+          const img = document.createElement('img');
+          img.src = g.thumbnail;
+          img.alt = g.title;
+          if (g.thumbnail.endsWith('.svg')) img.className = 'icon-thumb';
+          thumbLink.append(img);
+        } else {
+          const mono = document.createElement('span');
+          mono.className = 'monogram';
+          mono.textContent = (g.title || g.id).slice(0, 2).toUpperCase();
+          thumbLink.append(mono);
+        }
+
+        const body = document.createElement('div');
+        body.className = 'body';
+        const row = document.createElement('div');
+        row.className = 'row';
+
+        const titleLink = document.createElement('a');
+        titleLink.href = g.url;
+        titleLink.className = 'title';
+        titleLink.style.textDecoration = 'none';
+        titleLink.style.color = 'inherit';
+        titleLink.textContent = g.title || g.id;
+        row.append(titleLink);
+
+        if (g.wipUrl) {
+          const wip = document.createElement('a');
+          wip.href = g.wipUrl;
+          wip.className = 'wip-link';
+          wip.textContent = 'WIP';
+          wip.title = `Open WIP build (${g.wipSha || 'latest'})`;
+          row.append(wip);
+        }
+
+        const meta = document.createElement('div');
+        meta.className = 'meta';
+        meta.textContent = [g.branch, g.sha, timeAgo(g.updatedAt)].filter(Boolean).join(' · ');
+
+        body.append(row, meta);
+        card.append(thumbLink, body);
+        return card;
+      }));
+    }
+
+    search.addEventListener('input', render);
+
+    try {
+      const res = await fetch('./games.json', {cache: 'no-store'});
+      const data = await res.json();
+      games = data.games || [];
+      render();
+    } catch {
+      grid.innerHTML = '<div class="empty">Waiting for first staged game…</div>';
+    }
+  </script>
+</body>
+</html>

@@ -1,0 +1,15 @@
+{
+  "games": [
+    {
+      "id": "arrow-escape",
+      "title": "Arrow Escape",
+      "repo": "Kaksaveksaka/arrow-escape-TBH",
+      "updatedAt": "2026-12-01T09:19:19.686Z",
+      "url": "./arrow-escape/",
+      "branch": "develop",
+      "sha": "c2ccd92",
+      "thumbnail": "./arrow-escape/assets/favicon.svg"
+    }
+  ],
+  "updatedAt": "2026-12-01T09:19:19.686Z"
+}
