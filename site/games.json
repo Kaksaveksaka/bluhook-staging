@@ -4,12 +4,15 @@
       "id": "arrow-escape",
       "title": "Arrow Escape",
       "repo": "Kaksaveksaka/arrow-escape-TBH",
-      "updatedAt": "2026-12-01T09:45:50.530Z",
+      "updatedAt": "2026-12-02T14:32:14.861Z",
       "url": "./arrow-escape/",
       "branch": "develop",
       "sha": "ff22926",
-      "thumbnail": "./arrow-escape/assets/favicon.svg"
+      "thumbnail": "./arrow-escape/assets/favicon.svg",
+      "wipUrl": "./arrow-escape/wip/",
+      "wipSha": "02d2eb0",
+      "wipUpdatedAt": "2026-12-02T14:32:14.861Z"
     }
   ],
-  "updatedAt": "2026-12-01T09:45:50.530Z"
+  "updatedAt": "2026-12-02T14:32:14.861Z"
 }

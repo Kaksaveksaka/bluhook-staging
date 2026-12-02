@@ -1,0 +1,191 @@
+import {LevelDraft,generateForTarget} from './editor-model.js';
+import {shapeContains,SHAPE_META} from './generator.js';
+import {analyzeLevel,dependencyGraph} from './analysis.js';
+import {customDocument,newCustomId,saveCustomLevel,loadCustomLevels,readCustomDocument,exportCustomDocument} from './custom-levels.js';
+import {generateLevel} from './levels.js';
+import {PuzzleState,key,direction,availableArrows} from './engine.js';
+import {BoardRenderer,el,toPoint,roundedPath,headPoints,COLORS} from './renderer.js';
+import {loadProgress} from './storage.js';
+
+const E=id=>document.getElementById(id),editSVG=E('editor-board');
+let draft=new LevelDraft(),draftId=newCustomId(),tool='paint',stroke=null,ghost=[],metrics=null,solvingStep=0,generating=false,saveTimer;
+let previewState,previewBusy=false;
+const previewRenderer=new BoardRenderer(E('preview-board'));
+const editorReduced=()=>loadProgress().reducedMotion||matchMedia('(prefers-reduced-motion: reduce)').matches;
+function notice(text){E('editor-message').textContent=text;}
+function documentValue(){return customDocument(draft.snapshot(),{id:draftId,name:E('level-name').value||'My puzzle',targetDifficulty:E('target-difficulty').value});}
+function autoSave(){clearTimeout(saveTimer);saveTimer=setTimeout(()=>save(false),350);}
+function savedOptions(){
+  const selected=E('saved-levels').value;E('saved-levels').replaceChildren(new Option('Choose a saved draft',''));
+  for(const doc of loadCustomLevels())E('saved-levels').append(new Option(doc.name,doc.id));E('saved-levels').value=selected;
+}
+function save(explicit=true){
+  const ok=saveCustomLevel(documentValue());E('save-status').textContent=ok?'Draft saved in this browser.':'Browser storage is unavailable. Export JSON to keep your work.';
+  savedOptions();E('saved-levels').value=draftId;if(explicit)notice(ok?'Draft saved.':'Could not save in this browser. Export JSON instead.');return ok;
+}
+function loadDocument(doc){
+  clearTimeout(saveTimer);draft=new LevelDraft(doc);draftId=doc.id;E('level-name').value=doc.name;E('target-difficulty').value=doc.targetDifficulty||'Normal';E('columns').value=draft.cols;E('rows').value=draft.rows;solvingStep=0;refresh();
+}
+function renderEditorArrow(arrow,{removed=false,ready=false,temporary=false}={}){
+  const points=arrow.cells.map(toPoint),d=roundedPath(points),g=el('g',{class:`editor-arrow${removed?' removed':''}${ready?' ready':''}${temporary?' editor-ghost':''}`,'aria-hidden':'true'});
+  g.append(el('path',{d,class:'arrow-outline'}),el('path',{d,class:'arrow-color',stroke:COLORS[arrow.color]}),el('polygon',{points:headPoints(points.at(-1),direction(arrow)),class:'arrow-head',fill:COLORS[arrow.color]}));return g;
+}
+function renderCanvas(){
+  const width=(draft.cols-1)*34+56,height=(draft.rows-1)*34+56;editSVG.setAttribute('viewBox',`0 0 ${width} ${height}`);editSVG.style.setProperty('--grid-width',`${draft.cols*24}px`);editSVG.style.setProperty('--grid-ratio',`${width}/${height}`);
+  const allowed=new Set(draft.mask.map(key)),fragment=document.createDocumentFragment();
+  for(let y=0;y<draft.rows;y++)for(let x=0;x<draft.cols;x++){
+    const [cx,cy]=toPoint([x,y]);fragment.append(el('rect',{x:cx-15,y:cy-15,width:30,height:30,rx:4,class:`editor-cell${allowed.has(`${x},${y}`)?' in-layout':''}`}));
+    if(allowed.has(`${x},${y}`))fragment.append(el('circle',{cx,cy,r:1.6,class:'editor-grid-dot'}));
+  }
+  const removed=new Set(metrics?.solvable?metrics.order.slice(0,solvingStep):[]),remaining=draft.arrows.filter(a=>!removed.has(a.id));
+  const safe=new Set(metrics?.solvable?availableArrows(remaining,draft.cols,draft.rows).map(a=>a.id):[]);
+  for(const arrow of draft.arrows)fragment.append(renderEditorArrow(arrow,{removed:removed.has(arrow.id),ready:safe.has(arrow.id)}));
+  if(ghost.length>1)fragment.append(renderEditorArrow({cells:ghost,color:draft.arrows.length%3},{temporary:true}));
+  editSVG.replaceChildren(fragment);E('layout-count').textContent=`${draft.cols} × ${draft.rows} · ${draft.mask.length} cells`;
+}
+function renderChart(){
+  const chart=E('choice-chart');chart.replaceChildren();if(!metrics?.solvable)return;
+  const max=Math.max(1,...metrics.traces.flatMap(t=>t.choices)),n=draft.arrows.length;
+  for(const value of [0,Math.ceil(max/2),max]){
+    const y=115-value/max*100;chart.append(el('line',{x1:24,x2:274,y1:y,y2:y,stroke:'#e5daee','stroke-width':1}));
+    const label=el('text',{x:18,y:y+3,fill:'#9983a8','font-size':8,'text-anchor':'end'});label.textContent=value;chart.append(label);
+  }
+  metrics.traces.forEach((trace,index)=>chart.append(el('polyline',{points:trace.choices.map((c,i)=>`${24+i/n*250},${115-c/max*100}`).join(' '),fill:'none',stroke:['#272376','#ff6588','#baa3d7'][index],'stroke-width':index?1.5:2,opacity:index?.65:1})));
+  chart.setAttribute('aria-label',`Safe move counts after each move. Opening ${metrics.openingChoices}; dependency depth ${metrics.dependencyDepth}; largest unlock ${metrics.maxUnlock}.`);
+}
+function refresh({saveAfter=false}={}){
+  E('columns').value=draft.cols;E('rows').value=draft.rows;
+  for(const control of document.querySelectorAll('.controls input,.controls select,.controls button'))control.disabled=generating;
+  metrics=analyzeLevel({...draft.snapshot(),seed:17});solvingStep=Math.min(solvingStep,draft.arrows.length);
+  E('measured-difficulty').textContent=metrics.solvable?`${metrics.difficulty} · ${metrics.score}/100`:draft.arrows.length?'Needs a little work':'No arrows yet';
+  E('target-match').textContent=metrics.solvable?`Target: ${E('target-difficulty').value}. Measured: ${metrics.difficulty}.${metrics.difficulty===E('target-difficulty').value?' Target matched.':' This arrangement does not meet the target yet.'}`:'Draw a layout and fill it with arrows, or draw your paths by hand.';
+  E('validation-errors').textContent=metrics.solvable?'':metrics.errors.join(' ');
+  const fields={score:metrics.solvable?`${metrics.score}/100`:'—',count:metrics.solvable?`${metrics.arrows} / ${metrics.turns}`:'—',opening:metrics.solvable?`${metrics.openingChoices} / ${metrics.arrows}`:'—',depth:metrics.solvable?metrics.dependencyDepth:'—',fill:metrics.solvable?`${Math.round(metrics.coverage*100)}%`:'—',unlock:metrics.solvable?metrics.maxUnlock:'—'};
+  for(const [id,value] of Object.entries(fields))E(`metric-${id}`).textContent=value;
+  E('solve-step').disabled=!metrics.solvable||generating;E('solve-step').max=draft.arrows.length;E('solve-step').value=solvingStep;
+  E('step-summary').textContent=metrics.solvable?`Move ${solvingStep} of ${draft.arrows.length} · ${metrics.choices[solvingStep]} safe arrow${metrics.choices[solvingStep]===1?'':'s'} available.`:'No solution to preview yet.';
+  E('choice-summary').textContent=metrics.solvable?`Average choices: early ${metrics.earlyChoices}, middle ${metrics.middleChoices}, late ${metrics.lateChoices}. Forced decisions: ${Math.round(metrics.forcedFraction*100)}%.` :'';
+  for(const id of ['test-play','play-in-game','export-level'])E(id).disabled=!metrics.solvable||generating;
+  E('play-in-game').hidden=location.protocol==='file:';
+  E('undo-edit').disabled=generating||!draft.undoStack.length;E('redo-edit').disabled=generating||!draft.redoStack.length;
+  renderCanvas();renderChart();if(saveAfter)autoSave();
+}
+function cellAt(event){
+  const r=editSVG.getBoundingClientRect(),w=(draft.cols-1)*34+56,h=(draft.rows-1)*34+56;
+  if(!r.width||!r.height)return null;
+  const cell=[Math.round(((event.clientX-r.left)/r.width*w-28)/34),Math.round(((event.clientY-r.top)/r.height*h-28)/34)];
+  return cell[0]>=0&&cell[1]>=0&&cell[0]<draft.cols&&cell[1]<draft.rows?cell:null;
+}
+function walkBetween(a,b){const cells=[];let [x,y]=a;while(x!==b[0]||y!==b[1]){if(x!==b[0])x+=Math.sign(b[0]-x);else y+=Math.sign(b[1]-y);cells.push([x,y]);}return cells;}
+function changeStroke(cell){
+  if(!cell||!stroke)return;const cells=stroke.last?walkBetween(stroke.last,cell):[cell];stroke.last=cell;
+  if(tool==='paint'||tool==='erase')draft.paint(cells,tool==='paint');
+  else if(tool==='remove')for(const c of cells)draft.removeArrowAt(c);
+  else{
+    const allowed=new Set(draft.mask.map(key)),occupied=new Set(draft.arrows.flatMap(a=>a.cells.map(key)));
+    for(const c of cells){
+      if(ghost.length>1&&key(c)===key(ghost.at(-2))){ghost.pop();continue;}
+      if(!allowed.has(key(c))||occupied.has(key(c))||ghost.some(p=>key(p)===key(c)))continue;
+      if(ghost.length&&Math.abs(c[0]-ghost.at(-1)[0])+Math.abs(c[1]-ghost.at(-1)[1])!==1)continue;ghost.push(c);
+    }
+  }
+  renderCanvas();
+}
+editSVG.addEventListener('pointerdown',event=>{
+  if(generating||event.button>0)return;const cell=cellAt(event);if(!cell)return;
+  draft.checkpoint();solvingStep=0;ghost=[];stroke={last:null,pointer:event.pointerId};editSVG.setPointerCapture?.(event.pointerId);event.preventDefault();changeStroke(cell);
+});
+editSVG.addEventListener('pointermove',event=>{if(stroke?.pointer===event.pointerId){event.preventDefault();changeStroke(cellAt(event));}});
+function endStroke(event){
+  if(!stroke||event.pointerId!==stroke.pointer)return;
+  if(tool==='arrow'&&ghost.length){try{draft.addArrow(ghost);notice('Arrow added. Check its blockers and the move profile.');}catch(error){notice(error.message);}}
+  if(editSVG.hasPointerCapture?.(event.pointerId))editSVG.releasePointerCapture(event.pointerId);stroke=null;ghost=[];refresh({saveAfter:true});
+}
+for(const event of ['pointerup','pointercancel'])editSVG.addEventListener(event,endStroke);
+window.addEventListener('pointerup',endStroke);
+for(const button of document.querySelectorAll('[data-tool]'))button.onclick=()=>{
+  if(generating)return;tool=button.dataset.tool;for(const b of document.querySelectorAll('[data-tool]'))b.setAttribute('aria-pressed',String(b===button));
+};
+E('apply-template').onclick=()=>{
+  if(generating)return;draft.checkpoint();draft.mask=[];draft.arrows=[];
+  const template=E('template').value,meta=SHAPE_META[template];
+  for(let y=0;y<draft.rows;y++)for(let x=0;x<draft.cols;x++)if(shapeContains(template,x/(draft.cols-1),y/(draft.rows-1)))draft.mask.push([x,y]);
+  solvingStep=0;refresh({saveAfter:true});
+  notice(meta&&(draft.cols<meta.minCols||draft.rows<meta.minRows)?`Layout applied. Tip: ${meta.label} looks clearest at ${meta.minCols}×${meta.minRows} or larger.`:'Layout applied. Draw arrows or fill it automatically.');
+};
+E('resize').onclick=()=>{
+  const cols=Number(E('columns').value),rows=Number(E('rows').value);
+  if(!Number.isInteger(cols)||!Number.isInteger(rows)||cols<2||rows<2||cols>48||rows>48){notice('Use 2–48 columns and rows.');return;}
+  if(generating)return;draft.checkpoint();draft.resize(cols,rows);solvingStep=0;refresh({saveAfter:true});
+};
+E('generate-arrows').onclick=async()=>{
+  if(generating)return;if(draft.mask.length<2){notice('Draw at least two adjacent layout cells first.');return;}
+  const difficulty=E('target-difficulty').value,tier=['Easy','Normal','Hard','Very Hard','Extreme'].indexOf(difficulty);
+  generating=true;E('generate-arrows').disabled=true;refresh();
+  try{
+    const result=await generateForTarget({cols:draft.cols,rows:draft.rows,shape:'custom',difficulty,seed:Math.floor(Math.random()*10000000),maxLength:[30,34,38,42,44][tier],minLength:[8,10,12,14,16][tier],minRun:2,maxRun:9,straightBias:.7,bendBias:2.5,braided:true,rootBudget:[8,5,3,2,1][tier],chainStrength:[.15,.5,.85,1,1][tier],sustainChain:true,dependencyBias:[0,3,8,14,20][tier]},draft.mask,{onProgress:(n,total)=>notice(`Trying arrangement ${n} of ${total}…`)});
+    draft.checkpoint();draft.arrows=result.level.arrows;solvingStep=0;
+    notice(result.metrics.coverage<.97?'Some drawn cells cannot join an arrow. Connect isolated cells for a fuller board.':result.targetMatched?'A solvable arrangement matches your target. Step through it or test play.':`Closest arrangement measures ${result.metrics.difficulty}, not ${difficulty}. Try another arrangement, change the layout, or draw more dependencies by hand.`);
+  }catch(error){notice(error.message);}finally{generating=false;E('generate-arrows').disabled=false;refresh({saveAfter:true});}
+};
+E('undo-edit').onclick=()=>{if(draft.undo()){solvingStep=0;refresh({saveAfter:true});}};
+E('redo-edit').onclick=()=>{if(draft.redo()){solvingStep=0;refresh({saveAfter:true});}};
+E('clear-layout').onclick=()=>{if(generating)return;draft.checkpoint();draft.mask=[];draft.arrows=[];solvingStep=0;refresh({saveAfter:true});};
+E('new-draft').onclick=()=>{if(generating)return;save(false);loadDocument(customDocument({cols:12,rows:14,mask:[],arrows:[]},{name:'My puzzle'}));notice('A blank canvas. Draw a layout or apply a template.');};
+E('copy-campaign').onclick=()=>{
+  if(generating)return;try{const n=Number(E('campaign-source').value),level=generateLevel(n);save(false);loadDocument(customDocument(level,{name:`Level ${n} variation`,targetDifficulty:level.difficulty}));notice(`Copied level ${n}. Campaign progress is unchanged.`);}catch(error){notice(error.message);}
+};
+E('save-draft').onclick=()=>save();E('load-draft').onclick=()=>{if(generating)return;const doc=loadCustomLevels().find(x=>x.id===E('saved-levels').value);if(doc){save(false);loadDocument(doc);notice('Draft loaded.');}};
+E('level-name').oninput=autoSave;E('target-difficulty').onchange=()=>{if(!generating)refresh({saveAfter:true});};
+E('solve-step').oninput=()=>{solvingStep=Number(E('solve-step').value);refresh();};
+function exportFile(text,name){const url=URL.createObjectURL(new Blob([text],{type:'application/json'})),a=document.createElement('a');a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);}
+E('export-level').onclick=()=>{try{const doc=documentValue();exportFile(exportCustomDocument(doc),`${doc.name.replace(/[^a-z0-9]+/gi,'-').toLowerCase()||'puzzle'}.json`);notice('Validated level exported.');}catch(error){notice(error.message);}};
+E('import-level').onchange=async()=>{
+  const file=E('import-level').files?.[0];if(!file||generating)return;
+  try{if(file.size>2000000)throw new Error('Use a JSON file smaller than 2 MB.');const doc=readCustomDocument(await file.text());save(false);loadDocument(doc);save(false);notice('Imported. Check the inspector before testing.');}catch(error){notice(`Import failed: ${error.message}`);}finally{E('import-level').value='';}
+};
+E('play-in-game').onclick=()=>{if(metrics.solvable&&save(false))location.href=`./?custom=${encodeURIComponent(draftId)}`;};
+const previewInFlight=new Set(),previewEscapePromises=new Map();
+function updatePreview(){
+  E('preview-hearts').replaceChildren();for(let i=0;i<3;i++){const heart=el('svg',{viewBox:'0 0 32 30',class:`heart${i>=previewState.hearts?' empty':''}`});heart.append(el('use',{href:'#i-heart'}));E('preview-hearts').append(heart);}
+  const busy=previewInFlight.size>0;
+  E('close-preview').disabled=busy;E('preview-reset').disabled=busy;E('preview-hint').disabled=busy||!previewState.hints||previewState.won||previewState.lost;
+}
+function resetPreview(){previewInFlight.clear();previewEscapePromises.clear();previewState=new PuzzleState({...draft.snapshot(),number:0,custom:true,difficulty:metrics.difficulty});previewRenderer.render(previewState);E('preview-status').textContent='Tap an arrow. Drag or pinch to explore.';updatePreview();}
+E('test-play').onclick=()=>{if(!metrics.solvable)return;resetPreview();E('preview-modal').showModal();};
+async function testArrow(id){
+  if(previewInFlight.has(id)||previewState.won||previewState.lost)return;const result=previewState.attempt(id);if(!['blocked','escaped'].includes(result.type))return;
+  previewInFlight.add(id);updatePreview();
+  if(result.type==='blocked'){
+    await previewRenderer.blocked(id,result.blocker,editorReduced(),()=>{updatePreview();E('preview-status').textContent='Blocked. Clear the arrow ahead first.';});
+    previewInFlight.delete(id);
+    if(previewState.lost)E('preview-status').textContent='Three hearts used. Restart the test to try again.';
+    updatePreview();
+    return;
+  }
+  const p=previewRenderer.escape(result.arrow,editorReduced());
+  previewEscapePromises.set(id,p);
+  await p;
+  previewEscapePromises.delete(id);
+  previewInFlight.delete(id);
+  if(previewState.won){
+    if(previewEscapePromises.size>0)await Promise.all(previewEscapePromises.values());
+    await previewRenderer.complete(editorReduced());E('preview-status').textContent='Every arrow free. Your puzzle is solved.';
+  }
+  else if(result.type==='escaped')E('preview-status').textContent=`${previewState.remaining.length} arrows remain · ${availableArrows(previewState.remaining,draft.cols,draft.rows).length} safe moves.`;
+  updatePreview();
+}
+E('preview-board').addEventListener('click',event=>{const group=event.target.closest('.arrow-piece');if(group)testArrow(Number(group.dataset.id));});
+E('preview-board').addEventListener('keydown',event=>{const group=event.target.closest('.arrow-piece');if(group&&['Enter',' '].includes(event.key)){event.preventDefault();testArrow(Number(group.dataset.id));}});
+E('preview-hint').onclick=()=>{const arrow=previewState.hint();if(arrow)previewRenderer.highlight(arrow.id);updatePreview();};
+E('preview-reset').onclick=resetPreview;E('preview-fit').onclick=()=>previewRenderer.fit();E('close-preview').onclick=()=>{if(!previewInFlight.size)E('preview-modal').close();};
+E('preview-modal').addEventListener('cancel',event=>{if(previewInFlight.size)event.preventDefault();});
+document.addEventListener('keydown',event=>{
+  if(generating||E('preview-modal').open||['INPUT','SELECT','TEXTAREA'].includes(event.target.tagName))return;
+  if((event.ctrlKey||event.metaKey)&&event.key.toLowerCase()==='z'){event.preventDefault();(event.shiftKey?E('redo-edit'):E('undo-edit')).click();}
+  else if(['1','2','3','4'].includes(event.key))document.querySelector(`[data-tool="${['paint','erase','arrow','remove'][Number(event.key)-1]}"]`).click();
+});
+const query=new URLSearchParams(location.search),saved=loadCustomLevels();savedOptions();
+if(query.has('source')){try{const n=Number(query.get('source')),level=generateLevel(n);loadDocument(customDocument(level,{name:`Level ${n} variation`,targetDifficulty:level.difficulty}));}catch{refresh();}}
+else if(query.has('draft')&&saved.some(d=>d.id===query.get('draft')))loadDocument(saved.find(d=>d.id===query.get('draft')));
+else refresh();

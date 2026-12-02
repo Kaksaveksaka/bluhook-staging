@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Arrow Escape — Level Workshop</title><link rel="icon" href="assets/favicon.svg" type="image/svg+xml"><link rel="stylesheet" href="styles.css"><link rel="stylesheet" href="editor.css"></head>
+<body class="editor-page"><svg class="icon-library" aria-hidden="true" xmlns="http://www.w3.org/2000/svg"><defs>
+  <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M4 12h15M13 5l7 7-7 7"/></symbol>
+  <symbol id="i-grid" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></symbol>
+  <symbol id="i-settings" viewBox="0 0 24 24"><path fill-rule="evenodd" d="M19.76,8.79L20.23,10.30L22.62,10.06L22.62,13.94L20.23,13.70L19.76,15.21L19.76,15.21L19.02,16.61L20.88,18.14L18.14,20.88L16.61,19.02L15.21,19.76L15.21,19.76L13.70,20.23L13.94,22.62L10.06,22.62L10.30,20.23L8.79,19.76L8.79,19.76L7.39,19.02L5.86,20.88L3.12,18.14L4.98,16.61L4.24,15.21L4.24,15.21L3.77,13.70L1.38,13.94L1.38,10.06L3.77,10.30L4.24,8.79L4.24,8.79L4.98,7.39L3.12,5.86L5.86,3.12L7.39,4.98L8.79,4.24L8.79,4.24L10.30,3.77L10.06,1.38L13.94,1.38L13.70,3.77L15.21,4.24L15.21,4.24L16.61,4.98L18.14,3.12L20.88,5.86L19.02,7.39L19.76,8.79Z M15.8,12 A3.8,3.8 0 1,0 8.2,12 A3.8,3.8 0 1,0 15.8,12Z"/></symbol>
+  <symbol id="i-sound" viewBox="0 0 24 24"><path d="M4 9h4l5-4v14l-5-4H4zM17 8a6 6 0 0 1 0 8M20 5a10 10 0 0 1 0 14"/></symbol>
+  <symbol id="i-muted" viewBox="0 0 24 24"><path d="M4 9h4l5-4v14l-5-4H4zM17 9l5 6m0-6-5 6"/></symbol>
+  <symbol id="i-bulb" viewBox="0 0 24 24"><path d="M8 15a6 6 0 1 1 8 0l-1 3H9zM9 21h6M12 1v-1M3 4l-2-2M21 4l2-2M2 11H0m24 0h-2"/></symbol>
+  <symbol id="i-fit" viewBox="0 0 24 24"><path d="M9 3H4v5m11-5h5v5M4 16v5h5m11-5v5h-5"/></symbol>
+  <symbol id="i-guides" viewBox="0 0 24 24"><path d="M4 3v3m0 3v3m0 3v3m0 3v1M12 3v3m0 3v3m0 3v3m0 3v1M20 3v3m0 3v3m0 3v3m0 3v1M1 8h22M1 16h22"/></symbol>
+  <symbol id="i-restart" viewBox="0 0 24 24"><path d="M4 9a8 8 0 1 1 0 7M4 3v6h6"/></symbol>
+  <symbol id="i-undo" viewBox="0 0 24 24"><path d="m8 4-5 5 5 5M3 9h10a7 7 0 0 1 0 14"/></symbol>
+  <symbol id="i-close" viewBox="0 0 24 24"><path d="m5 5 14 14M19 5 5 19"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="m5 12 5 5L20 6"/></symbol>
+  <symbol id="i-heart" viewBox="0 0 32 30"><path d="M16 27C13 24 2 17 2 9A7 7 0 0 1 16 7 7 7 0 0 1 30 9c0 8-11 15-14 18Z"/></symbol>
+  <symbol id="i-star" viewBox="0 0 24 24"><path d="m12 2 3 6 7 1-5 5 1 8-6-4-6 4 1-8-5-5 7-1z"/></symbol>
+</defs></svg>
+<header class="workshop-header"><div><span class="workshop-eyebrow">ARROW ESCAPE · LEVEL WORKSHOP</span><h1>Make a little puzzle.</h1></div><a href="./" class="workshop-back">← Back to game</a></header>
+<main class="workshop-layout">
+<section class="workshop-panel controls" aria-label="Level creation tools">
+<label>Puzzle name<input id="level-name" maxlength="80" value="My puzzle"></label>
+<div class="field-row"><label>Saved drafts<select id="saved-levels"><option value="">Choose a saved draft</option></select></label><button id="load-draft">Load</button></div>
+<div class="field-row"><label>Columns<input id="columns" type="number" min="2" max="48" value="12"></label><label>Rows<input id="rows" type="number" min="2" max="48" value="14"></label><button id="resize">Resize</button></div>
+<div class="field-row"><label>Template<select id="template"><optgroup label="Triangles &amp; Geometric"><option value="rectangle">Rectangle</option><option value="triangle">Triangle</option><option value="triangle_down">Inverted Triangle</option><option value="triangle_right">Right Triangle</option><option value="diamond">Diamond</option><option value="circle">Circle</option><option value="hexagon">Hexagon</option><option value="octagon">Octagon</option><option value="pentagon">Pentagon</option><option value="trapezoid">Trapezoid</option><option value="plus">Plus</option><option value="chevron">Chevron</option><option value="hourglass">Hourglass</option><option value="shield">Shield</option><option value="arch">Arch</option><option value="house">House</option><option value="gem">Gem</option><option value="crescent">Crescent</option></optgroup><optgroup label="Iconic Silhouettes"><option value="heart">Heart</option><option value="cloud">Cloud</option><option value="star">Star</option><option value="clover">Clover</option><option value="butterfly">Butterfly</option><option value="cat">Cat</option><option value="bolt">Lightning</option><option value="blob">Organic</option><option value="arrow_up">Arrow</option><option value="pine">Pine Tree</option><option value="crown">Crown</option><option value="mushroom">Mushroom</option><option value="bell">Bell</option><option value="rocket">Rocket</option><option value="fish">Fish</option><option value="ghost">Ghost</option></optgroup><optgroup label="Chess Pieces"><option value="chess_pawn">Chess Pawn</option><option value="chess_rook">Chess Rook</option><option value="chess_bishop">Chess Bishop</option><option value="chess_queen">Chess Queen</option><option value="chess_king">Chess King</option><option value="chess_knight">Chess Knight</option></optgroup></select></label><button id="apply-template">Apply</button></div>
+<div class="field-row"><label>Copy campaign level<input id="campaign-source" type="number" min="1" max="500" value="6"></label><button id="copy-campaign">Copy</button></div>
+<label>Target difficulty<select id="target-difficulty"><option>Easy</option><option selected>Normal</option><option>Hard</option><option>Very Hard</option><option>Extreme</option></select></label>
+<button class="workshop-primary" id="generate-arrows">Fill with arrows</button><p class="workshop-small">Generate a new arrangement inside your layout. Target and measured difficulty are shown separately. Undo restores the previous version.</p>
+<div class="tool-palette" role="group" aria-label="Drawing tool"><button data-tool="paint" aria-pressed="true">1 · Draw grid</button><button data-tool="erase" aria-pressed="false">2 · Erase grid</button><button data-tool="arrow" aria-pressed="false">3 · Draw arrow</button><button data-tool="remove" aria-pressed="false">4 · Remove arrow</button></div>
+<p class="workshop-small">Draw arrows from tail to tip, using horizontal and vertical cells. Each arrow needs two or more cells.</p>
+<div class="field-row"><button id="undo-edit" disabled>Undo</button><button id="redo-edit" disabled>Redo</button><button id="clear-layout">Clear</button></div>
+<div class="workshop-actions"><button id="save-draft">Save draft</button><button id="new-draft">New blank draft</button><button id="export-level">Export JSON</button><label class="file-button">Import JSON<input id="import-level" type="file" accept="application/json,.json" hidden></label></div>
+<p class="workshop-small" id="save-status" role="status">Drafts are saved only in this browser.</p>
+</section>
+<section class="workshop-canvas-panel" aria-label="Draw your level">
+<div class="canvas-heading"><h2>Draw the layout. Find the flow.</h2><span id="layout-count"></span></div>
+<div class="editor-scroll" id="editor-scroll"><svg id="editor-board" role="img" aria-label="Editable puzzle grid"></svg></div>
+<p id="editor-message" class="editor-message" role="status" aria-live="polite">Draw on the grid, or start with a template.</p>
+<div class="workshop-play-actions"><button class="workshop-primary" id="test-play" disabled>Test play</button><button id="play-in-game" disabled>Play in game</button></div>
+</section>
+<aside class="workshop-panel inspector" aria-label="Puzzle difficulty and validation">
+<span class="workshop-eyebrow">DESIGN INSPECTOR</span><h2 id="measured-difficulty">No arrows yet</h2><p id="target-match" class="workshop-small">Draw a layout and fill it with arrows.</p><div id="validation-errors" role="status"></div>
+<dl class="metric-grid"><div><dt>Structural score</dt><dd id="metric-score">—</dd></div><div><dt>Arrows / bends</dt><dd id="metric-count">—</dd></div><div><dt>Opening safe moves</dt><dd id="metric-opening">—</dd></div><div><dt>Dependency depth</dt><dd id="metric-depth">—</dd></div><div><dt>Grid filled</dt><dd id="metric-fill">—</dd></div><div><dt>Largest unlock</dt><dd id="metric-unlock">—</dd></div></dl>
+<h3>How choices change</h3><p class="workshop-small">Safe moves after each arrow is removed. Three valid solving orders reveal different bottlenecks and unlocks.</p>
+<svg id="choice-chart" role="img" aria-label="Safe move counts throughout three solving orders" viewBox="0 0 280 135"></svg>
+<div class="chart-legend"><span>Narrow unlocks</span><span>Wide unlocks</span><span>Mixed order</span></div>
+<label>Step through the narrow-unlock solution<input id="solve-step" type="range" min="0" max="0" value="0" disabled></label><p id="step-summary" class="workshop-small">No solution to preview yet.</p><p id="choice-summary" class="workshop-small"></p>
+<p class="inspector-note">The score estimates scanning and ordering pressure, not human fail rate. All safe orders win in a solvable board. Confirm pacing with playtesting.</p>
+</aside>
+</main>
+<dialog id="preview-modal" aria-labelledby="preview-title"><div class="modal-card editor-preview"><div class="preview-header"><h2 id="preview-title">Test your puzzle</h2><div id="preview-hearts" class="hearts"></div><button id="close-preview" aria-label="Close test">×</button></div><div class="preview-board-wrap"><svg id="preview-board" role="group" aria-label="Test puzzle. Drag to pan, scroll or pinch to zoom." style="outline:none;border:none;"></svg></div><div class="field-row"><button id="preview-reset">Restart test</button><button id="preview-fit">Fit</button><button id="preview-hint">Hint</button></div><p id="preview-status" role="status">Tap an arrow to release it.</p></div></dialog>
+<script type="module" src="js/editor.js"></script></body></html>
