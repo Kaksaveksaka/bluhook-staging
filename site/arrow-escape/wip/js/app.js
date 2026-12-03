@@ -95,10 +95,15 @@ function updateProgressPill(){
   const pill=$('level-title');
   if(!pill||!state)return;
   const total=state.level.arrows.length||1;
-  const pct=Math.min(100,Math.max(0,Math.round((state.cleared/total)*100)));
+  const rawPct=Math.min(100,Math.max(0,Math.round((state.cleared/total)*100)));
+  // Compensate for the capsule's rounded end-caps so the first arrow registers
+  // past the left curve and the bar never looks full while arrows remain.
+  let visualPct=0;
+  if(state.cleared>=total)visualPct=100;
+  else if(state.cleared>0)visualPct=Math.round(10+81*(state.cleared/total));
   pill.dataset.difficulty=difficultyKey(state.level.difficulty);
-  pill.style.setProperty('--progress',`${pct}%`);
-  pill.setAttribute('aria-label',`Level ${state.level.custom?'Test':state.level.number}, ${state.level.difficulty}, ${pct}% cleared. Choose a level.`);
+  pill.style.setProperty('--progress',`${visualPct}%`);
+  pill.setAttribute('aria-label',`Level ${state.level.custom?'Test':state.level.number}, ${state.level.difficulty}, ${rawPct}% cleared. Choose a level.`);
 }
 
 function updateUI(deferHearts=false) {
@@ -304,14 +309,13 @@ function showHow(){
 function showLevels(newPage=Math.floor((state.level.number-1)/20)) {
   const totalPages=Math.ceil(CAMPAIGN_SIZE/20);
   page=Math.max(0,Math.min(totalPages-1,newPage));
-  const first=page*20+1;
+  const first=page*20+1,last=Math.min(first+19,CAMPAIGN_SIZE);
   const maxUnlocked=unlockedLevel();
-  const dotCount=Math.min(5,totalPages);
-  let startDot=Math.max(0,page-Math.floor(dotCount/2));
-  if(startDot+dotCount>totalPages)startDot=Math.max(0,totalPages-dotCount);
+  const chunkStart=Math.floor(page/5)*5;
+  const dotCount=Math.min(5,totalPages-chunkStart);
   showModal(`
     <h2 id="modal-title" class="modal-heading">LEVEL SELECT</h2>
-    <div class="level-grid">${Array.from({length:Math.min(20,CAMPAIGN_SIZE-first+1)},(_,i)=>{
+    <div class="level-grid">${Array.from({length:last-first+1},(_,i)=>{
       const n=first+i,config=levelConfig(n),hearts=progress.completed[n]||0,isCurrent=n===state.level.number&&!state.level.custom,isLocked=n>maxUnlocked&&!hearts&&!isCurrent;
       if(isLocked){
         return `<button class="level-option locked" data-level="${n}" disabled aria-label="Level ${n}, locked">${icon('lock')}</button>`;
@@ -320,12 +324,15 @@ function showLevels(newPage=Math.floor((state.level.number-1)/20)) {
       const shortDiff=config.difficulty==='Very Hard'?'V.HARD':config.difficulty.toUpperCase();
       return `<button class="level-option ${isCurrent?'current':''} ${hearts?'completed':''}" data-level="${n}" aria-label="Level ${n}${hearts?`, completed with ${hearts} hearts`:''}, ${config.difficulty}">${n}${showDiff?`<small>${shortDiff}</small>`:''}${hearts?`<span class="tile-hearts" aria-hidden="true">${heartsMarkup(hearts)}</span>`:''}</button>`;
     }).join('')}</div>
-    <div class="level-pagination" aria-label="Levels ${first} to ${Math.min(first+19,CAMPAIGN_SIZE)}">
+    <div class="level-pagination" aria-label="Levels ${first} to ${last}">
       <button class="page-arrow" id="previous-levels" aria-label="Previous levels" ${page===0?'disabled':''}>${icon('arrow-left')}</button>
-      <div class="page-dots">${Array.from({length:dotCount},(_,i)=>{
-        const p=startDot+i;
-        return `<button class="page-dot ${p===page?'active':''}" data-page="${p}" aria-label="Page ${p+1}" ${p===page?'aria-current="page"':''}></button>`;
-      }).join('')}</div>
+      <div class="page-center">
+        <div class="page-dots">${Array.from({length:dotCount},(_,i)=>{
+          const p=chunkStart+i;
+          return `<button class="page-dot ${p===page?'active':''}" data-page="${p}" aria-label="Page ${p+1}" ${p===page?'aria-current="page"':''}></button>`;
+        }).join('')}</div>
+        <span class="page-range" id="levels-range">${first}–${last}</span>
+      </div>
       <button class="page-arrow" id="next-levels" aria-label="Next levels" ${page>=totalPages-1?'disabled':''}>${icon('arrow')}</button>
     </div>
     <div id="ad-banner" class="ad-banner" hidden aria-label="Advertisement"></div>
@@ -355,7 +362,7 @@ function showSettings(){
       <button class="modal-btn" id="settings-restart">${icon('restart')}<span>Restart</span></button>
       <button class="modal-btn" id="settings-home">${icon('home')}<span>Home</span></button>
     </div>
-  `,{closable:false,dismissible:true});
+  `,{closable:true,dismissible:true});
   for(const [id,name] of [['sound','sound'],['vibration','vibration']]){
     $(`setting-${id}`).onclick=()=>{
       progress[name]=!progress[name];persist();

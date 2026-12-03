@@ -134,8 +134,11 @@ button svg {
   right: 4.8%;
   height: 9%;
   display: block;
+  z-index: 6;
+  pointer-events: none;
   transition: opacity .34s ease .1s, transform .42s cubic-bezier(0.22, 1, 0.36, 1) .1s;
 }
+.game-topbar button { pointer-events: auto; }
 
 .icon-button {
   display: grid;
@@ -359,6 +362,7 @@ button svg {
   right: 3.3%;
   top: 16.3%;
   bottom: 15.2%;
+  z-index: 1;
   overflow: visible;
   user-select: none;
   -webkit-user-select: none;
@@ -379,7 +383,7 @@ button svg {
   -webkit-user-select: none;
   touch-action: none;
   cursor: default;
-  overflow: hidden;
+  overflow: visible;
   outline: none !important;
   border: none !important;
   box-shadow: none !important;
@@ -412,8 +416,11 @@ button svg {
   display: grid;
   grid-template-columns: 1fr 1.3fr 1fr;
   gap: 6.5%;
+  z-index: 6;
+  pointer-events: none;
   transition: opacity .34s ease .1s, transform .42s cubic-bezier(0.22, 1, 0.36, 1) .1s;
 }
+.game-toolbar button { pointer-events: auto; }
 .tool-button {
   display: flex;
   flex-direction: column;
@@ -1176,11 +1183,24 @@ dialog::backdrop {
 .page-arrow:active:not(:disabled) { transform: scale(0.9); }
 .page-arrow:disabled { opacity: .28; }
 
+.page-center {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: calc(var(--frame) * 0.014);
+}
 .page-dots {
   display: flex;
   align-items: center;
   justify-content: center;
   gap: calc(var(--frame) * 0.022);
+}
+.page-range {
+  font-family: var(--display);
+  font-weight: 800;
+  font-size: calc(var(--frame) * 0.03);
+  color: var(--muted);
+  line-height: 1;
 }
 .page-dot {
   width: calc(var(--frame) * 0.024);

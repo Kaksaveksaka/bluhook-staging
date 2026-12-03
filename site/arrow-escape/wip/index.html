@@ -37,7 +37,7 @@
   <symbol id="i-flame" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M12.9 2.1c.2 2.4-1.1 4.2-2.5 5.6-.7.7-1.3 1.4-1.5 2.4-.5-.9-.6-2-.3-3.1-2.5 1.8-4 4.6-4 7.4a7.4 7.4 0 1 0 14.8 0c0-4.7-2.8-9.1-6.5-12.3ZM12 19.6a3.1 3.1 0 0 1-3.1-3.1c0-1.6 1.1-2.8 2.2-3.7.4 1.1 1.1 1.7 1.8 2.2.9.6 1.6 1.4 1.6 2.5a2.3 2.3 0 0 1-2.5 2.1Z"/></symbol>
 </defs></svg>
 
-<main class="play-layout" aria-label="Arrow Escape game">
+<main class="play-layout home-mode" aria-label="Arrow Escape game">
   <header class="game-topbar">
     <button class="icon-button sound-button" id="sound-button" aria-label="Toggle sound" aria-pressed="true"><svg><use href="#i-sound-hud"/></svg></button>
     <div class="level-health">
@@ -52,7 +52,7 @@
     </div>
     <button class="icon-button settings-button" id="settings-button" aria-label="Game settings"><svg><use href="#i-settings"/></svg></button>
   </header>
-  <div class="board-wrap" id="board-wrap">
+  <div class="board-wrap" id="board-wrap" inert>
     <svg id="board" role="group" aria-label="Puzzle board. Drag to move. Pinch or scroll to zoom. Press plus or minus to zoom, arrow keys to pan, and zero to fit. Select an arrow to release it." preserveAspectRatio="xMidYMid meet" style="outline:none;border:none;"></svg>
     <div class="board-finish" id="board-finish" hidden><span id="board-finish-title">All clear.</span><button class="modal-primary" id="board-finish-action">Next puzzle</button></div>
     <div class="board-message" id="board-message" role="status" aria-live="polite"></div>
@@ -64,7 +64,7 @@
   </nav>
 
   <!-- Full-Screen Home View -->
-  <section class="home-screen" id="home-screen" aria-label="Arrow Escape Home" hidden>
+  <section class="home-screen" id="home-screen" aria-label="Arrow Escape Home">
     <header class="home-topbar">
       <button class="icon-button sound-button" id="home-sound-button" aria-label="Toggle sound" aria-pressed="true"><svg><use href="#i-sound-hud"/></svg></button>
       <button class="icon-button vibrate-button" id="home-vibrate-button" aria-label="Toggle vibration" aria-pressed="true"><svg><use href="#i-vibrate-hud"/></svg></button>
