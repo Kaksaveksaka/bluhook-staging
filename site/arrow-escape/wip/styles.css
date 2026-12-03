@@ -60,7 +60,7 @@
   --ui-ink: #160b83;
   --pink: #ff356c;
   --pink-ring: #ff5b86;
-  --green: #2de17b;
+  --green: #7ce8a6;
   --yellow: #ffea3d;
   --lavender: #e8e3f4;
   --shadow-soft: rgba(22, 11, 131, 0.18);
@@ -71,8 +71,8 @@
   --body: 'DM Sans', sans-serif;
 
   /* Difficulty progress pill fills */
-  --tier-easy: #ffd93d;
-  --tier-normal: #7ce8a6;
+  --tier-easy: var(--green);
+  --tier-normal: var(--green);
   --tier-hard: #ffb35c;
   --tier-very-hard: #ff7597;
   --tier-extreme: #a694ff;
@@ -298,6 +298,7 @@ button svg {
   color: var(--ui-ink);
   white-space: nowrap;
 }
+.difficulty[hidden] { display: none; }
 
 .hearts {
   display: flex;
@@ -363,6 +364,12 @@ button svg {
   -webkit-user-select: none;
   outline: none !important;
   transition: top .48s cubic-bezier(0.22, 1, 0.36, 1), bottom .48s cubic-bezier(0.22, 1, 0.36, 1), left .48s cubic-bezier(0.22, 1, 0.36, 1), right .48s cubic-bezier(0.22, 1, 0.36, 1);
+}
+@media (min-aspect-ratio: 57/100) {
+  .play-layout:not(.home-mode) .board-wrap {
+    left: calc(50% - 50vw);
+    right: calc(50% - 50vw);
+  }
 }
 #board {
   width: 100%;
@@ -575,10 +582,9 @@ dialog::backdrop {
   box-shadow: inset 0 calc(var(--frame) * 0.004) 0 #ff97b4, 0 calc(var(--frame) * 0.003) 0 var(--ui-ink);
 }
 .modal-close svg {
-  width: calc(var(--frame) * 0.056);
-  height: calc(var(--frame) * 0.056);
-  stroke: #fffdf7;
-  filter: drop-shadow(0 1.5px 0 var(--ui-ink));
+  width: calc(var(--frame) * 0.064);
+  height: calc(var(--frame) * 0.064);
+  filter: drop-shadow(0 1px 0 rgba(22, 11, 131, 0.25));
 }
 .modal-close[hidden] { display: none; }
 
@@ -1187,7 +1193,7 @@ dialog::backdrop {
 }
 .page-dot.active {
   background: var(--green);
-  border-color: #189652;
+  border-color: #49b074;
   transform: scale(1.15);
 }
 

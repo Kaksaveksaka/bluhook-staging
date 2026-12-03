@@ -50,6 +50,21 @@ function sound(type) {
 }
 function haptic(pattern){if(progress.vibration&&!reducedMotion())try{navigator.vibrate?.(pattern);}catch{}}
 function persist(){saveProgress(progress);}
+function syncBoardProgress(){
+  if(!state||state.level.custom)return;
+  if(state.won||state.lost){
+    progress.board=null;
+  }else{
+    progress.board={
+      level:state.level.number,
+      clearedIds:state.history.map(a=>a.id),
+      hearts:state.hearts,
+      mistakes:state.mistakes,
+      hints:state.hints
+    };
+  }
+  persist();
+}
 function heartsMarkup(count){return Array.from({length:3},(_,i)=>`<svg class="heart ${i>=count?'empty':''}" aria-hidden="true"><use href="#i-heart"/></svg>`).join('');}
 
 function updateSoundButton(){
@@ -88,9 +103,11 @@ function updateProgressPill(){
 
 function updateUI(deferHearts=false) {
   document.documentElement.classList.toggle('reduced-motion',reducedMotion());
+  const isHardTier=['Hard','Very Hard','Extreme'].includes(state.level.difficulty);
   $('level-number').textContent=state.level.custom?'TEST':String(state.level.number).padStart(2,'0');
-  $('difficulty').textContent=state.level.difficulty;
-  $('difficulty').classList.toggle('hard',['Hard','Very Hard','Extreme'].includes(state.level.difficulty));
+  $('difficulty').textContent=isHardTier?state.level.difficulty:'';
+  $('difficulty').hidden=!isHardTier;
+  $('difficulty').classList.toggle('hard',isHardTier);
   updateProgressPill();
   updateSoundButton();
   updateVibrateButton();
@@ -107,13 +124,30 @@ function updateUI(deferHearts=false) {
   $('guides-button').setAttribute('aria-pressed',String(progress.guides));
 }
 
-function startLevel(number,customLevel=null,{stayHome=false}={}) {
+function startLevel(number,customLevel=null,{stayHome=false,restore=null}={}) {
   stopReviveCountdown();
   if(!stayHome)hideHome(false);
   if(state&&!outcomeLogged)playtest.record('level_abandon',{attempt:attemptId,level:state.level.number,custom:!!state.level.custom,moves:moveCount});
   state=new PuzzleState(customLevel??generateLevel(Math.max(1,Math.min(CAMPAIGN_SIZE,number))));
+  if(restore&&!state.level.custom&&restore.level===state.level.number){
+    const byId=new Map(state.level.arrows.map(a=>[a.id,a]));
+    const history=[];
+    for(const id of restore.clearedIds){const a=byId.get(id);if(a)history.push(a);}
+    const clearedSet=new Set(history.map(a=>a.id));
+    if(clearedSet.size<state.level.arrows.length&&restore.hearts>0){
+      state.history=history;
+      state.remaining=state.level.arrows.filter(a=>!clearedSet.has(a.id));
+      state.hearts=restore.hearts;
+      state.mistakes=restore.mistakes;
+      state.hints=restore.hints;
+    }
+  }
   inFlight.clear();escapePromises.clear();
-  if(!state.level.custom){progress.level=state.level.number;persist();}
+  if(!state.level.custom){
+    progress.level=state.level.number;
+    if(!restore)progress.board=null;
+    persist();
+  }
   attemptId=`${Date.now().toString(36)}-${++attemptSerial}`;attemptStartedAt=performance.now();moveCount=0;hintsUsed=0;outcomeLogged=false;
   ads.hideBanner();renderer.render(state,progress.guides);
   if(stayHome)renderer.fitFull();
@@ -142,6 +176,7 @@ async function attempt(id) {
   const beforeChoices=availableArrows(state.remaining,state.level.cols,state.level.rows).length;
   const result=state.attempt(id);
   if(result.type==='missing'||result.type==='finished')return;
+  syncBoardProgress();
   moveCount++;
   inFlight.add(id);
   updateUI(result.type==='blocked');
@@ -202,7 +237,10 @@ function closeModal(){
 
 function targetPlayRect(){
   const r=playLayout?.getBoundingClientRect?.();
-  if(r&&r.width&&r.height)return {width:r.width*.934,height:r.height*.685};
+  if(r&&r.width&&r.height){
+    const w=typeof window!=='undefined'&&window.innerWidth>r.width?window.innerWidth:r.width*.934;
+    return {width:w,height:r.height*.685};
+  }
   return null;
 }
 
@@ -278,8 +316,9 @@ function showLevels(newPage=Math.floor((state.level.number-1)/20)) {
       if(isLocked){
         return `<button class="level-option locked" data-level="${n}" disabled aria-label="Level ${n}, locked">${icon('lock')}</button>`;
       }
+      const showDiff=['Hard','Very Hard','Extreme'].includes(config.difficulty);
       const shortDiff=config.difficulty==='Very Hard'?'V.HARD':config.difficulty.toUpperCase();
-      return `<button class="level-option ${isCurrent?'current':''} ${hearts?'completed':''}" data-level="${n}" aria-label="Level ${n}${hearts?`, completed with ${hearts} hearts`:''}, ${config.difficulty}">${n}<small>${shortDiff}</small>${hearts?`<span class="tile-hearts" aria-hidden="true">${heartsMarkup(hearts)}</span>`:''}</button>`;
+      return `<button class="level-option ${isCurrent?'current':''} ${hearts?'completed':''}" data-level="${n}" aria-label="Level ${n}${hearts?`, completed with ${hearts} hearts`:''}, ${config.difficulty}">${n}${showDiff?`<small>${shortDiff}</small>`:''}${hearts?`<span class="tile-hearts" aria-hidden="true">${heartsMarkup(hearts)}</span>`:''}</button>`;
     }).join('')}</div>
     <div class="level-pagination" aria-label="Levels ${first} to ${Math.min(first+19,CAMPAIGN_SIZE)}">
       <button class="page-arrow" id="previous-levels" aria-label="Previous levels" ${page===0?'disabled':''}>${icon('arrow-left')}</button>
@@ -350,7 +389,8 @@ function showRestart(){
 function showWon(){
   const nextLabel=state.level.custom?'Back to Editor':state.level.number===CAMPAIGN_SIZE?'Explore Levels':'Next Level';
   const nextDifficulty=!state.level.custom&&state.level.number<CAMPAIGN_SIZE?levelConfig(state.level.number+1).difficulty:null;
-  const nextBadge=nextDifficulty?`<span class="next-diff-badge" id="next-level-difficulty" data-difficulty="${difficultyKey(nextDifficulty)}">${icon('flame')}<span>${nextDifficulty}</span></span>`:'';
+  const showNextDiff=['Hard','Very Hard','Extreme'].includes(nextDifficulty);
+  const nextBadge=showNextDiff?`<span class="next-diff-badge" id="next-level-difficulty" data-difficulty="${difficultyKey(nextDifficulty)}">${icon('flame')}<span>${nextDifficulty}</span></span>`:'';
   showModal(`
     <div class="modal-center">
       <h2 id="modal-title" class="modal-heading win">LEVEL<br>COMPLETE!</h2>
@@ -440,6 +480,7 @@ function hint(){
   if(!state.hints&&ads.rewardAllowed('hint',adContext())){showHintReward();return;}
   const arrow=state.hint();
   if(!arrow){message('All hints used. Look for a clear path to the edge.');return;}
+  syncBoardProgress();
   hintsUsed++;playtest.record('hint_used',{attempt:attemptId,level:state.level.number});
   sound('tap');renderer.highlight(arrow.id);updateUI();message('This one has a little room to move.',3000);
 }
@@ -458,7 +499,7 @@ function showHintReward(){
   $('skip-hint-ad').onclick=closeModal;
   $('reward-hint').onclick=async()=>{
     const current=state;closeModal();
-    const result=await ads.reward('hint',adContext(),()=>{if(state===current&&!state.won&&!state.lost)state.hints++;});
+    const result=await ads.reward('hint',adContext(),()=>{if(state===current&&!state.won&&!state.lost){state.hints++;syncBoardProgress();}});
     updateUI();if(result.rewarded)hint();else message('No reward earned. You can keep playing.');
   };
 }
@@ -466,7 +507,7 @@ function showHintReward(){
 async function rewardRevive(){
   stopReviveCountdown();
   const current=state;closeModal();
-  const result=await ads.reward('revive',adContext(),()=>{if(state===current&&state.lost){state.hearts=1;outcomeLogged=false;}});
+  const result=await ads.reward('revive',adContext(),()=>{if(state===current&&state.lost){state.hearts=1;outcomeLogged=false;syncBoardProgress();}});
   updateUI();
   if(result.rewarded){playtest.record('revived',{attempt:attemptId,level:state.level.number});message('One more heart. Take your time.');}
   else showGameOver();
@@ -489,7 +530,7 @@ function toggleVibration(){
 }
 
 function toggleGuides(){if(adBusy)return;progress.guides=!progress.guides;persist();renderer.setGuides(progress.guides);updateUI();message(progress.guides?'Follow the dotted lines to the edge.':'A little less clutter.');}
-function undo(){if(isBusy()||modal.open)return;if(state.undo()){renderer.render(state,progress.guides);updateUI();message('One step back. A fresh perspective.');}}
+function undo(){if(isBusy()||modal.open)return;if(state.undo()){syncBoardProgress();renderer.render(state,progress.guides);updateUI();message('One step back. A fresh perspective.');}}
 function celebrate(){
   if(reducedMotion())return;
   const layer=$('confetti-layer');
@@ -525,5 +566,5 @@ document.addEventListener('keydown',e=>{
   if(e.key.toLowerCase()==='m'){e.preventDefault();toggleSound();}
 });
 const customId=new URLSearchParams(location.search).get('custom');
-if(customId){try{startLevel(0,loadPlayableCustom(customId));}catch(error){startLevel(progress.level);message(error.message,4000);}}
-else startLevel(progress.level);
+if(customId){try{startLevel(0,loadPlayableCustom(customId));}catch(error){startLevel(progress.level,null,{stayHome:true});showHome();message(error.message,4000);}}
+else{startLevel(progress.level,null,{stayHome:true,restore:progress.board?.level===progress.level?progress.board:null});showHome();}
