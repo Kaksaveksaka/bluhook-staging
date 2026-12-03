@@ -90,12 +90,16 @@ body {
   font-family: var(--body);
   display: grid;
   place-items: center;
+  user-select: none;
+  -webkit-user-select: none;
 }
 button {
   font: inherit;
   color: inherit;
   cursor: pointer;
   touch-action: manipulation;
+  user-select: none;
+  -webkit-user-select: none;
   -webkit-tap-highlight-color: transparent;
 }
 button:disabled { cursor: default; opacity: .4; }
@@ -156,7 +160,7 @@ button svg {
   left: 0;
   width: 10.1cqw;
   height: 10cqw;
-  padding: 1.5cqw;
+  padding: 1.35cqw;
   background: linear-gradient(#ff4b7e, #ff2965);
   border: .55cqw solid var(--ui-ink);
   border-radius: 3.4cqw;
@@ -169,8 +173,6 @@ button svg {
 .sound-button svg {
   width: 100%;
   height: 100%;
-  stroke: var(--ui-ink);
-  stroke-width: 1.5;
   filter: drop-shadow(0 .25cqw 0 #8f245f44);
   transition: transform .18s ease, filter .18s ease;
 }
@@ -181,7 +183,6 @@ button svg {
   --icon-accent: var(--ui-ink);
 }
 .sound-button[aria-pressed="false"] svg {
-  stroke-width: 1.8;
   filter: none;
 }
 .sound-button:active {
@@ -311,10 +312,12 @@ button svg {
 }
 .heart {
   width: 6.4cqw;
-  height: 6.2cqw;
+  height: 5.8cqw;
   fill: var(--pink);
   stroke: var(--ui-ink);
   stroke-width: 2.3;
+  stroke-linecap: round;
+  stroke-linejoin: round;
   overflow: visible;
 }
 .heart.empty {
@@ -332,7 +335,7 @@ button svg {
   place-items: center;
   width: 10.1cqw;
   height: 10cqw;
-  padding: 1.6cqw;
+  padding: 1.35cqw;
   border: .55cqw solid var(--ui-ink);
   border-radius: 3.4cqw;
   background: linear-gradient(#ff4b7e, #ff2965);
@@ -342,11 +345,7 @@ button svg {
 .settings-button svg {
   width: 100%;
   height: 100%;
-  stroke: var(--ui-ink);
-  stroke-width: 1.1;
-  stroke-linejoin: round;
-  fill: #fffaf0;
-  filter: drop-shadow(0 .3cqw 0 #8f245f55);
+  filter: drop-shadow(0 .28cqw 0 #8f245f55);
   transition: transform .3s;
 }
 .settings-button:hover svg { transform: rotate(35deg); }
@@ -364,6 +363,7 @@ button svg {
   bottom: 15.2%;
   z-index: 1;
   overflow: visible;
+  touch-action: none;
   user-select: none;
   -webkit-user-select: none;
   outline: none !important;
@@ -374,6 +374,12 @@ button svg {
     left: calc(50% - 50vw);
     right: calc(50% - 50vw);
   }
+}
+#board, #board * {
+  touch-action: none;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
 }
 #board {
   width: 100%;
@@ -541,6 +547,8 @@ dialog {
   max-width: calc(var(--frame) * 0.845);
   max-height: 88dvh;
   overflow: visible;
+  user-select: none;
+  -webkit-user-select: none;
 }
 dialog.modal-wide {
   width: calc(var(--frame) * 0.91);
@@ -823,9 +831,9 @@ dialog::backdrop {
   margin: calc(var(--frame) * 0.022) 0 calc(var(--frame) * 0.058);
 }
 .result-hearts .heart {
-  width: calc(var(--frame) * 0.158);
-  height: calc(var(--frame) * 0.148);
-  stroke-width: 2.6;
+  width: calc(var(--frame) * 0.16);
+  height: calc(var(--frame) * 0.14);
+  stroke-width: 2.1;
   filter: drop-shadow(0 calc(var(--frame) * 0.008) 0 var(--shadow-soft));
 }
 .result-hearts.compact-below {
@@ -981,7 +989,7 @@ dialog::backdrop {
   right: 0;
   width: 10.1cqw;
   height: 10cqw;
-  padding: 1.45cqw;
+  padding: 1.2cqw;
   background: linear-gradient(#ff4b7e, #ff2965);
   border: .55cqw solid var(--ui-ink);
   border-radius: 3.4cqw;
@@ -1158,9 +1166,9 @@ dialog::backdrop {
   margin-top: calc(var(--frame) * 0.004);
 }
 .tile-hearts .heart {
-  width: calc(var(--frame) * 0.031);
-  height: calc(var(--frame) * 0.029);
-  stroke-width: 2.8;
+  width: calc(var(--frame) * 0.032);
+  height: calc(var(--frame) * 0.028);
+  stroke-width: 2.5;
 }
 
 .level-pagination {

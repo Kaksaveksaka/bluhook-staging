@@ -117,7 +117,7 @@ export class BoardRenderer {
   }
   worldPoint(x,y){const {r,v,scale,ox,oy}=this.screenMetrics();return [v.x+(x-r.left-ox)/scale,v.y+(y-r.top-oy)/scale];}
   bindGestures(){
-    const svg=this.svg,points=this.pointers;
+    const svg=this.svg,points=this.pointers,win=svg.ownerDocument?.defaultView??svg;
     const pinch=()=>{const [a,b]=[...points.values()];return {x:(a.x+b.x)/2,y:(a.y+b.y)/2,d:Math.max(1,Math.hypot(a.x-b.x,a.y-b.y))};};
     svg.addEventListener('pointerdown',e=>{
       if(this.inputLocked)return;
@@ -126,10 +126,15 @@ export class BoardRenderer {
       if(e.button!==0&&e.pointerType==='mouse')return;
       if(!points.size){this.dragged=false;this.ignoreClick=false;this.origin={x:e.clientX,y:e.clientY};this.last={...this.origin};}
       points.set(e.pointerId,{x:e.clientX,y:e.clientY});
-      const piece=e.target.closest('.arrow-piece');piece?.classList.add('pressed');
-      if(points.size===2){this.pinch=pinch();}
+      if(points.size===1){
+        const piece=e.target.closest('.arrow-piece');piece?.classList.add('pressed');
+      }else{
+        this.dragged=true;
+        svg.querySelectorAll('.pressed').forEach(g=>g.classList.remove('pressed'));
+        this.pinch=pinch();
+      }
     });
-    svg.addEventListener('pointermove',e=>{
+    const onMove=e=>{
       if(this.inputLocked)return;
       this.pendingDetailZoom=false;
       if(!points.has(e.pointerId))return;
@@ -142,24 +147,38 @@ export class BoardRenderer {
         this.last={x:e.clientX,y:e.clientY};
       }else{
         const next=pinch(),prev=this.pinch;
-        if(!this.dragged&&Math.abs(next.d-prev.d)<8&&Math.hypot(next.x-prev.x,next.y-prev.y)<6)return;
+        if(!prev){this.pinch=next;return;}
+        if(!this.dragged&&Math.abs(next.d-prev.d)<4&&Math.hypot(next.x-prev.x,next.y-prev.y)<4)return;
         this.dragged=true;svg.querySelectorAll('.pressed').forEach(g=>g.classList.remove('pressed'));
         const {scale}=this.screenMetrics();
         this.camera.panElastic((next.x-prev.x)/scale,(next.y-prev.y)/scale,aspect);this.applyCamera();
         const anchor=this.worldPoint(next.x,next.y);this.camera.zoomAt(next.d/prev.d,...anchor,aspect);this.pinch=next;
       }
-      svg.setPointerCapture?.(e.pointerId);e.preventDefault();this.applyCamera();svg.classList.add('panning');
-    });
+      if(e.cancelable)e.preventDefault();
+      this.applyCamera();svg.classList.add('panning');
+    };
     const finish=e=>{
       if(!points.has(e.pointerId))return;
       points.delete(e.pointerId);svg.querySelectorAll('.pressed').forEach(g=>g.classList.remove('pressed'));
-      if(this.dragged){this.ignoreClick=true;setTimeout(()=>{this.ignoreClick=false;},180);}
-      if(points.size===1){this.last={...[...points.values()][0]};this.origin={...this.last};}
+      if(this.dragged){this.ignoreClick=true;clearTimeout(this.ignoreClickTimer);this.ignoreClickTimer=setTimeout(()=>{this.ignoreClick=false;},240);}
+      if(points.size>=2){this.pinch=pinch();}
+      else{
+        this.pinch=null;
+        if(points.size===1){this.last={...[...points.values()][0]};this.origin={...this.last};}
+      }
       if(!points.size){svg.classList.remove('panning');if(!this.inputLocked)this.bounceBack();}
-      if(svg.hasPointerCapture?.(e.pointerId))svg.releasePointerCapture(e.pointerId);
     };
-    for(const event of ['pointerup','pointercancel','lostpointercapture'])svg.addEventListener(event,finish);
-    svg.ownerDocument.defaultView?.addEventListener('pointerup',finish);
+    win.addEventListener('pointermove',onMove,{passive:false});
+    win.addEventListener('pointerup',finish);
+    win.addEventListener('pointercancel',finish);
+    // Prevent iOS Safari native page pinch-zoom and touch scroll during board drags/pinches
+    svg.addEventListener('touchstart',e=>{if(!this.inputLocked&&e.touches.length>=2&&e.cancelable)e.preventDefault();},{passive:false});
+    svg.addEventListener('touchmove',e=>{
+      if(this.inputLocked||!e.cancelable)return;
+      const moved=e.touches.length===1&&this.origin&&Math.hypot(e.touches[0].clientX-this.origin.x,e.touches[0].clientY-this.origin.y)>=4;
+      if(e.touches.length>=2||this.dragged||moved)e.preventDefault();
+    },{passive:false});
+    for(const g of ['gesturestart','gesturechange','gestureend'])svg.addEventListener(g,e=>{if(!this.inputLocked&&e.cancelable)e.preventDefault();},{passive:false});
     svg.addEventListener('click',e=>{if(this.ignoreClick){e.preventDefault();e.stopImmediatePropagation();} },true);
     svg.addEventListener('dragstart',e=>e.preventDefault());
     svg.addEventListener('wheel',e=>{
@@ -264,14 +283,6 @@ export class BoardRenderer {
         {fill:'#d6c9e9',transform:'scale(1)',opacity:.85}
       ];
       dot.animate?.(frames,{duration:reducedMotion?200:duration,delay,easing:'cubic-bezier(.37,0,.3,1)'});
-      // A full board covers its base dots. Brief translucent dots above the
-      // paths make wrong-move feedback visible without a persistent overlay.
-      if(kind==='wrong'&&!reducedMotion&&this.effects){
-        const pulse=el('circle',{cx:x,cy:y,r:2.8,fill,class:'dot-echo',opacity:0});
-        pulse.style.transformBox='fill-box';pulse.style.transformOrigin='center';this.effects.append(pulse);
-        pulse.animate?.([{opacity:0,transform:'scale(1)'},{opacity:.55,transform:'scale(2)',offset:.35},{opacity:0,transform:'scale(1.2)'}],{duration,delay,easing:'ease-out'});
-        setTimeout(()=>pulse.remove(),duration+delay+20);
-      }
     }
   }
   reactEscapePath(arrow,reducedMotion=false,duration=820,distance=1200){

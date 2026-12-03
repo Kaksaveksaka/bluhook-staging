@@ -82,7 +82,7 @@ function updateVibrateButton(){
   if(!btn)return;
   btn.setAttribute('aria-pressed',String(progress.vibration));
   btn.setAttribute('aria-label',progress.vibration?'Disable vibration':'Enable vibration');
-  btn.innerHTML=icon('vibrate-hud');
+  btn.innerHTML=icon(progress.vibration?'vibrate-hud':'vibrate-off-hud');
 }
 
 function unlockedLevel(){
