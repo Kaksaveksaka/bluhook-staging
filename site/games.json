@@ -1,6 +1,17 @@
 {
   "games": [
     {
+      "id": "unzip-it",
+      "title": "Unzip It!",
+      "repo": "Kaksaveksaka/arrow-escape-TBH",
+      "updatedAt": "2026-12-07T19:50:57.049Z",
+      "wipUrl": "./unzip-it/wip/",
+      "wipSha": "6eb4e21",
+      "wipUpdatedAt": "2026-12-07T19:50:57.049Z",
+      "url": "./unzip-it/wip/",
+      "thumbnail": "./unzip-it/wip/assets/favicon.svg"
+    },
+    {
       "id": "arrow-escape",
       "title": "Arrow Escape",
       "repo": "Kaksaveksaka/arrow-escape-TBH",
@@ -14,5 +25,5 @@
       "wipUpdatedAt": "2026-12-07T19:50:29.440Z"
     }
   ],
-  "updatedAt": "2026-12-07T19:50:29.440Z"
+  "updatedAt": "2026-12-07T19:50:57.049Z"
 }
