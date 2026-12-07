@@ -1,3 +1,4 @@
+// AUTO-SYNCED from packages/core/ads.js — edit the source in packages/ and run "npm run sync".
 // Ad pacing and consent enforcement. Supports both the default legacy policy
 // (preserved for standalone unit tests) and the segmented time-interval policy
 // used across Web, Playgama, and Android Play Store builds (with zero in-house ads).

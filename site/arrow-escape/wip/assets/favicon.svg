@@ -11,8 +11,17 @@
     <circle cx="32" cy="17" r="2.2"/><circle cx="44" cy="17" r="2.2"/>
     <circle cx="32" cy="29" r="2.2"/><circle cx="44" cy="29" r="2.2"/>
   </g>
-  <path d="M19 19 V38 Q19 46 27 46 H48" fill="none" stroke="#160b83" stroke-width="14" stroke-linecap="round"/>
-  <path d="M19 19 V38 Q19 46 27 46 H48" fill="none" stroke="#ffe454" stroke-width="10" stroke-linecap="round"/>
-  <path d="M19 21 V38 Q19 46 27 46 H47" fill="none" stroke="#160b83" stroke-width="5" stroke-dasharray="2 2"/>
-  <path d="M12 15 Q12 10 17 10 H21 Q26 10 26 15 V23 Q26 27 22 27 H16 Q12 27 12 23 Z M17 14 H21 V19 H17 Z" fill="#fff3b1" fill-rule="evenodd" stroke="#160b83" stroke-width="2"/>
+  <!-- Offset cartoon shadow -->
+  <g transform="translate(1.8 2.8)" opacity="0.92">
+    <path d="M16 14 V39 Q16 47 24 47 H42" fill="none" stroke="#3d2ca4" stroke-width="11.5" stroke-linecap="round" stroke-linejoin="round"/>
+    <polygon points="55,47 39,37 42.5,47 39,57" fill="#3d2ca4" stroke="#3d2ca4" stroke-width="4.5" stroke-linejoin="round"/>
+  </g>
+  <!-- Dark ink outline -->
+  <path d="M16 14 V39 Q16 47 24 47 H42" fill="none" stroke="#160b83" stroke-width="11.5" stroke-linecap="round" stroke-linejoin="round"/>
+  <polygon points="55,47 39,37 42.5,47 39,57" fill="#160b83" stroke="#160b83" stroke-width="4.5" stroke-linejoin="round"/>
+  <!-- Vibrant yellow shaft & head -->
+  <path d="M16 14 V39 Q16 47 24 47 H43" fill="none" stroke="#ffe454" stroke-width="6.8" stroke-linecap="round" stroke-linejoin="round"/>
+  <polygon points="54,47 40,38.5 43,47 40,55.5" fill="#ffe454" stroke="#ffe454" stroke-width="1.2" stroke-linejoin="round"/>
+  <!-- Glossy specular highlight -->
+  <path d="M14.7 15.2 V38.5 Q14.7 45.2 21.8 45.4 H41" fill="none" stroke="#fff7b0" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" opacity="0.85"/>
 </svg>

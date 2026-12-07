@@ -1,3 +1,4 @@
+// AUTO-SYNCED from packages/core/platform.js — edit the source in packages/ and run "npm run sync".
 import {PLATFORM_CONFIG} from './platform-config.js';
 
 function loadExternalScript(src) {

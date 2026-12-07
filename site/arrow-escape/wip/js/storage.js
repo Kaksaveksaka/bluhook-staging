@@ -1,3 +1,4 @@
+// AUTO-SYNCED from packages/puzzle-engine/storage.js — edit the source in packages/ and run "npm run sync".
 const STORAGE_KEY = 'bluhook-arrow-escape-v1';
 export const ZIP_PROGRESS_KEY = 'bluhook-unzip-it-v1';
 export const defaults = () => ({level:1,completed:{},board:null,sound:true,vibration:true,guides:false,reducedMotion:false});
@@ -9,6 +10,7 @@ function sanitizeBoard(board){
   if(!Number.isInteger(board.hints)||board.hints<0)return null;
   const cleaned={level:board.level,clearedIds:[...new Set(board.clearedIds)],hearts:board.hearts,mistakes:board.mistakes,hints:board.hints};
   if(Number.isInteger(board.deletes)&&board.deletes>=0)cleaned.deletes=board.deletes;
+  if(Number.isInteger(board.openingRevision))cleaned.openingRevision=board.openingRevision;
   if(Array.isArray(board.pulls))cleaned.pulls=board.pulls.filter(entry=>Array.isArray(entry)&&
     (entry.length===2||entry.length===3&&typeof entry[2]==='string')&&
     Number.isSafeInteger(entry[0])&&entry[0]>=0&&Number.isFinite(entry[1])&&entry[1]>0);

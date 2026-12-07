@@ -1,3 +1,4 @@
+// AUTO-SYNCED from packages/puzzle-engine/progression.js — edit the source in packages/ and run "npm run sync".
 import {SHAPE_META} from './generator.js';
 export const CAMPAIGN_SIZE=500;
 export const CAMPAIGN_VERSION=3;

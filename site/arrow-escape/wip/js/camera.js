@@ -1,3 +1,4 @@
+// AUTO-SYNCED from packages/puzzle-engine/camera.js — edit the source in packages/ and run "npm run sync".
 // World-space camera math is independent of SVG and input devices.
 export class BoardCamera {
   constructor(width=1,height=1,{panPadX=0,panPadY=0}={}){this.panPadX=panPadX;this.panPadY=panPadY;this.reset(width,height);}

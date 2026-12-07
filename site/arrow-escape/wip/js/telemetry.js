@@ -1,3 +1,4 @@
+// AUTO-SYNCED from packages/core/telemetry.js — edit the source in packages/ and run "npm run sync".
 const PLAYTEST_KEY='arrow-escape-playtest-v1';
 export class PlaytestLog{
   constructor(storage,storageKey=PLAYTEST_KEY){this.storageKey=storageKey;try{this.storage=storage??globalThis.localStorage;this.events=JSON.parse(this.storage.getItem(storageKey))??[];}catch{this.events=[];}

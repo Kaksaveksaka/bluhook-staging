@@ -1,3 +1,4 @@
+// AUTO-SYNCED from packages/puzzle-engine/level-codec.js — edit the source in packages/ and run "npm run sync".
 import {DIRECTIONS} from './engine.js';
 import {shapeContains} from './generator.js';
 export function packLevel(level){

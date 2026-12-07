@@ -1,4 +1,4 @@
-import {ZipperState} from './zipper.js';
+import {PuzzleState, availableArrows} from './engine.js';
 import {generateLevel,levelConfig,CAMPAIGN_SIZE} from './levels.js';
 import {CAMPAIGN_VERSION} from './progression.js';
 import {AdsController} from './ads.js';
@@ -7,29 +7,27 @@ import {AttributionService} from './attribution.js';
 import {createPlatformRuntime} from './platform.js';
 import {PlaytestLog} from './telemetry.js';
 import {loadPlayableCustom} from './custom-levels.js';
-import {ZipperRenderer} from './zipper-renderer.js';
-import {loadProgress,saveProgress,ZIP_PROGRESS_KEY} from './storage.js';
+import {BoardRenderer} from './renderer.js';
+import {loadProgress,saveProgress} from './storage.js';
 
 const $=id=>document.getElementById(id);
 const playLayout=document.querySelector('.play-layout');
 const icon=(name,cls='')=>`<svg${cls?` class="${cls}"`:''} aria-hidden="true"><use href="#i-${name}"/></svg>`;
 const difficultyKey=label=>String(label||'Easy').toLowerCase().replace(/\s+/g,'-');
-let progress=loadProgress(undefined,ZIP_PROGRESS_KEY),state,messageTimer,reviveTimer=null,homeHideTimer=null,fitCueTimer=null,fitCueHideTimer=null,fitCueCount=0,fitCueDismissed=false,modalDismissible=true,page=0,audioContext,zipGrain,lastZipSlide=-Infinity,adBusy=false,attemptSerial=0,attemptId,attemptStartedAt=0,moveCount=0,hintsUsed=0,outcomeLogged=false;
+let progress=loadProgress(),state,messageTimer,reviveTimer=null,homeHideTimer=null,fitCueTimer=null,fitCueHideTimer=null,fitCueCount=0,fitCueDismissed=false,modalDismissible=true,page=0,audioContext,lastEscape=0,streak=0,adBusy=false,attemptSerial=0,attemptId,attemptStartedAt=0,moveCount=0,hintsUsed=0,outcomeLogged=false;
 const FIT_CUE_DELAY_MS=3500,FIT_CUE_REPEAT_MS=11000,FIT_CUE_DURATION_MS=2600,FIT_CUE_MAX=2;
 const inFlight=new Set(),escapePromises=new Map();
-let finishing=false,foulInFlight=false,deleteArmed=false;
-const isBusy=()=>inFlight.size>0||adBusy||finishing;
-const renderer=new ZipperRenderer($('board'));
+const isBusy=()=>inFlight.size>0||adBusy;
+const renderer=new BoardRenderer($('board'));
 renderer.onCameraChange=()=>scheduleFitCue();
 const modal=$('modal');
 const reducedMotion=()=>progress.reducedMotion||matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-const playtest=new PlaytestLog(undefined,'unzip-it-playtest-v1');
+const playtest=new PlaytestLog();
 const attribution=new AttributionService(PLATFORM_CONFIG.attribution);
 function handleBackButton(){
-  if(adBusy||finishing||foulInFlight)return true;
+  if(adBusy)return true;
   if(modal.open){if(modalDismissible)closeModal();return true;}
-  if(deleteArmed){setDeleteMode(false);return true;}
   if(!playLayout.classList.contains('home-mode')){showHome();return true;}
   return false;
 }
@@ -42,7 +40,7 @@ const platform=createPlatformRuntime({
   onBackButton:handleBackButton
 });
 const ads=new AdsController({provider:platform.adProvider,attribution,policy:platform.adPolicy,
-  onPause:()=>{renderer.cancelPull();adBusy=true;renderer.inputLocked=true;ads.hideBanner();closeModal();audioContext?.suspend?.();updateUI();},
+  onPause:()=>{adBusy=true;renderer.inputLocked=true;ads.hideBanner();closeModal();audioContext?.suspend?.();updateUI();},
   onResume:()=>{adBusy=false;renderer.inputLocked=false;if(progress.sound)audioContext?.resume?.();updateUI();},
   onEvent:(type,detail)=>{
     playtest.record(type,{...detail,attempt:attemptId});
@@ -58,55 +56,12 @@ function stopReviveCountdown(){
   if(reviveTimer){clearInterval(reviveTimer);reviveTimer=null;}
 }
 
-function wakeAudio() {
+function sound(type) {
   if(!progress.sound||adBusy)return;
   try {
     audioContext??=new (window.AudioContext||window.webkitAudioContext)();
-    if(audioContext.state==='suspended')audioContext.resume().catch(()=>{});
-    return audioContext;
-  }catch {/* Sound is optional when audio output is unavailable. */}
-}
-
-function zipperSound(now, teeth, release) {
-  if(!release&&now-lastZipSlide<.027)return;
-  if(!release)lastZipSlide=now;
-  if(!zipGrain){
-    const rate=audioContext.sampleRate;
-    zipGrain=audioContext.createBuffer(1,Math.ceil(rate*.09),rate);
-    const samples=zipGrain.getChannelData(0);
-    let body=0;
-    for(let i=0;i<samples.length;i++){
-      const t=i/rate,noise=Math.random()*2-1;
-      body=body*.72+noise*.28;
-      const attack=Math.min(1,t/.0014),decay=Math.exp(-t*67);
-      samples[i]=(body*.75+(noise-body)*.45)*attack*decay;
-    }
-  }
-  const filter=audioContext.createBiquadFilter(),gain=audioContext.createGain();
-  filter.type='bandpass';
-  filter.frequency.value=release?1020:teeth>0?2700:1550;
-  filter.Q.value=release?.7:.56;
-  gain.gain.value=release?.31:.26;
-  filter.connect(gain).connect(audioContext.destination);
-  const count=release?1:Math.min(5,Math.abs(teeth));
-  for(let i=0;i<count;i++){
-    const source=audioContext.createBufferSource();
-    source.buffer=zipGrain;
-    source.playbackRate.value=release?.62:(teeth>0?1.18:.87)+Math.random()*.21;
-    source.connect(filter);
-    source.start(now+i*.009);
-    if(i===count-1)source.onended=()=>{filter.disconnect();gain.disconnect();};
-  }
-}
-
-function sound(type, teeth=0) {
-  if(!wakeAudio())return;
-  try {
+    if(audioContext.state==='suspended')audioContext.resume();
     const now=audioContext.currentTime;
-    if(type==='zip-slide'||type==='zip-release'){
-      zipperSound(now,teeth,type==='zip-release');
-      return;
-    }
     if(type==='ui'||type==='ui-back'||type==='ui-toggle-on'||type==='ui-toggle-off'){
       const osc=audioContext.createOscillator(),gain=audioContext.createGain();
       const [f0,f1,peak]=type==='ui-back'?[460,340,.022]:type==='ui-toggle-on'?[560,780,.025]:type==='ui-toggle-off'?[480,330,.022]:[540,680,.024];
@@ -120,10 +75,10 @@ function sound(type, teeth=0) {
       osc.start(now);osc.stop(now+.055);
       return;
     }
-    const notes=type==='win'?[523.25,659.25,783.99,1046.5]:type==='blocked'?[175,146.83]:[440];
+    const notes=type==='escape'?[523.25,659.25]:type==='win'?[523.25,659.25,783.99,1046.5]:type==='blocked'?[175,146.83]:[440];
     notes.forEach((frequency,i)=>{
       const oscillator=audioContext.createOscillator(),gain=audioContext.createGain();
-      oscillator.type='sine';oscillator.frequency.value=frequency;
+      oscillator.type='sine';oscillator.frequency.value=frequency*(type==='escape'?1+Math.min(streak,6)*.055:1);
       gain.gain.setValueAtTime(0,now+i*.085);
       gain.gain.linearRampToValueAtTime(.055,now+i*.085+.015);
       gain.gain.exponentialRampToValueAtTime(.001,now+i*.085+.23);
@@ -184,7 +139,7 @@ function scheduleFitCue(delay=fitCueCount===0?FIT_CUE_DELAY_MS:FIT_CUE_REPEAT_MS
   if(!canPromptFit()||fitCueTimer||fitCueHideTimer)return;
   fitCueTimer=setTimeout(triggerFitCue,delay);
 }
-function persist(){saveProgress(progress,undefined,ZIP_PROGRESS_KEY);}
+function persist(){saveProgress(progress);}
 function syncBoardProgress(){
   if(!state||state.level.custom)return;
   if(state.won||state.lost){
@@ -193,11 +148,9 @@ function syncBoardProgress(){
     progress.board={
       level:state.level.number,
       clearedIds:state.history.map(a=>a.id),
-      pulls:[...state.pulls].map(([id,distance])=>[id,distance,state.layers.get(id).cells[0].join(',')]),
       hearts:state.hearts,
       mistakes:state.mistakes,
-      hints:state.hints,
-      deletes:state.deletes
+      hints:state.hints
     };
   }
   persist();
@@ -235,7 +188,8 @@ function updateProgressPill(){
   if(!pill||!state)return;
   const total=state.level.arrows.length||1;
   const rawPct=Math.min(100,Math.max(0,Math.round((state.cleared/total)*100)));
-  // Compensate for the capsule's rounded end-caps before the board is clear.
+  // Compensate for the capsule's rounded end-caps so the first arrow registers
+  // past the left curve and the bar never looks full while arrows remain.
   let visualPct=0;
   if(state.cleared>=total)visualPct=100;
   else if(state.cleared>0)visualPct=Math.round(10+81*(state.cleared/total));
@@ -273,25 +227,15 @@ function updateUI(deferHearts=false) {
   $('board-finish').hidden=isBusy()||!(state.won||state.lost);
   $('board-finish-title').textContent=state.won?'Level complete!':'Out of lives.';
   $('board-finish-action').textContent=state.won?'Next Level →':'Try Again ↻';
-  const canRewardDelete=!state.deletes&&ads.rewardAllowed('delete',adContext());
-  const deleteCount=$('delete-count'),deleteLabel=canRewardDelete?'Ad':String(state.deletes);
-  if(deleteCount.dataset.ready&&deleteCount.textContent!==deleteLabel&&!reducedMotion()){
-    deleteCount.classList.remove('tick');void deleteCount.offsetWidth;deleteCount.classList.add('tick');
-  }
-  deleteCount.textContent=deleteLabel;
-  deleteCount.dataset.ready='1';
-  $('delete-button').disabled=isBusy()||state.won||state.lost||(!state.deletes&&!canRewardDelete);
-  $('delete-button').setAttribute('aria-label',canRewardDelete?'Watch an ad for deletes.':`Delete a zipper. ${state.deletes} deletes remaining.`);
+  $('guides-button').setAttribute('aria-pressed',String(progress.guides));
 }
 
 function startLevel(number,customLevel=null,{stayHome=false,restore=null}={}) {
-  renderer.cancelPull();
-  setDeleteMode(false);
   stopReviveCountdown();
   resetFitCue();
   if(!stayHome)hideHome(false);
   if(state&&!outcomeLogged)playtest.record('level_abandon',{attempt:attemptId,level:state.level.number,custom:!!state.level.custom,moves:moveCount});
-  state=new ZipperState(customLevel??generateLevel(Math.max(1,Math.min(CAMPAIGN_SIZE,number))));
+  state=new PuzzleState(customLevel??generateLevel(Math.max(1,Math.min(CAMPAIGN_SIZE,number))));
   if(restore&&!state.level.custom&&restore.level===state.level.number){
     const byId=new Map(state.level.arrows.map(a=>[a.id,a]));
     const history=[];
@@ -303,34 +247,23 @@ function startLevel(number,customLevel=null,{stayHome=false,restore=null}={}) {
       state.hearts=restore.hearts;
       state.mistakes=restore.mistakes;
       state.hints=restore.hints;
-      state.deletes=restore.deletes??state.deletes;
-      state.pulls=new Map((restore.pulls??[]).filter(([id,,start])=>{
-        if(!byId.has(id)||clearedSet.has(id))return false;
-        const original=byId.get(id).cells[0].join(',');
-        return state.layers.get(id).cells[0].join(',')===(start??original);
-      }).map(([id,distance])=>[id,distance]));
     }
   }
   inFlight.clear();escapePromises.clear();
-  finishing=false;foulInFlight=false;
   if(!state.level.custom){
     progress.level=state.level.number;
     if(!restore)progress.board=null;
     persist();
   }
   attemptId=`${Date.now().toString(36)}-${++attemptSerial}`;attemptStartedAt=performance.now();moveCount=0;hintsUsed=0;outcomeLogged=false;
-  ads.hideBanner();renderer.render(state);
-  if(restore&&!state.level.custom)syncBoardProgress();
+  ads.hideBanner();renderer.render(state,progress.guides);
   if(stayHome)renderer.fitFull();
   delete $('hint-count').dataset.ready;$('hint-count').classList.remove('tick');
-  delete $('delete-count').dataset.ready;$('delete-count').classList.remove('tick');
   updateUI();
   scheduleFitCue();
-  playtest.record('level_start',{campaignRevision:CAMPAIGN_VERSION,level:state.level.number,attempt:attemptId,custom:!!state.level.custom,difficulty:state.level.difficulty,initialChoices:state.available().length});
+  playtest.record('level_start',{campaignRevision:CAMPAIGN_VERSION,level:state.level.number,attempt:attemptId,custom:!!state.level.custom,difficulty:state.level.difficulty,initialChoices:availableArrows(state.remaining,state.level.cols,state.level.rows).length});
   if(!state.level.custom){platform.adapter.levelStart(state.level.number);platform.analytics.trackProgression('Start',state.level.number);}
   $('board-message').classList.remove('visible');clearTimeout(messageTimer);
-  if(!stayHome&&number===2)message('Follow the bend. Wiggle the tab sideways as you pull.',4500);
-  if(!stayHome&&number===3)message('At a crossing, pull the zipper on top first.',4500);
 }
 
 async function nextPuzzle(){
@@ -347,69 +280,47 @@ function message(text,duration=2300) {
   messageTimer=setTimeout(()=>$('board-message').classList.remove('visible'),duration);
 }
 
-function recordMove(id,beforeChoices,blocked){
+async function attempt(id) {
+  if(adBusy||modal.open||playLayout.classList.contains('home-mode')||!state||state.won||state.lost||inFlight.has(id))return;
+  const hadFocus=document.activeElement?.closest?.('.arrow-piece')?.dataset.id===String(id);
+  const beforeChoices=availableArrows(state.remaining,state.level.cols,state.level.rows).length;
+  const result=state.attempt(id);
+  if(result.type==='missing'||result.type==='finished')return;
   syncBoardProgress();
   moveCount++;
-  const afterChoices=state.available().length;
-  playtest.record(blocked?'wrong_move':'zipper_cleared',{attempt:attemptId,level:state.level.number,zipper:id,beforeChoices,afterChoices,unlocked:blocked?0:afterChoices-beforeChoices+1,elapsedMs:Math.round(performance.now()-attemptStartedAt)});
-}
-
-async function attempt(id) {
-  if(adBusy||foulInFlight||modal.open||playLayout.classList.contains('home-mode')||!state||state.won||state.lost||inFlight.has(id))return;
-  const attemptedState=state;
-  const hadFocus=document.activeElement?.closest?.('.zipper-piece')?.dataset.id===String(id);
-  const beforeChoices=state.available().length;
-  const deleted=deleteArmed;
-  if(deleted&&isBusy())return;
-  const blocker=deleted?null:state.blocker(id);
-  if(blocker!==null) {
-    if(!state.remaining.some(piece=>piece.id===id))return;
-    foulInFlight=true;
-    inFlight.add(id);
-    wakeAudio();
-    updateUI();
-    await renderer.blocked(id,blocker,reducedMotion(),()=>{
-      state.attempt(id);
-      recordMove(id,beforeChoices,true);
+  inFlight.add(id);
+  updateUI(result.type==='blocked');
+  const afterChoices=availableArrows(state.remaining,state.level.cols,state.level.rows).length;
+  playtest.record(result.type==='blocked'?'wrong_move':'arrow_freed',{attempt:attemptId,level:state.level.number,arrow:id,beforeChoices,afterChoices,unlocked:result.type==='escaped'?afterChoices-beforeChoices+1:0,elapsedMs:Math.round(performance.now()-attemptStartedAt)});
+  if(result.type==='blocked') {
+    await renderer.blocked(id,result.blocker,reducedMotion(),()=>{
       updateUI();sound('blocked');haptic([18,25,24]);
       $('hearts').children[state.hearts]?.classList.add('heart-lost');
-      message('This zipper is underneath. Pull the highlighted one first.');
+      message(state.hearts===1?'One heart left. Follow the arrow ahead.':'A little tangled! Clear the path ahead.');
     });
-    foulInFlight=false;
     inFlight.delete(id);
     updateUI();
     if(state.lost){outcomeLogged=true;playtest.record('level_fail',{attempt:attemptId,level:state.level.number,moves:moveCount,hints:hintsUsed,elapsedMs:Math.round(performance.now()-attemptStartedAt)});if(!state.level.custom){platform.adapter.levelFail(state.level.number);platform.analytics.trackProgression('Fail',state.level.number);}showLost();}
     return;
   }
-  const result=deleted?state.deleteZipper(id):state.attempt(id);
-  if(result.type!=='escaped')return;
-  if(deleted){
-    setDeleteMode(false);
-    playtest.record('delete_used',{attempt:attemptId,level:state.level.number,zipper:id});
-  }
-  if(state.won)finishing=true;
-  inFlight.add(id);
-  recordMove(id,beforeChoices,false);
-  updateUI();
-  wakeAudio();
-  const escapePromise=renderer.escape(result.arrow,reducedMotion(),()=>{sound('zip-release');haptic(8);},deleted);
+  const now=performance.now();streak=now-lastEscape<2400?streak+1:0;lastEscape=now;
+  sound('escape');haptic(8);
+  renderer.setGuides(progress.guides);
+  const escapePromise=renderer.escape(result.arrow,reducedMotion());
   escapePromises.set(id,escapePromise);
   await escapePromise;
   escapePromises.delete(id);
   inFlight.delete(id);
-  if(hadFocus){
-    const next=state.available()[0];
-    if(next)renderer.groups.get(next.id)?.focus({preventScroll:true});
-  }
+  if(hadFocus){const next=renderer.groups.values().next().value;next?.focus({preventScroll:true});}
   if(state.won){
     if(escapePromises.size>0)await Promise.all(escapePromises.values());
-    if(state===attemptedState&&!outcomeLogged){
+    if(!outcomeLogged){
       outcomeLogged=true;
       if(!state.level.custom){progress.completed[state.level.number]=Math.max(progress.completed[state.level.number]??0,state.hearts);persist();ads.noteWin(state.level.number);platform.adapter.levelComplete(state.level.number);platform.analytics.trackProgression('Complete',state.level.number,{score:state.hearts});}
       playtest.record('level_complete',{campaignRevision:CAMPAIGN_VERSION,attempt:attemptId,level:state.level.number,custom:!!state.level.custom,moves:moveCount,mistakes:state.mistakes,hints:hintsUsed,elapsedMs:Math.round(performance.now()-attemptStartedAt)});
       sound('win');await renderer.complete(reducedMotion());
-      if(state!==attemptedState)return;
-      finishing=false;
+      celebrate();
+      if(!reducedMotion())await new Promise(r=>setTimeout(r,450));
       updateUI();showWon();
     }
   } else {
@@ -418,8 +329,6 @@ async function attempt(id) {
 }
 
 function showModal(html,{wide=false,closable=true,dismissible=closable}={}){
-  renderer.cancelPull();
-  setDeleteMode(false);
   stopReviveCountdown();
   stopFitCue(false);
   ads.hideBanner();
@@ -448,9 +357,6 @@ function targetPlayRect(){
 }
 
 function showHome(){
-  if(finishing||foulInFlight)return;
-  setDeleteMode(false);
-  renderer.cancelPull();
   clearTimeout(homeHideTimer);homeHideTimer=null;
   stopFitCue(false);
   closeModal();
@@ -479,7 +385,6 @@ function hideHome(animate=false){
   if($('board-wrap'))$('board-wrap').inert=false;
   if(!adBusy)renderer.inputLocked=false;
   if(!screen)return;
-  if(animate&&wasHome&&state.level.number===1&&!state.cleared)message('Tap to unzip, or drag the tab both ways.',5000);
   scheduleFitCue();
   if(animate&&wasHome&&!reducedMotion()){
     screen.classList.add('leaving');
@@ -500,12 +405,12 @@ function showHow(){
   showModal(`
     <h2 id="modal-title" class="modal-heading">HOW TO PLAY</h2>
     <ol class="instruction-list">
-      <li><span>1</span><div><b>Find a zipper on top</b><small>At a crossing, the ribbon that runs over the others must come off first.</small></div></li>
-      <li><span>2</span><div><b>Tap or pull</b><small>Tap to pull automatically, or drag the tab back and forth. Hitting a zipper at a crossing costs 1 heart and closes your zipper again.</small></div></li>
-      <li><span>3</span><div><b>Pan, zoom &amp; use tools</b><small>Fit shows the whole board. Hint outlines a zipper you can pull. Select Delete, then choose any zipper to remove.</small></div></li>
+      <li><span>1</span><div><b>Check the direction</b><small>An arrow escapes when nothing blocks the line ahead of its tip.</small></div></li>
+      <li><span>2</span><div><b>Tap to release</b><small>Tap any clear arrow to send it flying. Hitting another arrow costs 1 heart.</small></div></li>
+      <li><span>3</span><div><b>Pan, zoom &amp; use tools</b><small>Drag to move, pinch or scroll to zoom. Use Guides, Hint, or Fit anytime.</small></div></li>
     </ol>
     <button class="modal-primary" id="got-it">${icon('arrow')}<span>Let's Play</span></button>
-    <p class="modal-copy-footnote">Keyboard: Tab + Enter · H Hint · D Delete · 0 Fit</p>
+    <p class="modal-copy-footnote">Keyboard: Tab + Enter · G Guides · H Hint · U Undo · 0 Fit</p>
   `,{closable:true,dismissible:true});
   $('got-it').onclick=closeModal;
 }
@@ -550,7 +455,6 @@ function showLevels(newPage=Math.floor((state.level.number-1)/20)) {
 
 function showSettings(){
   const canVib=vibrationSupported();
-  const editorPath=state.level.custom?`editor.html?draft=${encodeURIComponent(state.level.id)}`:`editor.html?source=${state.level.number}`;
   showModal(`
     <h2 id="modal-title" class="modal-heading">SETTINGS</h2>
     <div class="settings-toggles">
@@ -565,10 +469,8 @@ function showSettings(){
     </div>
     <div class="modal-stack">
       <button class="modal-btn" id="settings-levels">${icon('grid','grid-icon')}<span>Levels</span></button>
-      <a class="modal-btn" id="settings-editor" href="${editorPath}">Level Editor</a>
       <button class="modal-btn" id="settings-restart">${icon('restart')}<span>Restart</span></button>
       <button class="modal-btn" id="settings-home">${icon('home')}<span>Home</span></button>
-      <button class="modal-btn" id="settings-how">${icon('help')}<span>How to Play</span></button>
     </div>
   `,{closable:true,dismissible:true});
   for(const [id,name] of [['sound','sound'],['vibration','vibration']]){
@@ -585,15 +487,14 @@ function showSettings(){
   $('settings-levels').onclick=()=>showLevels();
   $('settings-restart').onclick=()=>{closeModal();showRestart();};
   $('settings-home').onclick=showHome;
-  $('settings-how').onclick=showHow;
 }
 
 function showRestart(){
   if(isBusy())return;
-  if(state.cleared===0&&state.mistakes===0&&!state.pulls.size){message('A fresh start. Find a zipper on top.');return;}
+  if(state.cleared===0&&state.mistakes===0){message('A fresh start. Find a clear path.');return;}
   showModal(`
     <h2 id="modal-title" class="modal-heading">RESTART?</h2>
-    <p class="modal-caption">Reset Level ${state.level.custom?'TEST':String(state.level.number).padStart(2,'0')} with all zippers, hearts, hints, and deletes restored.</p>
+    <p class="modal-caption">Reset Level ${state.level.custom?'TEST':String(state.level.number).padStart(2,'0')} with all arrows, hearts, and hints restored.</p>
     <div class="modal-stack">
       <button class="modal-primary" id="confirm-restart">${icon('restart')}<span>Restart</span></button>
       <button class="modal-btn" id="keep-playing"><span>Keep Playing</span></button>
@@ -694,12 +595,11 @@ function showLost(){
 
 function hint(){
   if(isBusy()||modal.open)return;
-  setDeleteMode(false);
   const prevHints=state.hints;
   const arrow=state.hint();
   if(!arrow){
     if(!state.hints&&ads.rewardAllowed('hint',adContext())){showHintReward();return;}
-    message('All hints used. Look for a zipper on top.');return;
+    message('All hints used. Look for a clear path to the edge.');return;
   }
   const deducted=state.hints<prevHints;
   if(deducted){
@@ -709,32 +609,26 @@ function hint(){
   sound('tap');haptic(8,'subtle');renderer.highlight(arrow.id);updateUI();
 }
 
-function showHintReward(tool='hint'){
-  const isDelete=tool==='delete',label=isDelete?'Deletes':'Hints';
+function showHintReward(){
   showModal(`
     <div class="modal-center">
-      <h2 id="modal-title" class="modal-heading">NEED ${label.toUpperCase()}?</h2>
-      <p class="modal-caption">Watch a short ad for 3 ${label.toLowerCase()}.</p>
+      <h2 id="modal-title" class="modal-heading">NEED HINTS?</h2>
+      <p class="modal-caption">Free hints are used up. Watch a short ad to get +3 hints and highlight 3 arrows.</p>
       <div class="modal-stack">
-        <button class="modal-primary" id="reward-${tool}">${icon('video','modal-video-icon')}<span>Get +3 ${label}</span></button>
+        <button class="modal-primary" id="reward-hint">${icon('video','modal-video-icon')}<span>Get +3 Hints</span></button>
       </div>
       <button class="modal-text-btn" id="skip-hint-ad">No Thanks</button>
     </div>
   `,{closable:false,dismissible:true});
   $('skip-hint-ad').onclick=closeModal;
-  $(`reward-${tool}`).onclick=async()=>{
+  $('reward-hint').onclick=async()=>{
     const current=state;closeModal();
-    const result=await ads.reward(tool,adContext(),()=>{
-      if(state===current&&!state.won&&!state.lost){
-        if(isDelete)state.deletes+=3;
-        else state.hints+=3;
-        syncBoardProgress();
-      }
+    const result=await ads.reward('hint',adContext(),()=>{
+      if(state===current&&!state.won&&!state.lost){state.hints+=3;syncBoardProgress();}
     });
     updateUI();
     if(result.rewarded&&state===current&&!state.won&&!state.lost){
-      if(isDelete){setDeleteMode(true);return;}
-      const free=state.available().slice(0,3);
+      const free=availableArrows(state.remaining,state.level.cols,state.level.rows).slice(0,3);
       if(free.length){
         state.lastHintId=free[0].id;
         renderer.highlightMany(free.map(a=>a.id));
@@ -773,52 +667,37 @@ function toggleVibration(){
   if(progress.vibration)haptic(10,'subtle');
 }
 
-function setDeleteMode(active){
-  if(deleteArmed&&!active){
-    clearTimeout(messageTimer);
-    $('board-message').classList.remove('visible');
+function toggleGuides(){if(adBusy)return;progress.guides=!progress.guides;persist();renderer.setGuides(progress.guides);updateUI();uiFeedback(progress.guides?'ui-toggle-on':'ui-toggle-off');}
+function undo(){if(isBusy()||modal.open)return;if(state.undo()){syncBoardProgress();renderer.render(state,progress.guides);updateUI();uiFeedback('ui-back');}}
+function celebrate(){
+  if(reducedMotion())return;
+  const layer=$('confetti-layer');
+  for(let i=0;i<22;i++){
+    const p=document.createElement('span');p.className='confetti-piece';
+    p.style.cssText=`left:${Math.random()*100}%;background:${['#ffe454','#ff6588','#9c88dc'][i%3]};animation-delay:${Math.random()*.5}s;--drift:${Math.random()*160-80}px;transform:rotate(${Math.random()*180}deg);border-radius:${i%3===0?'50%':'2px'}`;
+    layer.append(p);
   }
-  deleteArmed=active;
-  $('board').classList.toggle('deleting',active);
-  $('delete-button').setAttribute('aria-pressed',String(active));
-  if(active)message('Choose a zipper to delete.');
+  setTimeout(()=>layer.replaceChildren(),3500);
 }
 
-function toggleDelete(){
-  if(isBusy()||modal.open||state.won||state.lost)return;
-  if(!state.deletes){
-    if(ads.rewardAllowed('delete',adContext()))showHintReward('delete');
-    return;
-  }
-  renderer.cancelPull();
-  setDeleteMode(!deleteArmed);
-  uiFeedback();
-}
-
-renderer.bindPulls({
-  canPull:()=>!!state&&!deleteArmed&&!isBusy()&&!modal.open&&!renderer.inputLocked&&!state.won&&!state.lost,
-  onAttempt:attempt,
-  onPickup:()=>{sound('ui');haptic(5,'subtle');},
-  onSlide:teeth=>sound('zip-slide',teeth),
-  onDrop:syncBoardProgress,
-  reduced:reducedMotion
-});
+$('board').addEventListener('click',e=>{const piece=e.target.closest('.arrow-piece');if(piece)attempt(Number(piece.dataset.id));});
+$('board').addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){const piece=e.target.closest('.arrow-piece');if(piece){e.preventDefault();attempt(Number(piece.dataset.id));}}});
 $('sound-button').onclick=toggleSound;
 $('home-sound-button').onclick=toggleSound;
 $('home-vibrate-button').onclick=toggleVibration;
 $('home-play').onclick=()=>hideHome(true);
 $('home-levels').onclick=()=>showLevels();
-$('delete-button').onclick=toggleDelete;
+$('guides-button').onclick=toggleGuides;
 $('hint-button').onclick=hint;
-$('settings-button').onclick=()=>{if(!adBusy&&!foulInFlight)showSettings();};
+$('settings-button').onclick=()=>{if(!adBusy)showSettings();};
 $('level-title').onclick=()=>{if(!isBusy())showLevels();};
-$('fit-button').onclick=()=>{if(adBusy)return;uiFeedback('ui');stopFitCue(true);renderer.fit();};
+$('fit-button').onclick=()=>{if(adBusy)return;uiFeedback('ui');stopFitCue(true);renderer.fit();renderer.clearHighlight();const board=$('board');if(!reducedMotion()){board.classList.remove('fit-pulse');void board.getBoundingClientRect();board.classList.add('fit-pulse');}};
 $('modal-close').onclick=closeModal;
 $('board-finish-action').onclick=()=>state.won?nextPuzzle():startLevel(state.level.number,state.level.custom?state.level:null);
 document.addEventListener('click',e=>{
   const btn=e.target?.closest?.('button');
   if(!btn||btn.disabled||adBusy)return;
-  const skip=new Set(['sound-button','home-sound-button','home-vibrate-button','setting-sound','setting-vibration','delete-button','hint-button','fit-button']);
+  const skip=new Set(['sound-button','home-sound-button','home-vibrate-button','setting-sound','setting-vibration','guides-button','hint-button','fit-button']);
   if(skip.has(btn.id))return;
   const backIds=new Set(['modal-close','keep-playing','skip-hint-ad','revive-skip','win-home','lost-home','settings-home']);
   uiFeedback(backIds.has(btn.id)?'ui-back':'ui');
@@ -827,9 +706,9 @@ modal.addEventListener('close',stopReviveCountdown);
 modal.addEventListener('click',e=>{if(e.target===modal&&modalDismissible){const r=modal.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)closeModal();}});
 document.addEventListener('keydown',e=>{
   if(adBusy||modal.open||playLayout.classList.contains('home-mode')||e.ctrlKey||e.metaKey||e.altKey||['INPUT','TEXTAREA','SELECT'].includes(e.target.tagName))return;
+  if(e.key.toLowerCase()==='g'){e.preventDefault();toggleGuides();}
   if(e.key.toLowerCase()==='h'){e.preventDefault();hint();}
-  if(e.key.toLowerCase()==='d'){e.preventDefault();toggleDelete();}
-  if(e.key==='Escape'&&deleteArmed){e.preventDefault();setDeleteMode(false);}
+  if(e.key.toLowerCase()==='u'){e.preventDefault();undo();}
   if(e.key.toLowerCase()==='m'){e.preventDefault();toggleSound();}
 });
 function runTbhSplash(){

@@ -1,3 +1,4 @@
+// AUTO-SYNCED from packages/puzzle-engine/engine.js — edit the source in packages/ and run "npm run sync".
 export const DIRECTIONS = [[0,-1],[1,0],[0,1],[-1,0]];
 export const key = ([x,y]) => `${x},${y}`;
 export const direction = arrow => {

@@ -1,3 +1,4 @@
+// AUTO-SYNCED from packages/puzzle-engine/editor-model.js — edit the source in packages/ and run "npm run sync".
 import {key,DIRECTIONS} from './engine.js';
 import {generatePuzzle} from './generator.js';
 import {analyzeLevel} from './analysis.js';

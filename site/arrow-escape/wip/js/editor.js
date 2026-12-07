@@ -3,17 +3,15 @@ import {shapeContains,SHAPE_META} from './generator.js';
 import {analyzeLevel,dependencyGraph} from './analysis.js';
 import {customDocument,newCustomId,saveCustomLevel,loadCustomLevels,readCustomDocument,exportCustomDocument} from './custom-levels.js';
 import {generateLevel} from './levels.js';
-import {key,direction} from './engine.js';
-import {el,toPoint,roundedPath,headPoints,COLORS} from './renderer.js';
-import {ZipperState} from './zipper.js';
-import {ZipperRenderer} from './zipper-renderer.js';
-import {loadProgress,ZIP_PROGRESS_KEY} from './storage.js';
+import {PuzzleState,key,direction,availableArrows} from './engine.js';
+import {BoardRenderer,el,toPoint,roundedPath,headPoints,COLORS} from './renderer.js';
+import {loadProgress} from './storage.js';
 
 const E=id=>document.getElementById(id),editSVG=E('editor-board');
 let draft=new LevelDraft(),draftId=newCustomId(),tool='paint',stroke=null,ghost=[],metrics=null,solvingStep=0,generating=false,saveTimer;
 let previewState,previewBusy=false;
-const previewRenderer=new ZipperRenderer(E('preview-board'));
-const editorReduced=()=>loadProgress(undefined,ZIP_PROGRESS_KEY).reducedMotion||matchMedia('(prefers-reduced-motion: reduce)').matches;
+const previewRenderer=new BoardRenderer(E('preview-board'));
+const editorReduced=()=>loadProgress().reducedMotion||matchMedia('(prefers-reduced-motion: reduce)').matches;
 function notice(text){E('editor-message').textContent=text;}
 function documentValue(){return customDocument(draft.snapshot(),{id:draftId,name:E('level-name').value||'My puzzle',targetDifficulty:E('target-difficulty').value});}
 function autoSave(){clearTimeout(saveTimer);saveTimer=setTimeout(()=>save(false),350);}
@@ -148,32 +146,23 @@ E('import-level').onchange=async()=>{
 };
 E('play-in-game').onclick=()=>{if(metrics.solvable&&save(false))location.href=`./?custom=${encodeURIComponent(draftId)}`;};
 const previewInFlight=new Set(),previewEscapePromises=new Map();
-let previewFoul=false;
 function updatePreview(){
   E('preview-hearts').replaceChildren();for(let i=0;i<3;i++){const heart=el('svg',{viewBox:'0 0 32 30',class:`heart${i>=previewState.hearts?' empty':''}`});heart.append(el('use',{href:'#i-heart'}));E('preview-hearts').append(heart);}
   const busy=previewInFlight.size>0;
   E('close-preview').disabled=busy;E('preview-reset').disabled=busy;E('preview-hint').disabled=busy||!previewState.hints||previewState.won||previewState.lost;
 }
-function resetPreview(){previewRenderer.cancelPull();previewInFlight.clear();previewEscapePromises.clear();previewState=new ZipperState({...draft.snapshot(),number:0,custom:true,difficulty:metrics.difficulty});previewRenderer.render(previewState);E('preview-status').textContent='Tap to unzip, or drag the tab both ways.';updatePreview();}
+function resetPreview(){previewInFlight.clear();previewEscapePromises.clear();previewState=new PuzzleState({...draft.snapshot(),number:0,custom:true,difficulty:metrics.difficulty});previewRenderer.render(previewState);E('preview-status').textContent='Tap an arrow. Drag or pinch to explore.';updatePreview();}
 E('test-play').onclick=()=>{if(!metrics.solvable)return;resetPreview();E('preview-modal').showModal();};
-async function testZipper(id){
-  if(!E('preview-modal').open||previewFoul||previewInFlight.has(id)||previewState.won||previewState.lost)return;
-  const blocker=previewState.blocker(id);
-  if(blocker!==null){
-    previewFoul=true;
-    previewInFlight.add(id);updatePreview();
-    await previewRenderer.blocked(id,blocker,editorReduced(),()=>{
-      previewState.attempt(id);
-      updatePreview();E('preview-status').textContent='Pull the zipper on top first.';
-    });
-    previewFoul=false;
+async function testArrow(id){
+  if(previewInFlight.has(id)||previewState.won||previewState.lost)return;const result=previewState.attempt(id);if(!['blocked','escaped'].includes(result.type))return;
+  previewInFlight.add(id);updatePreview();
+  if(result.type==='blocked'){
+    await previewRenderer.blocked(id,result.blocker,editorReduced(),()=>{updatePreview();E('preview-status').textContent='Blocked. Clear the arrow ahead first.';});
     previewInFlight.delete(id);
     if(previewState.lost)E('preview-status').textContent='Three hearts used. Restart the test to try again.';
     updatePreview();
     return;
   }
-  const result=previewState.attempt(id);if(result.type!=='escaped')return;
-  previewInFlight.add(id);updatePreview();
   const p=previewRenderer.escape(result.arrow,editorReduced());
   previewEscapePromises.set(id,p);
   await p;
@@ -181,20 +170,16 @@ async function testZipper(id){
   previewInFlight.delete(id);
   if(previewState.won){
     if(previewEscapePromises.size>0)await Promise.all(previewEscapePromises.values());
-    await previewRenderer.complete(editorReduced());E('preview-status').textContent='Every zipper cleared. Your puzzle is solved.';
+    await previewRenderer.complete(editorReduced());E('preview-status').textContent='Every arrow free. Your puzzle is solved.';
   }
-  else if(result.type==='escaped')E('preview-status').textContent=`${previewState.remaining.length} zippers remain · ${previewState.available().length} safe moves.`;
+  else if(result.type==='escaped')E('preview-status').textContent=`${previewState.remaining.length} arrows remain · ${availableArrows(previewState.remaining,draft.cols,draft.rows).length} safe moves.`;
   updatePreview();
 }
-previewRenderer.bindPulls({
-  canPull:()=>E('preview-modal').open&&!previewInFlight.size&&!previewState.won&&!previewState.lost,
-  onAttempt:testZipper,
-  reduced:editorReduced
-});
+E('preview-board').addEventListener('click',event=>{const group=event.target.closest('.arrow-piece');if(group)testArrow(Number(group.dataset.id));});
+E('preview-board').addEventListener('keydown',event=>{const group=event.target.closest('.arrow-piece');if(group&&['Enter',' '].includes(event.key)){event.preventDefault();testArrow(Number(group.dataset.id));}});
 E('preview-hint').onclick=()=>{const arrow=previewState.hint();if(arrow)previewRenderer.highlight(arrow.id);updatePreview();};
 E('preview-reset').onclick=resetPreview;E('preview-fit').onclick=()=>previewRenderer.fit();E('close-preview').onclick=()=>{if(!previewInFlight.size)E('preview-modal').close();};
 E('preview-modal').addEventListener('cancel',event=>{if(previewInFlight.size)event.preventDefault();});
-E('preview-modal').addEventListener('close',()=>previewRenderer.cancelPull());
 document.addEventListener('keydown',event=>{
   if(generating||E('preview-modal').open||['INPUT','SELECT','TEXTAREA'].includes(event.target.tagName))return;
   if((event.ctrlKey||event.metaKey)&&event.key.toLowerCase()==='z'){event.preventDefault();(event.shiftKey?E('redo-edit'):E('undo-edit')).click();}

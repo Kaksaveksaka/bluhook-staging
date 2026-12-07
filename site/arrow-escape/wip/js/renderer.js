@@ -1,3 +1,4 @@
+// AUTO-SYNCED from packages/puzzle-engine/renderer.js — edit the source in packages/ and run "npm run sync".
 import {direction} from './engine.js';
 import {BoardCamera,detailZoomForViewport} from './camera.js';
 import {collisionTravel,trailSampler} from './motion.js';

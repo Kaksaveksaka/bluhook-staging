@@ -1,3 +1,4 @@
+// AUTO-SYNCED from packages/puzzle-engine/generator.js — edit the source in packages/ and run "npm run sync".
 import {DIRECTIONS, key, solveLevel} from './engine.js';
 
 function randomSeed(seed) {
