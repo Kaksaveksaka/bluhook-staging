@@ -38,14 +38,81 @@ function drawGeometry(group,points,dir) {
 
 export class BoardRenderer {
   constructor(svg) {
-    this.svg=svg;this.groups=new Map();this.camera=new BoardCamera();this.pointers=new Map();this.dragged=false;this.ignoreClick=false;
+    this.svg=svg;this.groups=new Map();this.highlightedIds=new Set();this.camera=new BoardCamera(1,1,{panPadX:.42,panPadY:.26});this.pointers=new Map();this.dragged=false;this.ignoreClick=false;
     this.escapeLayer=el('svg',{class:'escape-layer','aria-hidden':'true',preserveAspectRatio:svg.getAttribute('preserveAspectRatio')||'xMidYMid meet'});
     svg.after?.(this.escapeLayer);
     this.bindGestures();
     if(typeof ResizeObserver!=='undefined')new ResizeObserver(()=>{if(this.pendingDetailZoom)this.startDetailView();}).observe(svg);
   }
-  applyCamera(){const v=this.camera.view,box=`${v.x} ${v.y} ${v.width} ${v.height}`;this.svg.setAttribute('viewBox',box);this.escapeLayer?.setAttribute('viewBox',box);}
-  fit(){this.pendingDetailZoom=false;this.camera.fit();this.applyCamera();}
+  applyCamera(){const v=this.camera.view,box=`${v.x} ${v.y} ${v.width} ${v.height}`;this.svg.setAttribute('viewBox',box);this.escapeLayer?.setAttribute('viewBox',box);this.onCameraChange?.();}
+  isGridFullyVisible(margin=14){
+    if(!this.width||!this.height)return true;
+    const {visW,visH}=this.camera.bounds(this.viewportAspect());
+    const minX=this.camera.cx-visW/2,maxX=this.camera.cx+visW/2;
+    const minY=this.camera.cy-visH/2,maxY=this.camera.cy+visH/2;
+    return minX<=margin&&maxX>=this.width-margin&&minY<=margin&&maxY>=this.height-margin;
+  }
+  cancelCameraAnim(){if(this.cameraAnim){cancelAnimationFrame(this.cameraAnim);this.cameraAnim=null;}}
+  viewportAspect(){
+    const r=this.svg.getBoundingClientRect();
+    return r.width>0&&r.height>0?r.width/r.height:(this.width/this.height||1);
+  }
+  bounceBack(){
+    const aspect=this.viewportAspect();
+    const {out,targetCx,targetCy}=this.camera.isOutOfBounds(aspect);
+    if(!out)return;
+    this.cancelCameraAnim();
+    const startX=this.camera.cx,startY=this.camera.cy;
+    const reduced=this.svg.ownerDocument?.documentElement?.classList?.contains('reduced-motion');
+    if(reduced||typeof requestAnimationFrame==='undefined'){
+      this.camera.cx=targetCx;this.camera.cy=targetCy;this.applyCamera();
+      return;
+    }
+    const start=performance.now(),duration=260;
+    const step=now=>{
+      const t=Math.min(1,(now-start)/duration),e=1-Math.pow(1-t,3);
+      this.camera.cx=startX+(targetCx-startX)*e;
+      this.camera.cy=startY+(targetCy-startY)*e;
+      this.applyCamera();
+      if(t<1)this.cameraAnim=requestAnimationFrame(step);
+      else this.cameraAnim=null;
+    };
+    this.cameraAnim=requestAnimationFrame(step);
+  }
+  fit(){this.cancelCameraAnim();this.pendingDetailZoom=false;this.camera.fit();this.applyCamera();}
+  fitFull(){
+    this.cancelCameraAnim();this.pendingDetailZoom=false;
+    this.camera.cx=this.width/2;this.camera.cy=this.height/2;this.camera.zoom=1;
+    this.applyCamera();
+  }
+  playTargetZoom(rect){
+    if(this.state?.level?.minCellPixels&&rect?.width&&rect?.height){
+      return Math.max(this.camera.fitZoom,detailZoomForViewport(this.width,this.height,rect.width,rect.height,this.state.level.minCellPixels));
+    }
+    return this.camera.fitZoom;
+  }
+  animateToPlayView(reducedMotion=false,targetRect=null){
+    this.cancelCameraAnim();this.pendingDetailZoom=false;
+    const rect=targetRect??this.svg.getBoundingClientRect();
+    const targetZoom=this.playTargetZoom(rect);
+    const startZoom=this.camera.zoom,startX=this.camera.cx,startY=this.camera.cy;
+    const endX=this.width/2,endY=this.height/2;
+    if(reducedMotion||typeof requestAnimationFrame==='undefined'||(Math.abs(targetZoom-startZoom)<.002&&Math.abs(endX-startX)<.5&&Math.abs(endY-startY)<.5)){
+      this.camera.cx=endX;this.camera.cy=endY;this.camera.zoom=targetZoom;this.applyCamera();
+      return;
+    }
+    const start=performance.now(),duration=480;
+    const step=now=>{
+      const t=Math.min(1,(now-start)/duration),e=1-Math.pow(1-t,3);
+      this.camera.cx=startX+(endX-startX)*e;
+      this.camera.cy=startY+(endY-startY)*e;
+      this.camera.zoom=startZoom+(targetZoom-startZoom)*e;
+      this.applyCamera();
+      if(t<1)this.cameraAnim=requestAnimationFrame(step);
+      else this.cameraAnim=null;
+    };
+    this.cameraAnim=requestAnimationFrame(step);
+  }
   startDetailView(){
     const r=this.svg.getBoundingClientRect();if(!r.width||!r.height)return;
     this.camera.zoom=Math.max(this.camera.fitZoom,detailZoomForViewport(this.width,this.height,r.width,r.height,this.state.level.minCellPixels??0));
@@ -57,54 +124,76 @@ export class BoardRenderer {
   }
   worldPoint(x,y){const {r,v,scale,ox,oy}=this.screenMetrics();return [v.x+(x-r.left-ox)/scale,v.y+(y-r.top-oy)/scale];}
   bindGestures(){
-    const svg=this.svg,points=this.pointers;
+    const svg=this.svg,points=this.pointers,win=svg.ownerDocument?.defaultView??svg;
     const pinch=()=>{const [a,b]=[...points.values()];return {x:(a.x+b.x)/2,y:(a.y+b.y)/2,d:Math.max(1,Math.hypot(a.x-b.x,a.y-b.y))};};
     svg.addEventListener('pointerdown',e=>{
       if(this.inputLocked)return;
+      this.cancelCameraAnim();
       this.pendingDetailZoom=false;
       if(e.button!==0&&e.pointerType==='mouse')return;
       if(!points.size){this.dragged=false;this.ignoreClick=false;this.origin={x:e.clientX,y:e.clientY};this.last={...this.origin};}
       points.set(e.pointerId,{x:e.clientX,y:e.clientY});
-      const piece=e.target.closest('.arrow-piece');piece?.classList.add('pressed');
-      if(points.size===2){this.pinch=pinch();}
+      if(points.size===1){
+        const piece=e.target.closest('.arrow-piece');piece?.classList.add('pressed');
+      }else{
+        this.dragged=true;
+        svg.querySelectorAll('.pressed').forEach(g=>g.classList.remove('pressed'));
+        this.pinch=pinch();
+      }
     });
-    svg.addEventListener('pointermove',e=>{
+    const onMove=e=>{
       if(this.inputLocked)return;
       this.pendingDetailZoom=false;
       if(!points.has(e.pointerId))return;
       points.set(e.pointerId,{x:e.clientX,y:e.clientY});
+      const aspect=this.viewportAspect();
       if(points.size===1){
         if(!this.dragged&&Math.hypot(e.clientX-this.origin.x,e.clientY-this.origin.y)<6)return;
         this.dragged=true;svg.querySelectorAll('.pressed').forEach(g=>g.classList.remove('pressed'));
-        const {scale}=this.screenMetrics();this.camera.pan((e.clientX-this.last.x)/scale,(e.clientY-this.last.y)/scale);
+        const {scale}=this.screenMetrics();this.camera.panElastic((e.clientX-this.last.x)/scale,(e.clientY-this.last.y)/scale,aspect);
         this.last={x:e.clientX,y:e.clientY};
       }else{
         const next=pinch(),prev=this.pinch;
-        if(!this.dragged&&Math.abs(next.d-prev.d)<8&&Math.hypot(next.x-prev.x,next.y-prev.y)<6)return;
+        if(!prev){this.pinch=next;return;}
+        if(!this.dragged&&Math.abs(next.d-prev.d)<4&&Math.hypot(next.x-prev.x,next.y-prev.y)<4)return;
         this.dragged=true;svg.querySelectorAll('.pressed').forEach(g=>g.classList.remove('pressed'));
         const {scale}=this.screenMetrics();
-        this.camera.pan((next.x-prev.x)/scale,(next.y-prev.y)/scale);this.applyCamera();
-        const anchor=this.worldPoint(next.x,next.y);this.camera.zoomAt(next.d/prev.d,...anchor);this.pinch=next;
+        this.camera.panElastic((next.x-prev.x)/scale,(next.y-prev.y)/scale,aspect);this.applyCamera();
+        const anchor=this.worldPoint(next.x,next.y);this.camera.zoomAt(next.d/prev.d,...anchor,aspect);this.pinch=next;
       }
-      svg.setPointerCapture?.(e.pointerId);e.preventDefault();this.applyCamera();svg.classList.add('panning');
-    });
+      if(e.cancelable)e.preventDefault();
+      this.applyCamera();svg.classList.add('panning');
+    };
     const finish=e=>{
       if(!points.has(e.pointerId))return;
       points.delete(e.pointerId);svg.querySelectorAll('.pressed').forEach(g=>g.classList.remove('pressed'));
-      if(this.dragged){this.ignoreClick=true;setTimeout(()=>{this.ignoreClick=false;},180);}
-      if(points.size===1){this.last={...[...points.values()][0]};this.origin={...this.last};}
-      if(!points.size)svg.classList.remove('panning');
-      if(svg.hasPointerCapture?.(e.pointerId))svg.releasePointerCapture(e.pointerId);
+      if(this.dragged){this.ignoreClick=true;clearTimeout(this.ignoreClickTimer);this.ignoreClickTimer=setTimeout(()=>{this.ignoreClick=false;},240);}
+      if(points.size>=2){this.pinch=pinch();}
+      else{
+        this.pinch=null;
+        if(points.size===1){this.last={...[...points.values()][0]};this.origin={...this.last};}
+      }
+      if(!points.size){svg.classList.remove('panning');if(!this.inputLocked)this.bounceBack();}
     };
-    for(const event of ['pointerup','pointercancel','lostpointercapture'])svg.addEventListener(event,finish);
-    svg.ownerDocument.defaultView?.addEventListener('pointerup',finish);
+    win.addEventListener('pointermove',onMove,{passive:false});
+    win.addEventListener('pointerup',finish);
+    win.addEventListener('pointercancel',finish);
+    // Prevent iOS Safari native page pinch-zoom and touch scroll during board drags/pinches
+    svg.addEventListener('touchstart',e=>{if(!this.inputLocked&&e.touches.length>=2&&e.cancelable)e.preventDefault();},{passive:false});
+    svg.addEventListener('touchmove',e=>{
+      if(this.inputLocked||!e.cancelable)return;
+      const moved=e.touches.length===1&&this.origin&&Math.hypot(e.touches[0].clientX-this.origin.x,e.touches[0].clientY-this.origin.y)>=4;
+      if(e.touches.length>=2||this.dragged||moved)e.preventDefault();
+    },{passive:false});
+    for(const g of ['gesturestart','gesturechange','gestureend'])svg.addEventListener(g,e=>{if(!this.inputLocked&&e.cancelable)e.preventDefault();},{passive:false});
     svg.addEventListener('click',e=>{if(this.ignoreClick){e.preventDefault();e.stopImmediatePropagation();} },true);
     svg.addEventListener('dragstart',e=>e.preventDefault());
     svg.addEventListener('wheel',e=>{
       if(this.inputLocked)return;
+      this.cancelCameraAnim();
       this.pendingDetailZoom=false;
       e.preventDefault();const delta=e.deltaY*(e.deltaMode===1?16:1),point=this.worldPoint(e.clientX,e.clientY);
-      this.camera.zoomAt(Math.exp(-Math.max(-500,Math.min(500,delta))*.002),...point);this.applyCamera();
+      this.camera.zoomAt(Math.exp(-Math.max(-500,Math.min(500,delta))*.002),...point,this.viewportAspect());this.applyCamera();
     },{passive:false});
     const handleKey=e=>{
       if(this.inputLocked)return;
@@ -113,8 +202,13 @@ export class BoardRenderer {
         if(['INPUT','TEXTAREA','SELECT'].includes(e.target?.tagName))return;
         if(document.querySelector('dialog[open]'))return;
         e.preventDefault();
-        if(e.key==='0')this.fit();else if(['+','=','-'].includes(e.key))this.camera.zoomAt(e.key==='-'?.8:1.25);
-        else this.camera.pan(e.key==='ArrowLeft'?45:e.key==='ArrowRight'?-45:0,e.key==='ArrowUp'?45:e.key==='ArrowDown'?-45:0);
+        const aspect=this.viewportAspect();
+        if(e.key==='0')this.fit();else if(['+','=','-'].includes(e.key))this.camera.zoomAt(e.key==='-'?.8:1.25,this.camera.cx,this.camera.cy,aspect);
+        else{
+          this.camera.panElastic(e.key==='ArrowLeft'?45:e.key==='ArrowRight'?-45:0,e.key==='ArrowUp'?45:e.key==='ArrowDown'?-45:0,aspect);
+          clearTimeout(this.keyBounceTimer);
+          this.keyBounceTimer=setTimeout(()=>this.bounceBack(),110);
+        }
         this.applyCamera();
       }
     };
@@ -141,16 +235,15 @@ export class BoardRenderer {
     this.height=(rows-1)*SPACING+MARGIN*2;
     if(newLevel){this.camera.reset(this.width,this.height,state.level.presentationScale??1);this.pendingDetailZoom=!!state.level.minCellPixels;if(this.pendingDetailZoom)this.startDetailView();}
     this.applyCamera();
-    this.svg.replaceChildren(); this.escapeLayer?.replaceChildren(); this.groups.clear();
-    const grid=el('g',{'aria-hidden':'true'});this.dots=[];this.dotMap=new Map();
+    this.svg.replaceChildren(); this.escapeLayer?.replaceChildren(); this.groups.clear(); this.highlightedIds.clear();
+    const grid=el('g',{class:'grid-layer','aria-hidden':'true'});this.dots=[];this.dotMap=new Map();
     const cells=state.level.mask??Array.from({length:cols*rows},(_,i)=>[i%cols,Math.floor(i/cols)]);
     for (const [x,y] of cells) {
       const [cx,cy]=toPoint([x,y]),dot=el('circle',{cx,cy,r:1.8,class:'grid-dot'});
-      dot.style.transformBox='fill-box';dot.style.transformOrigin='center';
       grid.append(dot);const entry={dot,x:cx,y:cy};this.dots.push(entry);this.dotMap.set(`${x},${y}`,entry);
     }
     this.svg.append(grid);
-    this.guideLayer=el('g',{'aria-hidden':'true'});this.svg.append(this.guideLayer);
+    this.guideLayer=el('g',{class:'guide-layer','aria-hidden':'true'});this.svg.append(this.guideLayer);
     const pieces=el('g',{class:'pieces'});this.svg.append(pieces);
     for (const arrow of state.remaining) {
       const dir=direction(arrow),dirName=dir[0]>0?'right':dir[0]<0?'left':dir[1]>0?'down':'up';
@@ -173,15 +266,35 @@ export class BoardRenderer {
     }
   }
   highlight(id) {
-    this.groups.forEach(g=>g.classList.remove('hinted'));
-    const group=this.groups.get(id);
-    group?.classList.add('hinted');group?.focus({preventScroll:true});
-    const arrow=this.state.remaining.find(a=>a.id===id);
-    if(arrow){const [x,y]=toPoint(arrow.cells.at(-1)),v=this.camera.view;
-      if(x<v.x+20||y<v.y+20||x>v.x+v.width-20||y>v.y+v.height-20){this.camera.cx=x;this.camera.cy=y;this.camera.clamp();this.applyCamera();}
+    this.highlightMany([id]);
+  }
+  highlightMany(ids) {
+    this.clearHighlight();
+    const list=[...new Set((ids??[]).filter(id=>id!==null&&id!==undefined))];
+    if(!list.length)return;
+    let firstGroup=null,firstArrow=null;
+    for(const id of list){
+      const group=this.groups.get(id);
+      if(!group)continue;
+      this.highlightedIds.add(id);
+      group.classList.add('hinted');
+      if(!firstGroup){firstGroup=group;firstArrow=this.state.remaining.find(a=>a.id===id)??null;}
+    }
+    firstGroup?.focus({preventScroll:true});
+    if(firstArrow){
+      const [x,y]=toPoint(firstArrow.cells.at(-1)),v=this.camera.view;
+      if(x<v.x+20||y<v.y+20||x>v.x+v.width-20||y>v.y+v.height-20){this.camera.cx=x;this.camera.cy=y;this.camera.clamp(this.viewportAspect());this.applyCamera();}
     }
   }
-  clearHighlight() { this.groups.forEach(g=>g.classList.remove('hinted')); }
+  clearHighlight(id=null) {
+    if(id!==null&&id!==undefined){
+      this.highlightedIds.delete(id);
+      this.groups.get(id)?.classList.remove('hinted');
+      return;
+    }
+    this.highlightedIds.clear();
+    this.groups.forEach(g=>g.classList.remove('hinted'));
+  }
   reactDots(kind,origin,reducedMotion=false){
     const all=kind==='complete',radius=kind==='wrong'?105:150;
     const maxDistance=all?Math.max(1,...(this.dots??[]).map(({x,y})=>Math.hypot(x-origin[0],y-origin[1]))):radius;
@@ -196,14 +309,6 @@ export class BoardRenderer {
         {fill:'#d6c9e9',transform:'scale(1)',opacity:.85}
       ];
       dot.animate?.(frames,{duration:reducedMotion?200:duration,delay,easing:'cubic-bezier(.37,0,.3,1)'});
-      // A full board covers its base dots. Brief translucent dots above the
-      // paths make wrong-move feedback visible without a persistent overlay.
-      if(kind==='wrong'&&!reducedMotion&&this.effects){
-        const pulse=el('circle',{cx:x,cy:y,r:2.8,fill,class:'dot-echo',opacity:0});
-        pulse.style.transformBox='fill-box';pulse.style.transformOrigin='center';this.effects.append(pulse);
-        pulse.animate?.([{opacity:0,transform:'scale(1)'},{opacity:.55,transform:'scale(2)',offset:.35},{opacity:0,transform:'scale(1.2)'}],{duration,delay,easing:'ease-out'});
-        setTimeout(()=>pulse.remove(),duration+delay+20);
-      }
     }
   }
   reactEscapePath(arrow,reducedMotion=false,duration=820,distance=1200){
@@ -296,7 +401,9 @@ export class BoardRenderer {
   async escape(arrow,reducedMotion) {
     const group=this.groups.get(arrow.id);
     if (!group) return;
-    this.clearHighlight();group.setAttribute('tabindex','-1');group.style.pointerEvents='none';
+    if(this.highlightedIds.size>1)this.clearHighlight(arrow.id);
+    else this.clearHighlight();
+    group.setAttribute('tabindex','-1');group.style.pointerEvents='none';
     if (reducedMotion) {this.reactEscapePath(arrow,true);group.remove();this.groups.delete(arrow.id);return;}
     group.classList.add('escaping');
     this.escapeLayer?.append(group);

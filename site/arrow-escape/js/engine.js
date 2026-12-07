@@ -45,6 +45,7 @@ export class PuzzleState {
     this.hearts = 3;
     this.mistakes = 0;
     this.hints = 3;
+    this.lastHintId = null;
   }
   get cleared() { return this.level.arrows.length-this.remaining.length; }
   get won() { return this.remaining.length===0; }
@@ -60,18 +61,24 @@ export class PuzzleState {
     }
     this.history.push(arrow);
     this.remaining = this.remaining.filter(a=>a.id!==id);
+    if (this.lastHintId === id) this.lastHintId = null;
     return {type:'escaped',arrow};
   }
   undo() {
     if (!this.history.length || this.lost || this.won) return false;
     this.remaining.push(this.history.pop());
+    this.lastHintId = null;
     return true;
   }
   hint() {
-    if (!this.hints || this.won || this.lost) return null;
+    if (this.won || this.lost) return null;
     const free = availableArrows(this.remaining,this.level.cols,this.level.rows);
     if (!free.length) return null;
+    const existing = this.lastHintId !== null ? free.find(a=>a.id===this.lastHintId) : null;
+    if (existing) return existing;
+    if (!this.hints) return null;
     this.hints--;
+    this.lastHintId = free[0].id;
     return free[0];
   }
 }
