@@ -1,4 +1,5 @@
 const STORAGE_KEY = 'bluhook-arrow-escape-v1';
+export const ZIP_PROGRESS_KEY = 'bluhook-unzip-it-v1';
 export const defaults = () => ({level:1,completed:{},board:null,sound:true,vibration:true,guides:false,reducedMotion:false});
 function sanitizeBoard(board){
   if(!board||typeof board!=='object'||!Number.isInteger(board.level)||board.level<1||board.level>999999)return null;
@@ -6,12 +7,17 @@ function sanitizeBoard(board){
   if(!Number.isInteger(board.hearts)||board.hearts<1||board.hearts>3)return null;
   if(!Number.isInteger(board.mistakes)||board.mistakes<0)return null;
   if(!Number.isInteger(board.hints)||board.hints<0)return null;
-  return {level:board.level,clearedIds:[...new Set(board.clearedIds)],hearts:board.hearts,mistakes:board.mistakes,hints:board.hints};
+  const cleaned={level:board.level,clearedIds:[...new Set(board.clearedIds)],hearts:board.hearts,mistakes:board.mistakes,hints:board.hints};
+  if(Number.isInteger(board.deletes)&&board.deletes>=0)cleaned.deletes=board.deletes;
+  if(Array.isArray(board.pulls))cleaned.pulls=board.pulls.filter(entry=>Array.isArray(entry)&&
+    (entry.length===2||entry.length===3&&typeof entry[2]==='string')&&
+    Number.isSafeInteger(entry[0])&&entry[0]>=0&&Number.isFinite(entry[1])&&entry[1]>0);
+  return cleaned;
 }
-export function loadProgress(storage) {
+export function loadProgress(storage, storageKey=STORAGE_KEY) {
   try {
     storage??=globalThis.localStorage;
-    const saved = JSON.parse(storage.getItem(STORAGE_KEY));
+    const saved = JSON.parse(storage.getItem(storageKey));
     if (!saved || typeof saved!=='object') return defaults();
     const completed={};
     for (const [level,score] of Object.entries(saved.completed??{})) {
@@ -27,7 +33,7 @@ export function loadProgress(storage) {
     };
   } catch { return defaults(); }
 }
-export function saveProgress(progress,storage) {
-  try { storage??=globalThis.localStorage; storage.setItem(STORAGE_KEY,JSON.stringify(progress)); return true; }
+export function saveProgress(progress,storage,storageKey=STORAGE_KEY) {
+  try { storage??=globalThis.localStorage; storage.setItem(storageKey,JSON.stringify(progress)); return true; }
   catch { return false; }
 }

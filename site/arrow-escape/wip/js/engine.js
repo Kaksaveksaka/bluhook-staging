@@ -45,33 +45,50 @@ export class PuzzleState {
     this.hearts = 3;
     this.mistakes = 0;
     this.hints = 3;
+    this.lastHintId = null;
   }
   get cleared() { return this.level.arrows.length-this.remaining.length; }
   get won() { return this.remaining.length===0; }
   get lost() { return this.hearts===0; }
+  blocker(id) {
+    const arrow = this.remaining.find(piece=>piece.id===id);
+    return arrow ? blockerFor(arrow,this.remaining,this.level.cols,this.level.rows) : null;
+  }
+  available() {
+    return availableArrows(this.remaining,this.level.cols,this.level.rows);
+  }
   attempt(id) {
     if (this.lost || this.won) return {type:'finished'};
     const arrow = this.remaining.find(a=>a.id===id);
     if (!arrow) return {type:'missing'};
-    const blocker = blockerFor(arrow,this.remaining,this.level.cols,this.level.rows);
+    const blocker = this.blocker(id);
     if (blocker !== null) {
       this.hearts--; this.mistakes++;
       return {type:'blocked',arrow,blocker};
     }
+    return this.removePiece(arrow);
+  }
+  removePiece(arrow) {
     this.history.push(arrow);
-    this.remaining = this.remaining.filter(a=>a.id!==id);
+    this.remaining = this.remaining.filter(a=>a.id!==arrow.id);
+    if (this.lastHintId === arrow.id) this.lastHintId = null;
     return {type:'escaped',arrow};
   }
   undo() {
     if (!this.history.length || this.lost || this.won) return false;
     this.remaining.push(this.history.pop());
+    this.lastHintId = null;
     return true;
   }
   hint() {
-    if (!this.hints || this.won || this.lost) return null;
-    const free = availableArrows(this.remaining,this.level.cols,this.level.rows);
+    if (this.won || this.lost) return null;
+    const free = this.available();
     if (!free.length) return null;
+    const existing = this.lastHintId !== null ? free.find(a=>a.id===this.lastHintId) : null;
+    if (existing) return existing;
+    if (!this.hints) return null;
     this.hints--;
+    this.lastHintId = free[0].id;
     return free[0];
   }
 }

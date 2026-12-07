@@ -1,63 +1,247 @@
-// The publisher supplies an SDK bridge. There are no fake ads, publisher IDs,
-// or automatic tracking scripts in this build. Consent is denied by default.
-export const AD_POLICY=Object.freeze({firstAdLevel:8,sessionGraceMs:120000,interstitialGapMs:120000,rewardQuietMs:120000,winsBetweenInterstitials:3,maxInterstitialsPerSession:3,rewardCooldownMs:30000,maxHintRewards:2,maxRevives:1,timeoutMs:120000});
-export class AdsController{
-  constructor({provider=null,now=()=>Date.now(),onPause=()=>{},onResume=()=>{},onEvent=()=>{},policy={}}={}){
-    this.provider=provider;this.now=now;this.onPause=onPause;this.onResume=onResume;this.onEvent=onEvent;this.policy={...AD_POLICY,...policy};
-    this.startedAt=now();this.lastInterstitial=-Infinity;this.lastReward=-Infinity;this.interstitials=0;this.wins=0;this.seenWins=new Set();this.rewards=new Map();this.busy=false;this.banner=null;
+// Ad pacing and consent enforcement. Supports both the default legacy policy
+// (preserved for standalone unit tests) and the segmented time-interval policy
+// used across Web, Playgama, and Android Play Store builds (with zero in-house ads).
+export const AD_POLICY = Object.freeze({
+  mode: 'legacy',
+  firstAdLevel: 8,
+  sessionGraceMs: 120000,
+  interstitialGapMs: 120000,
+  rewardQuietMs: 120000,
+  winsBetweenInterstitials: 3,
+  maxInterstitialsPerSession: 3,
+  rewardCooldownMs: 30000,
+  maxHintRewards: 2,
+  maxRevives: 1,
+  timeoutMs: 120000,
+  // Segmented time-interval policy fields (seconds):
+  inHouseAdsEnabled: false,
+  organicStartIntervalSec: 0,
+  organicEndIntervalSec: 200,
+  organicEndFrequencyLevel: 15,
+  nonOrganicIntervalSec: 60,
+  rewardQuietSec: 60,
+  rewardCooldownSec: 30,
+  bannerForOrganic: false,
+  bannerForNonOrganic: true,
+  bannerScreens: Object.freeze(['levels', 'results'])
+});
+
+/**
+ * Computes the required minimum time interval (in milliseconds) between interstitials
+ * for segmented policy mode.
+ *
+ * - Non-organic: fixed `nonOrganicIntervalSec` across all levels.
+ * - Organic: frequency ramps linearly from level 1 (`organicStartIntervalSec`, where `<= 0`
+ *   means 0 frequency / no ads) up to `organicEndFrequencyLevel` (`organicEndIntervalSec`),
+ *   and remains at `organicEndIntervalSec` for all levels >= `organicEndFrequencyLevel`.
+ */
+export function computeInterstitialIntervalMs(level, segment = 'organic', policy = AD_POLICY) {
+  const safeLevel = Math.max(1, Number(level) || 1);
+  if (segment === 'non_organic') {
+    const sec = Number(policy.nonOrganicIntervalSec ?? 60);
+    return sec > 0 ? Math.round(sec * 1000) : Infinity;
   }
-  consent(){try{return this.provider?.canRequestAds?.()===true;}catch{return false;}}
-  ready(format,placement){try{return this.consent()&&this.provider?.isReady?.(format,placement)===true;}catch{return false;}}
-  noteWin(level){if(!this.seenWins.has(level)){this.seenWins.add(level);this.wins++;}}
-  rewardAllowed(placement,context){
-    if(!['hint','revive'].includes(placement)||this.busy||context.custom||context.level<this.policy.firstAdLevel||context.visible===false)return false;
-    const used=this.rewards.get(`${context.attempt}:${placement}`)??0,cap=placement==='hint'?this.policy.maxHintRewards:this.policy.maxRevives;
-    return used<cap&&this.now()-this.lastReward>=this.policy.rewardCooldownMs&&this.ready('rewarded',placement);
-  }
-  interstitialAllowed(context){
-    return !this.busy&&!context.custom&&context.visible!==false&&context.transition==='level_complete'&&context.level>=this.policy.firstAdLevel&&
-      this.now()-this.startedAt>=this.policy.sessionGraceMs&&this.now()-this.lastInterstitial>=this.policy.interstitialGapMs&&this.now()-this.lastReward>=this.policy.rewardQuietMs&&
-      this.wins>=this.policy.winsBetweenInterstitials&&this.interstitials<this.policy.maxInterstitialsPerSession&&this.ready('interstitial','level_complete');
-  }
-  async show(format,placement){
-    if(this.busy)return {shown:false,rewarded:false};this.busy=true;this.hideBanner();
-    let earned=false,shown=false;
-    try{
-      this.onPause();
-      return await new Promise(resolve=>{
-        let done=false;
-        const finish=error=>{if(done)return;done=true;clearTimeout(timer);resolve({shown,rewarded:format==='rewarded'&&earned,error});};
-        const timer=setTimeout(()=>finish('timeout'),this.policy.timeoutMs);
-        try{
-          const result=this.provider[format==='rewarded'?'showRewarded':'showInterstitial']({placement,
-            onStart:()=>{if(done)return;shown=true;this.onEvent('ad_impression',{format,placement});},
-            onReward:()=>{if(!done&&format==='rewarded')earned=true;},
-            onClose:()=>finish(null),onError:()=>finish('sdk_error')});
-          if(result===false)finish('no_fill');else result?.catch?.(()=>finish('sdk_error'));
-        }catch{finish('sdk_error');}
+
+  const startSec = Number(policy.organicStartIntervalSec ?? 0);
+  const endSec = Number(policy.organicEndIntervalSec ?? 200);
+  const endLevel = Math.max(1, Number(policy.organicEndFrequencyLevel ?? 15));
+
+  const startRate = startSec > 0 ? 1 / startSec : 0;
+  const endRate = endSec > 0 ? 1 / endSec : 0;
+  const progress = endLevel <= 1 ? 1 : Math.min(1, Math.max(0, (safeLevel - 1) / (endLevel - 1)));
+  const rate = startRate + progress * (endRate - startRate);
+
+  if (rate <= 0) return Infinity;
+  return Math.round((1 / rate) * 1000);
+}
+
+export class AdsController {
+  constructor({provider = null, attribution = null, now = () => Date.now(), onPause = () => {}, onResume = () => {}, onEvent = () => {}, policy = {}} = {}) {
+    this.provider = provider;
+    this.attribution = attribution;
+    this.now = now;
+    this.onPause = onPause;
+    this.onResume = onResume;
+    this.onEvent = onEvent;
+    this.policy = {...AD_POLICY, ...policy};
+    this.startedAt = now();
+    this.lastInterstitial = -Infinity;
+    this.lastReward = -Infinity;
+    this.interstitials = 0;
+    this.wins = 0;
+    this.seenWins = new Set();
+    this.rewards = new Map();
+    this.busy = false;
+    this.banner = null;
+
+    if (this.attribution?.subscribe) {
+      this.unsubscribeAttribution = this.attribution.subscribe(() => {
+        if (this.isOrganic() && this.isSegmented() && !this.policy.bannerForOrganic) {
+          this.hideBanner();
+        }
       });
-    }finally{this.busy=false;this.onResume();}
+    }
   }
-  async reward(placement,context,grant){
-    if(!this.rewardAllowed(placement,context))return {shown:false,rewarded:false};
-    const result=await this.show('rewarded',placement);
-    if(result.shown||result.rewarded)this.lastReward=this.now();
-    if(result.rewarded){
-      const key=`${context.attempt}:${placement}`;this.rewards.set(key,(this.rewards.get(key)??0)+1);
-      grant();this.onEvent('reward_granted',{placement,level:context.level});
+
+  setProvider(provider) {
+    this.provider = provider;
+  }
+
+  isSegmented() {
+    return this.policy.mode === 'segmented';
+  }
+
+  userSegment(context = {}) {
+    if (context.segment) return context.segment;
+    if (this.attribution?.getSegment) return this.attribution.getSegment();
+    return 'organic';
+  }
+
+  isOrganic(context = {}) {
+    return this.userSegment(context) === 'organic';
+  }
+
+  consent() {
+    try { return this.provider?.canRequestAds?.() === true; } catch { return false; }
+  }
+
+  ready(format, placement) {
+    try { return this.consent() && this.provider?.isReady?.(format, placement) === true; } catch { return false; }
+  }
+
+  noteWin(level) {
+    if (!this.seenWins.has(level)) {
+      this.seenWins.add(level);
+      this.wins++;
+    }
+  }
+
+  interstitialIntervalMs(level, context = {}) {
+    if (!this.isSegmented()) return this.policy.interstitialGapMs;
+    return computeInterstitialIntervalMs(level, this.userSegment(context), this.policy);
+  }
+
+  rewardAllowed(placement, context) {
+    if (!['hint', 'delete', 'revive'].includes(placement) || this.busy || context.custom || context.visible === false) return false;
+    if (!this.isSegmented() && context.level < this.policy.firstAdLevel) return false;
+    const used = this.rewards.get(`${context.attempt}:${placement}`) ?? 0;
+    const cap = placement === 'revive' ? this.policy.maxRevives : this.policy.maxHintRewards;
+    const cooldownMs = this.isSegmented()
+      ? Number(this.policy.rewardCooldownSec ?? 30) * 1000
+      : this.policy.rewardCooldownMs;
+    return used < cap && this.now() - this.lastReward >= cooldownMs && this.ready('rewarded', placement);
+  }
+
+  interstitialAllowed(context) {
+    if (this.busy || context.custom || context.visible === false || context.transition !== 'level_complete') return false;
+    if (!this.ready('interstitial', 'level_complete')) return false;
+
+    if (this.isSegmented()) {
+      const requiredIntervalMs = this.interstitialIntervalMs(context.level, context);
+      if (!Number.isFinite(requiredIntervalMs)) return false;
+      const now = this.now();
+      const elapsedSinceLast = this.lastInterstitial === -Infinity ? now - this.startedAt : now - this.lastInterstitial;
+      const rewardQuietMs = Number(this.policy.rewardQuietSec ?? 60) * 1000;
+      return elapsedSinceLast >= requiredIntervalMs && now - this.lastReward >= rewardQuietMs;
+    }
+
+    return context.level >= this.policy.firstAdLevel &&
+      this.now() - this.startedAt >= this.policy.sessionGraceMs &&
+      this.now() - this.lastInterstitial >= this.policy.interstitialGapMs &&
+      this.now() - this.lastReward >= this.policy.rewardQuietMs &&
+      this.wins >= this.policy.winsBetweenInterstitials &&
+      this.interstitials < this.policy.maxInterstitialsPerSession;
+  }
+
+  bannerAllowed(context) {
+    const screens = this.policy.bannerScreens ?? ['levels', 'results'];
+    if (this.busy || context.custom || !screens.includes(context.screen)) return false;
+    if (this.isSegmented()) {
+      const allowedForSegment = this.isOrganic(context)
+        ? Boolean(this.policy.bannerForOrganic)
+        : Boolean(this.policy.bannerForNonOrganic);
+      if (!allowedForSegment) return false;
+      return this.ready('banner', context.screen);
+    }
+    return context.level >= this.policy.firstAdLevel && this.ready('banner', context.screen);
+  }
+
+  async show(format, placement, context = {}) {
+    if (this.busy) return {shown: false, rewarded: false};
+    this.busy = true;
+    this.hideBanner();
+    let earned = false, shown = false, network = null;
+    try {
+      this.onPause();
+      return await new Promise(resolve => {
+        let done = false;
+        const finish = (error, meta = {}) => {
+          if (done) return;
+          done = true;
+          clearTimeout(timer);
+          resolve({shown, rewarded: format === 'rewarded' && earned, network: meta.network ?? network, error});
+        };
+        const timer = setTimeout(() => finish('timeout'), this.policy.timeoutMs);
+        try {
+          const result = this.provider[format === 'rewarded' ? 'showRewarded' : 'showInterstitial']({
+            placement,
+            level: context.level,
+            segment: this.userSegment(context),
+            onStart: meta => {
+              if (done) return;
+              shown = true;
+              if (meta?.network) network = meta.network;
+              this.onEvent('ad_impression', {format, placement, network, segment: this.userSegment(context), level: context.level});
+            },
+            onReward: () => { if (!done && format === 'rewarded') earned = true; },
+            onClose: meta => finish(null, meta),
+            onError: err => finish(typeof err === 'string' ? err : 'sdk_error')
+          });
+          if (result === false) finish('no_fill');
+          else result?.catch?.(() => finish('sdk_error'));
+        } catch { finish('sdk_error'); }
+      });
+    } finally {
+      this.busy = false;
+      this.onResume();
+    }
+  }
+
+  async reward(placement, context, grant) {
+    if (!this.rewardAllowed(placement, context)) return {shown: false, rewarded: false};
+    const result = await this.show('rewarded', placement, context);
+    if (result.shown || result.rewarded) this.lastReward = this.now();
+    if (result.rewarded) {
+      const key = `${context.attempt}:${placement}`;
+      this.rewards.set(key, (this.rewards.get(key) ?? 0) + 1);
+      grant();
+      this.onEvent('reward_granted', {placement, level: context.level, network: result.network, segment: this.userSegment(context)});
     }
     return result;
   }
-  async betweenLevels(context){
-    if(!this.interstitialAllowed(context))return {shown:false};
-    const result=await this.show('interstitial','level_complete');
-    if(result.shown){this.lastInterstitial=this.now();this.interstitials++;this.wins=0;}
+
+  async betweenLevels(context) {
+    if (!this.interstitialAllowed(context)) return {shown: false};
+    const result = await this.show('interstitial', 'level_complete', context);
+    if (result.shown) {
+      this.lastInterstitial = this.now();
+      this.interstitials++;
+      this.wins = 0;
+    }
     return result;
   }
-  mountBanner(container,context){
+
+  mountBanner(container, context) {
     this.hideBanner();
-    if(!container||this.busy||context.custom||context.level<this.policy.firstAdLevel||!['levels','results'].includes(context.screen)||!this.ready('banner',context.screen))return false;
-    try{this.banner=this.provider.mountBanner?.({container,placement:context.screen})??null;return !!this.banner;}catch{return false;}
+    if (!container || !this.bannerAllowed(context)) return false;
+    try {
+      this.banner = this.provider.mountBanner?.({container, placement: context.screen, segment: this.userSegment(context)}) ?? null;
+      return !!this.banner;
+    } catch { return false; }
   }
-  hideBanner(){try{this.banner?.destroy?.();}catch{}this.banner=null;}
+
+  hideBanner() {
+    try { this.banner?.destroy?.(); } catch {}
+    this.banner = null;
+  }
 }

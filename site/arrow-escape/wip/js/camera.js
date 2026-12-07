@@ -1,6 +1,6 @@
 // World-space camera math is independent of SVG and input devices.
 export class BoardCamera {
-  constructor(width=1,height=1){this.reset(width,height);}
+  constructor(width=1,height=1,{panPadX=0,panPadY=0}={}){this.panPadX=panPadX;this.panPadY=panPadY;this.reset(width,height);}
   reset(width,height,fitZoom=1){this.width=width;this.height=height;this.fitZoom=fitZoom;this.zoom=fitZoom;this.cx=width/2;this.cy=height/2;}
   get view(){return {x:this.cx-this.width/this.zoom/2,y:this.cy-this.height/this.zoom/2,width:this.width/this.zoom,height:this.height/this.zoom};}
   bounds(aspect=this.width/this.height){
@@ -8,10 +8,14 @@ export class BoardCamera {
     const safeAspect=aspect>0?aspect:(this.width/this.height||1);
     const visW=Math.max(v.width,v.height*safeAspect);
     const visH=Math.max(v.height,v.width/safeAspect);
-    const minCx=visW<this.width?visW/2:this.width/2;
-    const maxCx=visW<this.width?this.width-visW/2:this.width/2;
-    const minCy=visH<this.height?visH/2:this.height/2;
-    const maxCy=visH<this.height?this.height-visH/2:this.height/2;
+    const padX=this.panPadX>0?Math.max(this.width*.22,visW*this.panPadX):0;
+    const padY=this.panPadY>0?Math.max(this.height*.16,visH*this.panPadY):0;
+    const halfSpanX=Math.max(0,(this.width+padX*2-visW)/2);
+    const halfSpanY=Math.max(0,(this.height+padY*2-visH)/2);
+    const minCx=this.width/2-halfSpanX;
+    const maxCx=this.width/2+halfSpanX;
+    const minCy=this.height/2-halfSpanY;
+    const maxCy=this.height/2+halfSpanY;
     return {minCx,maxCx,minCy,maxCy,visW,visH};
   }
   clamp(aspect){
@@ -32,7 +36,7 @@ export class BoardCamera {
   pan(dx,dy,aspect){this.cx-=dx;this.cy-=dy;this.clamp(aspect);}
   panElastic(dx,dy,aspect){
     const {minCx,maxCx,minCy,maxCy,visW,visH}=this.bounds(aspect);
-    const maxOverX=Math.max(28,visW*.14),maxOverY=Math.max(28,visH*.14);
+    const maxOverX=Math.max(48,visW*.22),maxOverY=Math.max(36,visH*.18);
     const step=(cur,delta,min,max,maxOver)=>{
       const next=cur+delta;
       if(next>=min&&next<=max)return next;

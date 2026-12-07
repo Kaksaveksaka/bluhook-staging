@@ -12,18 +12,23 @@ export function el(tag,attrs={}) {
 export const toPoint=([x,y])=>[x*SPACING+MARGIN,y*SPACING+MARGIN];
 const dist=(a,b)=>Math.hypot(b[0]-a[0],b[1]-a[1]);
 
-export function roundedPath(points) {
-  if (points.length<2) return '';
-  let d=`M${points[0][0]},${points[0][1]}`;
+export function roundedCorners(points, bendRadius=6) {
+  const corners=[];
   for (let i=1;i<points.length-1;i++) {
     const [prev,p,next]=[points[i-1],points[i],points[i+1]];
     const a=dist(prev,p),b=dist(p,next);
     if (!a||!b) continue;
-    const radius=Math.min(6,a/2,b/2);
+    const radius=Math.min(bendRadius,a/2,b/2);
     const enter=[p[0]-(p[0]-prev[0])/a*radius,p[1]-(p[1]-prev[1])/a*radius];
     const leave=[p[0]+(next[0]-p[0])/b*radius,p[1]+(next[1]-p[1])/b*radius];
-    d+=`L${enter[0]},${enter[1]}Q${p[0]},${p[1]} ${leave[0]},${leave[1]}`;
+    corners.push({enter,control:p,leave});
   }
+  return corners;
+}
+export function roundedPath(points) {
+  if (points.length<2) return '';
+  let d=`M${points[0][0]},${points[0][1]}`;
+  for(const {enter,control,leave} of roundedCorners(points))d+=`L${enter}Q${control} ${leave}`;
   return d+`L${points.at(-1)[0]},${points.at(-1)[1]}`;
 }
 export function headPoints([x,y],[dx,dy]) {
@@ -37,14 +42,21 @@ function drawGeometry(group,points,dir) {
 }
 
 export class BoardRenderer {
-  constructor(svg) {
-    this.svg=svg;this.groups=new Map();this.camera=new BoardCamera();this.pointers=new Map();this.dragged=false;this.ignoreClick=false;
+  constructor(svg,{showGrid=true}={}) {
+    this.svg=svg;this.showGrid=showGrid;this.groups=new Map();this.highlightedIds=new Set();this.camera=new BoardCamera(1,1,{panPadX:.42,panPadY:.26});this.pointers=new Map();this.dragged=false;this.ignoreClick=false;
     this.escapeLayer=el('svg',{class:'escape-layer','aria-hidden':'true',preserveAspectRatio:svg.getAttribute('preserveAspectRatio')||'xMidYMid meet'});
     svg.after?.(this.escapeLayer);
     this.bindGestures();
     if(typeof ResizeObserver!=='undefined')new ResizeObserver(()=>{if(this.pendingDetailZoom)this.startDetailView();}).observe(svg);
   }
-  applyCamera(){const v=this.camera.view,box=`${v.x} ${v.y} ${v.width} ${v.height}`;this.svg.setAttribute('viewBox',box);this.escapeLayer?.setAttribute('viewBox',box);}
+  applyCamera(){const v=this.camera.view,box=`${v.x} ${v.y} ${v.width} ${v.height}`;this.svg.setAttribute('viewBox',box);this.escapeLayer?.setAttribute('viewBox',box);this.onCameraChange?.();}
+  isGridFullyVisible(margin=14){
+    if(!this.width||!this.height)return true;
+    const {visW,visH}=this.camera.bounds(this.viewportAspect());
+    const minX=this.camera.cx-visW/2,maxX=this.camera.cx+visW/2;
+    const minY=this.camera.cy-visH/2,maxY=this.camera.cy+visH/2;
+    return minX<=margin&&maxX>=this.width-margin&&minY<=margin&&maxY>=this.height-margin;
+  }
   cancelCameraAnim(){if(this.cameraAnim){cancelAnimationFrame(this.cameraAnim);this.cameraAnim=null;}}
   viewportAspect(){
     const r=this.svg.getBoundingClientRect();
@@ -124,6 +136,7 @@ export class BoardRenderer {
       this.cancelCameraAnim();
       this.pendingDetailZoom=false;
       if(e.button!==0&&e.pointerType==='mouse')return;
+      if(this.onPiecePointerDown?.(e))return;
       if(!points.size){this.dragged=false;this.ignoreClick=false;this.origin={x:e.clientX,y:e.clientY};this.last={...this.origin};}
       points.set(e.pointerId,{x:e.clientX,y:e.clientY});
       if(points.size===1){
@@ -220,6 +233,15 @@ export class BoardRenderer {
     }
     setTimeout(()=>burst.remove(),550);
   }
+  orderedPieces(state){return state.remaining;}
+  pieceAnchor(arrow){return toPoint(arrow.cells.at(-1));}
+  makePiece(arrow){
+    const dir=direction(arrow),dirName=dir[0]>0?'right':dir[0]<0?'left':dir[1]>0?'down':'up';
+    const group=el('g',{class:'arrow-piece','data-id':arrow.id,role:'button',tabindex:0,'aria-label':`Arrow ${arrow.id+1}, pointing ${dirName}. Press Enter to release.`});
+    group.append(el('path',{class:'arrow-outline'}),el('path',{class:'arrow-color',stroke:COLORS[arrow.color]}),el('polygon',{class:'arrow-head',fill:COLORS[arrow.color]}),el('path',{class:'arrow-hit'}));
+    drawGeometry(group,arrow.cells.map(toPoint),dir);
+    return group;
+  }
   render(state,guides=false) {
     const newLevel=this.state?.level!==state.level;
     this.state=state;
@@ -228,22 +250,20 @@ export class BoardRenderer {
     this.height=(rows-1)*SPACING+MARGIN*2;
     if(newLevel){this.camera.reset(this.width,this.height,state.level.presentationScale??1);this.pendingDetailZoom=!!state.level.minCellPixels;if(this.pendingDetailZoom)this.startDetailView();}
     this.applyCamera();
-    this.svg.replaceChildren(); this.escapeLayer?.replaceChildren(); this.groups.clear();
-    const grid=el('g',{class:'grid-layer','aria-hidden':'true'});this.dots=[];this.dotMap=new Map();
-    const cells=state.level.mask??Array.from({length:cols*rows},(_,i)=>[i%cols,Math.floor(i/cols)]);
-    for (const [x,y] of cells) {
-      const [cx,cy]=toPoint([x,y]),dot=el('circle',{cx,cy,r:1.8,class:'grid-dot'});
-      dot.style.transformBox='fill-box';dot.style.transformOrigin='center';
-      grid.append(dot);const entry={dot,x:cx,y:cy};this.dots.push(entry);this.dotMap.set(`${x},${y}`,entry);
+    this.svg.replaceChildren(); this.escapeLayer?.replaceChildren(); this.groups.clear(); this.highlightedIds.clear();
+    if(this.showGrid){
+      const grid=el('g',{class:'grid-layer','aria-hidden':'true'});this.dots=[];this.dotMap=new Map();
+      const cells=state.level.mask??Array.from({length:cols*rows},(_,i)=>[i%cols,Math.floor(i/cols)]);
+      for (const [x,y] of cells) {
+        const [cx,cy]=toPoint([x,y]),dot=el('circle',{cx,cy,r:1.8,class:'grid-dot'});
+        grid.append(dot);const entry={dot,x:cx,y:cy};this.dots.push(entry);this.dotMap.set(`${x},${y}`,entry);
+      }
+      this.svg.append(grid);
     }
-    this.svg.append(grid);
     this.guideLayer=el('g',{class:'guide-layer','aria-hidden':'true'});this.svg.append(this.guideLayer);
     const pieces=el('g',{class:'pieces'});this.svg.append(pieces);
-    for (const arrow of state.remaining) {
-      const dir=direction(arrow),dirName=dir[0]>0?'right':dir[0]<0?'left':dir[1]>0?'down':'up';
-      const group=el('g',{class:'arrow-piece','data-id':arrow.id,role:'button',tabindex:0,'aria-label':`Arrow ${arrow.id+1}, pointing ${dirName}. Press Enter to release.`});
-      group.append(el('path',{class:'arrow-outline'}),el('path',{class:'arrow-color',stroke:COLORS[arrow.color]}),el('polygon',{class:'arrow-head',fill:COLORS[arrow.color]}),el('path',{class:'arrow-hit'}));
-      drawGeometry(group,arrow.cells.map(toPoint),dir);
+    for (const arrow of this.orderedPieces(state)) {
+      const group=this.makePiece(arrow);
       pieces.append(group);this.groups.set(arrow.id,group);
     }
     this.effects=el('g',{'aria-hidden':'true',class:'effects'});this.svg.append(this.effects);
@@ -260,15 +280,35 @@ export class BoardRenderer {
     }
   }
   highlight(id) {
-    this.groups.forEach(g=>g.classList.remove('hinted'));
-    const group=this.groups.get(id);
-    group?.classList.add('hinted');group?.focus({preventScroll:true});
-    const arrow=this.state.remaining.find(a=>a.id===id);
-    if(arrow){const [x,y]=toPoint(arrow.cells.at(-1)),v=this.camera.view;
-      if(x<v.x+20||y<v.y+20||x>v.x+v.width-20||y>v.y+v.height-20){this.camera.cx=x;this.camera.cy=y;this.camera.clamp();this.applyCamera();}
+    this.highlightMany([id]);
+  }
+  highlightMany(ids) {
+    this.clearHighlight();
+    const list=[...new Set((ids??[]).filter(id=>id!==null&&id!==undefined))];
+    if(!list.length)return;
+    let firstGroup=null,firstArrow=null;
+    for(const id of list){
+      const group=this.groups.get(id);
+      if(!group)continue;
+      this.highlightedIds.add(id);
+      group.classList.add('hinted');
+      if(!firstGroup){firstGroup=group;firstArrow=this.state.remaining.find(a=>a.id===id)??null;}
+    }
+    firstGroup?.focus({preventScroll:true});
+    if(firstArrow){
+      const [x,y]=this.pieceAnchor(firstArrow),v=this.camera.view;
+      if(x<v.x+20||y<v.y+20||x>v.x+v.width-20||y>v.y+v.height-20){this.camera.cx=x;this.camera.cy=y;this.camera.clamp(this.viewportAspect());this.applyCamera();}
     }
   }
-  clearHighlight() { this.groups.forEach(g=>g.classList.remove('hinted')); }
+  clearHighlight(id=null) {
+    if(id!==null&&id!==undefined){
+      this.highlightedIds.delete(id);
+      this.groups.get(id)?.classList.remove('hinted');
+      return;
+    }
+    this.highlightedIds.clear();
+    this.groups.forEach(g=>g.classList.remove('hinted'));
+  }
   reactDots(kind,origin,reducedMotion=false){
     const all=kind==='complete',radius=kind==='wrong'?105:150;
     const maxDistance=all?Math.max(1,...(this.dots??[]).map(({x,y})=>Math.hypot(x-origin[0],y-origin[1]))):radius;
@@ -375,7 +415,9 @@ export class BoardRenderer {
   async escape(arrow,reducedMotion) {
     const group=this.groups.get(arrow.id);
     if (!group) return;
-    this.clearHighlight();group.setAttribute('tabindex','-1');group.style.pointerEvents='none';
+    if(this.highlightedIds.size>1)this.clearHighlight(arrow.id);
+    else this.clearHighlight();
+    group.setAttribute('tabindex','-1');group.style.pointerEvents='none';
     if (reducedMotion) {this.reactEscapePath(arrow,true);group.remove();this.groups.delete(arrow.id);return;}
     group.classList.add('escaping');
     this.escapeLayer?.append(group);
