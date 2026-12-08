@@ -123,10 +123,10 @@ export class AdsController {
   }
 
   rewardAllowed(placement, context) {
-    if (!['hint', 'delete', 'revive'].includes(placement) || this.busy || context.custom || context.visible === false) return false;
+    if (!['hint', 'delete', 'undo', 'revive', 'extra_slot'].includes(placement) || this.busy || context.custom || context.visible === false) return false;
     if (!this.isSegmented() && context.level < this.policy.firstAdLevel) return false;
     const used = this.rewards.get(`${context.attempt}:${placement}`) ?? 0;
-    const cap = placement === 'revive' ? this.policy.maxRevives : this.policy.maxHintRewards;
+    const cap = (placement === 'revive' || placement === 'extra_slot') ? this.policy.maxRevives : this.policy.maxHintRewards;
     const cooldownMs = this.isSegmented()
       ? Number(this.policy.rewardCooldownSec ?? 30) * 1000
       : this.policy.rewardCooldownMs;

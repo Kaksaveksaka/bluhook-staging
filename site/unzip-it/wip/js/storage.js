@@ -1,6 +1,7 @@
 // AUTO-SYNCED from packages/puzzle-engine/storage.js — edit the source in packages/ and run "npm run sync".
 const STORAGE_KEY = 'bluhook-arrow-escape-v1';
 export const ZIP_PROGRESS_KEY = 'bluhook-unzip-it-v1';
+export const SNAKE_PROGRESS_KEY = 'bluhook-snake-jam-v1';
 export const defaults = () => ({level:1,completed:{},board:null,sound:true,vibration:true,guides:false,reducedMotion:false});
 function sanitizeBoard(board){
   if(!board||typeof board!=='object'||!Number.isInteger(board.level)||board.level<1||board.level>999999)return null;
@@ -10,7 +11,12 @@ function sanitizeBoard(board){
   if(!Number.isInteger(board.hints)||board.hints<0)return null;
   const cleaned={level:board.level,clearedIds:[...new Set(board.clearedIds)],hearts:board.hearts,mistakes:board.mistakes,hints:board.hints};
   if(Number.isInteger(board.deletes)&&board.deletes>=0)cleaned.deletes=board.deletes;
+  if(Number.isInteger(board.undos)&&board.undos>=0)cleaned.undos=board.undos;
+  if(Number.isInteger(board.revives)&&board.revives>=0)cleaned.revives=board.revives;
+  if(typeof board.extraSlot==='boolean')cleaned.extraSlot=board.extraSlot;
   if(Number.isInteger(board.openingRevision))cleaned.openingRevision=board.openingRevision;
+  if(Array.isArray(board.tray))cleaned.tray=board.tray.filter(entry=>entry&&typeof entry==='object'&&
+    Number.isInteger(entry.id)&&entry.id>=0&&Number.isInteger(entry.color)&&entry.color>=0).slice(0,6).map(entry=>({id:entry.id,color:entry.color}));
   if(Array.isArray(board.pulls))cleaned.pulls=board.pulls.filter(entry=>Array.isArray(entry)&&
     (entry.length===2||entry.length===3&&typeof entry[2]==='string')&&
     Number.isSafeInteger(entry[0])&&entry[0]>=0&&Number.isFinite(entry[1])&&entry[1]>0);
