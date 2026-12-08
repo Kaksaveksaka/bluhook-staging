@@ -1,6 +1,17 @@
 {
   "games": [
     {
+      "id": "snake-jam",
+      "title": "Snake Jam",
+      "repo": "Kaksaveksaka/arrow-escape-TBH",
+      "updatedAt": "2026-12-08T14:57:31.450Z",
+      "wipUrl": "./snake-jam/wip/",
+      "wipSha": "3e4da0c",
+      "wipUpdatedAt": "2026-12-08T14:57:31.450Z",
+      "url": "./snake-jam/wip/",
+      "thumbnail": "./snake-jam/wip/assets/favicon.svg"
+    },
+    {
       "id": "unzip-it",
       "title": "Unzip It!",
       "repo": "Kaksaveksaka/arrow-escape-TBH",
@@ -25,5 +36,5 @@
       "wipUpdatedAt": "2026-12-07T19:50:29.440Z"
     }
   ],
-  "updatedAt": "2026-12-08T14:53:26.987Z"
+  "updatedAt": "2026-12-08T14:57:31.450Z"
 }

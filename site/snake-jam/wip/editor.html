@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Snake Jam — Level Workshop</title><link rel="icon" href="assets/favicon.svg" type="image/svg+xml"><link rel="stylesheet" href="styles.css"><link rel="stylesheet" href="editor.css"></head>
+<body class="editor-page"><svg class="icon-library" aria-hidden="true" xmlns="http://www.w3.org/2000/svg"><defs>
+  <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M4 12h15M13 5l7 7-7 7"/></symbol>
+  <symbol id="i-grid" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></symbol>
+  <symbol id="i-bulb" viewBox="0 0 24 24"><path d="M8 15a6 6 0 1 1 8 0l-1 3H9zM9 21h6M12 1v-1M3 4l-2-2M21 4l2-2M2 11H0m24 0h-2"/></symbol>
+  <symbol id="i-fit" viewBox="0 0 24 24"><path d="M9 3H4v5m11-5h5v5M4 16v5h5m11-5v5h-5"/></symbol>
+  <symbol id="i-restart" viewBox="0 0 24 24"><path d="M4 9a8 8 0 1 1 0 7M4 3v6h6"/></symbol>
+  <symbol id="i-undo" viewBox="0 0 24 24"><path d="m8 4-5 5 5 5M3 9h10a7 7 0 0 1 0 14"/></symbol>
+  <symbol id="i-close" viewBox="0 0 24 24"><path d="m5 5 14 14M19 5 5 19"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="m5 12 5 5L20 6"/></symbol>
+  <symbol id="i-star" viewBox="0 0 24 24"><path d="m12 2 3 6 7 1-5 5 1 8-6-4-6 4 1-8-5-5 7-1z"/></symbol>
+</defs></svg>
+<header class="workshop-header"><div><span class="workshop-eyebrow">SNAKE JAM · LEVEL WORKSHOP</span><h1>Make a tangled snake puzzle.</h1></div><a href="./" class="workshop-back">← Back to game</a></header>
+<main class="workshop-layout">
+<section class="workshop-panel controls" aria-label="Level creation tools">
+<label>Puzzle name<input id="level-name" maxlength="80" value="My puzzle"></label>
+<div class="field-row"><label>Saved drafts<select id="saved-levels"><option value="">Choose a saved draft</option></select></label><button id="load-draft">Load</button></div>
+<div class="field-row"><label>Columns<input id="columns" type="number" min="2" max="48" value="12"></label><label>Rows<input id="rows" type="number" min="2" max="48" value="14"></label><button id="resize">Resize</button></div>
+<div class="field-row"><label>Template<select id="template"><optgroup label="Triangles &amp; Geometric"><option value="rectangle">Rectangle</option><option value="triangle">Triangle</option><option value="triangle_down">Inverted Triangle</option><option value="triangle_right">Right Triangle</option><option value="diamond">Diamond</option><option value="circle">Circle</option><option value="hexagon">Hexagon</option><option value="octagon">Octagon</option><option value="pentagon">Pentagon</option><option value="trapezoid">Trapezoid</option><option value="plus">Plus</option><option value="chevron">Chevron</option><option value="hourglass">Hourglass</option><option value="shield">Shield</option><option value="arch">Arch</option><option value="house">House</option><option value="gem">Gem</option><option value="crescent">Crescent</option></optgroup><optgroup label="Iconic Silhouettes"><option value="heart">Heart</option><option value="cloud">Cloud</option><option value="star">Star</option><option value="clover">Clover</option><option value="butterfly">Butterfly</option><option value="cat">Cat</option><option value="bolt">Lightning</option><option value="blob">Organic</option><option value="arrow_up">Arrow</option><option value="pine">Pine Tree</option><option value="crown">Crown</option><option value="mushroom">Mushroom</option><option value="bell">Bell</option><option value="rocket">Rocket</option><option value="fish">Fish</option><option value="ghost">Ghost</option></optgroup><optgroup label="Chess Pieces"><option value="chess_pawn">Chess Pawn</option><option value="chess_rook">Chess Rook</option><option value="chess_bishop">Chess Bishop</option><option value="chess_queen">Chess Queen</option><option value="chess_king">Chess King</option><option value="chess_knight">Chess Knight</option></optgroup></select></label><button id="apply-template">Apply</button></div>
+<div class="field-row"><label>Copy campaign level<input id="campaign-source" type="number" min="1" max="500" value="6"></label><button id="copy-campaign">Copy</button></div>
+<label>Target difficulty<select id="target-difficulty"><option>Easy</option><option selected>Normal</option><option>Hard</option><option>Very Hard</option><option>Extreme</option></select></label>
+<button class="workshop-primary" id="generate-arrows">Fill with snakes</button><p class="workshop-small">Generate a new arrangement inside your layout. Target and measured difficulty are shown separately. Undo restores the previous version.</p>
+<div class="tool-palette" role="group" aria-label="Drawing tool"><button data-tool="paint" aria-pressed="true">1 · Draw grid</button><button data-tool="erase" aria-pressed="false">2 · Erase grid</button><button data-tool="arrow" aria-pressed="false">3 · Draw snake</button><button data-tool="remove" aria-pressed="false">4 · Remove snake</button></div>
+<p class="workshop-small">Draw snakes from tail to head using horizontal and vertical cells. Each snake needs two or more cells.</p>
+<div class="field-row"><button id="undo-edit" disabled>Undo</button><button id="redo-edit" disabled>Redo</button><button id="clear-layout">Clear</button></div>
+<div class="workshop-actions"><button id="save-draft">Save draft</button><button id="new-draft">New blank draft</button><button id="export-level">Export JSON</button><label class="file-button">Import JSON<input id="import-level" type="file" accept="application/json,.json" hidden></label></div>
+<p class="workshop-small" id="save-status" role="status">Drafts are saved only in this browser.</p>
+</section>
+<section class="workshop-canvas-panel" aria-label="Draw your level">
+<div class="canvas-heading"><h2>Draw the layout. Untangle the jam.</h2><span id="layout-count"></span></div>
+<div class="editor-scroll" id="editor-scroll"><svg id="editor-board" role="img" aria-label="Editable puzzle grid"></svg></div>
+<p id="editor-message" class="editor-message" role="status" aria-live="polite">Draw on the grid, or start with a template.</p>
+<div class="workshop-play-actions"><button class="workshop-primary" id="test-play" disabled>Test play</button><button id="play-in-game" disabled>Play in game</button></div>
+</section>
+<aside class="workshop-panel inspector" aria-label="Puzzle difficulty and validation">
+<span class="workshop-eyebrow">DESIGN INSPECTOR</span><h2 id="measured-difficulty">No snakes yet</h2><p id="target-match" class="workshop-small">Draw a layout and fill it with snakes.</p><div id="validation-errors" role="status"></div>
+<dl class="metric-grid"><div><dt>Structural score</dt><dd id="metric-score">—</dd></div><div><dt>Snakes / bends</dt><dd id="metric-count">—</dd></div><div><dt>Opening safe moves</dt><dd id="metric-opening">—</dd></div><div><dt>Dependency depth</dt><dd id="metric-depth">—</dd></div><div><dt>Grid filled</dt><dd id="metric-fill">—</dd></div><div><dt>Largest unlock</dt><dd id="metric-unlock">—</dd></div></dl>
+<h3>How choices change</h3><p class="workshop-small">Safe moves after each snake is removed. Three valid solving orders reveal different bottlenecks and unlocks.</p>
+<svg id="choice-chart" role="img" aria-label="Safe move counts throughout three solving orders" viewBox="0 0 280 135"></svg>
+<div class="chart-legend"><span>Narrow unlocks</span><span>Wide unlocks</span><span>Mixed order</span></div>
+<label>Step through the narrow-unlock solution<input id="solve-step" type="range" min="0" max="0" value="0" disabled></label><p id="step-summary" class="workshop-small">No solution to preview yet.</p><p id="choice-summary" class="workshop-small"></p>
+<p class="inspector-note">Campaign levels automatically assign solvable match-3 color triples for the five-slot tray.</p>
+</aside>
+</main>
+<dialog id="preview-modal" aria-labelledby="preview-title"><div class="modal-card editor-preview"><div class="preview-header"><h2 id="preview-title">Test your puzzle</h2><div id="preview-tray-badge" class="snake-counter">Tray 0/5</div><button id="close-preview" aria-label="Close test">×</button></div><div class="preview-board-wrap"><svg id="preview-board" role="group" aria-label="Test puzzle. Tap unblocked snakes to send them to the five-slot tray." style="outline:none;border:none;"></svg></div><div id="preview-tray" class="tray-shell" style="margin:8px 0;"></div><div class="field-row"><button id="preview-reset">Restart test</button><button id="preview-fit">Fit</button><button id="preview-hint">Hint</button></div><p id="preview-status" role="status">Tap an unblocked snake to send it to the tray.</p></div></dialog>
+<script type="module" src="js/editor.js"></script></body></html>
