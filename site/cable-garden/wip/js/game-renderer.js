@@ -82,6 +82,8 @@ export class CableLinkView extends PaperGameBoard {
 
   load(state){
     this.warnedCoverage=false;
+    clearTimeout(this.relayTimer);
+    this.relayCue=undefined;
     super.load(state);
   }
 
@@ -130,12 +132,31 @@ export class CableLinkView extends PaperGameBoard {
       return true;
     }
     const node=this.state.net.moves.get(route.at(-1)).find(next=>next>>1===cell);
-    if(node===undefined||!this.state.canStep(id,route,node,{allowCut:true}))return false;
+    if(node===undefined)return false;
+    const missing=this.state.missedRelay(id,route,node);
+    if(missing!==undefined){
+      if(this.relayCue!==missing){
+        this.relayCue=missing;
+        this.onMessage?.('Go through the highlighted relay before connecting the ends.');
+        this.draw();
+        clearTimeout(this.relayTimer);
+        this.relayTimer=setTimeout(()=>{this.relayCue=undefined;this.draw();},3600);
+      }
+      return false;
+    }
+    if(!this.state.canStep(id,route,node,{allowCut:true}))return false;
     route.push(node);
     active.dirty=true;
     const {relay}=this.state.level.pairs[id];
     if(this.state.connected(id,route))this.onSfx?.('connect');
-    else if(relay!==undefined&&node===relay*2)this.onSfx?.('relay');
+    else if(relay!==undefined&&node===relay*2){
+      if(this.relayCue===relay){
+        this.relayCue=undefined;
+        clearTimeout(this.relayTimer);
+        this.onMessage?.('');
+      }
+      this.onSfx?.('relay');
+    }
     else this.onSfx?.('tick');
     return true;
   }
@@ -309,6 +330,7 @@ export class CableLinkView extends PaperGameBoard {
         const [x,y]=this.point(relay);
         const passed=routes[id].includes(relay*2);
         const tag=el('g',{class:'cable-relay','aria-label':`Relay for cable ${id+1}`});
+        if(this.relayCue===relay&&!passed)tag.append(el('circle',{cx:x,cy:y,r:17,stroke:color,class:'relay-cue'}));
         tag.append(
           el('rect',{x:x-9,y:y-9,width:18,height:18,rx:3,transform:`rotate(45 ${x} ${y})`,
             fill:passed?fill:'#fff9ed',stroke:passed?'var(--ui-ink)':color,class:'relay-box'}),

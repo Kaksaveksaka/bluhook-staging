@@ -124,13 +124,17 @@ export class CableState {
     const {a,b,relay}=this.level.pairs[id];
     return route.length>1 && [a*2,b*2].includes(route.at(-1)) && (relay===undefined||route.includes(relay*2));
   }
+  missedRelay(id,route,node){
+    const {a,b,relay}=this.level.pairs[id];
+    return relay!==undefined&&route.length>0&&node!==route[0]&&
+      (node===a*2||node===b*2)&&!route.includes(relay*2)?relay:undefined;
+  }
   canStep(id,route,nd,{allowCut=false}={}) {
     if(!this.net.moves.has(nd)||route.some(previous=>previous>>1===nd>>1)||route.length&&this.connected(id,route))return false;
     if(route.length&&!this.net.moves.get(route.at(-1)).includes(nd))return false;
     const fixed=this.net.fixed.get(nd);
     if(fixed!==undefined&&fixed!==id)return false;
-    const {a,b,relay}=this.level.pairs[id];
-    if(route.length&&[a*2,b*2].includes(nd)&&relay!==undefined&&!route.includes(relay*2))return false;
+    if(this.missedRelay(id,route,nd)!==undefined)return false;
     if(allowCut)return true;
     return !this.routes.some((other,index)=>index!==id&&other.includes(nd));
   }

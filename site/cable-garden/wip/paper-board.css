@@ -326,6 +326,8 @@ body[data-theme="zen-dark"] .pill-level {
   white-space: nowrap;
 }
 .difficulty[hidden] { display: none; }
+.level-pill[data-difficulty="hard"] .difficulty,
+.level-pill[data-difficulty="very-hard"] .difficulty { color: var(--ui-ink); }
 .difficulty.hard { color: var(--pink); }
 body[data-theme="zen-dark"] .difficulty.hard { color: #ff6b9d; }
 
@@ -596,6 +598,36 @@ body[data-theme="zen-dark"] .hint-button { color: #160b83; border-color: #dbe4ff
   z-index: 2;
 }
 .board-message.visible { opacity: 1; transform: translate(-50%, 0); }
+.board-gesture-tip {
+  position: absolute;
+  z-index: 3;
+  left: 50%;
+  bottom: 14px;
+  width: max-content;
+  max-width: 92%;
+  transform: translateX(-50%);
+  text-align: center;
+  color: var(--ui-ink);
+  background: var(--surface);
+  border: 2px solid var(--ui-ink);
+  border-radius: 16px;
+  padding: 7px 14px 9px;
+  box-shadow: 0 3px 0 var(--ui-ink);
+  pointer-events: none;
+}
+.board-gesture-tip strong, .board-gesture-tip small { display: block; }
+.board-gesture-tip small { font-size: .75rem; }
+.board-gesture-hands { display: flex; justify-content: center; gap: 7px; }
+.board-gesture-hands svg { width: 24px; height: 28px; fill: #fff9ed; stroke: var(--ui-ink); stroke-width: 2; stroke-linejoin: round; }
+.board-gesture-hands svg:first-child { --spread: -7px; }
+.board-gesture-hands svg:last-child { --spread: 7px; }
+@media (prefers-reduced-motion: no-preference) {
+  .board-gesture-hands svg { animation: board-gesture-spread 1s ease-in-out 3 alternate; }
+}
+@keyframes board-gesture-spread {
+  from { transform: translateX(0); }
+  to { transform: translateX(var(--spread)); }
+}
 
 .board-finish {
   position: absolute;
@@ -1165,6 +1197,8 @@ body[data-theme="zen-dark"] .level-option.locked {
   overflow: hidden;
   text-overflow: ellipsis;
 }
+.level-option small.challenge-tier { color: #7b421e; }
+.level-option small.challenge-tier.very-hard { color: #8d2356; }
 .tile-check {
   display: inline-flex;
   align-items: center;

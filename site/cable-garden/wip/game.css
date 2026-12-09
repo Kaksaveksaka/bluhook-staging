@@ -22,3 +22,11 @@
 .socket-linked { fill: #fff9ed; stroke: #c5b8a7; stroke-width: .7; }
 :root:not([data-direct-touch]) .cable-socket:focus-visible .socket-pin { stroke: #ff356c; stroke-width: 3; }
 .relay-box { stroke-width: 1.85; }
+.relay-cue { fill: #fff1a8; stroke-width: 2.8; }
+@media (prefers-reduced-motion: no-preference) {
+  .relay-cue { animation: relay-cue-pulse .7s ease-in-out infinite alternate; }
+}
+@keyframes relay-cue-pulse {
+  from { opacity: .55; }
+  to { opacity: 1; }
+}
