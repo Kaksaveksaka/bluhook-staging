@@ -1,0 +1,22 @@
+.cable-board { fill: #e9e0d2; stroke: var(--ui-ink); stroke-width: 2.4; }
+.cable-tile { fill: #f7efe3; stroke: #ded2bf; stroke-width: .75; }
+.cable-tile.empty-warn { fill: #fff1be; stroke: #ba8530; stroke-width: 1.45; }
+
+.bridge-channel { fill: none; stroke: #978977; stroke-width: 2; stroke-linecap: round; stroke-dasharray: 3 3; }
+.bridge-deck { fill: #fff9ed; stroke: #978977; stroke-width: 1.4; }
+
+.cable-outline, .cable-body, .cable-hint-outline, .cable-hint {
+  fill: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.cable-outline { stroke: var(--ui-ink); stroke-width: 13; }
+.cable-body { stroke-width: 9.5; }
+.cable-hint-outline { stroke: var(--ui-ink); stroke-width: 8; opacity: .35; stroke-dasharray: 5 7; }
+.cable-hint { stroke-width: 5; opacity: .9; stroke-dasharray: 5 7; }
+
+.cable-socket { outline: none; }
+.socket-pin { stroke: var(--ui-ink); stroke-width: 2.2; }
+.socket-linked { fill: #fff9ed; stroke: #c5b8a7; stroke-width: .7; }
+:root:not([data-direct-touch]) .cable-socket:focus-visible .socket-pin { stroke: #ff356c; stroke-width: 3; }
+.relay-box { stroke-width: 1.85; }
