@@ -2,6 +2,9 @@ import {el,roundedCorners} from './renderer.js';
 import {PaperGameBoard,PAPER_MARGIN,PAPER_PITCH,paperPoint} from './paper-game.js';
 import {CABLE_COLORS} from './game-engine.js';
 
+const BRIDGE_HALF_HEIGHT=10;
+const BRIDGE_HALF_WIDTH=17;
+
 const SOCKET_SHADES=[
   {top:'#866ef2',bottom:'#553cc2',sym:'#fffdf7'},
   {top:'#ff7a9c',bottom:'#e82d5e',sym:'#fffdf7'},
@@ -104,7 +107,7 @@ export class CableLinkView extends PaperGameBoard {
     if(socket>=0)return {id:socket,route:[cell*2],previous:point,dirty:false};
     const [x,y]=this.point(cell);
     const betweenLanes=this.state.net.bridges.has(cell);
-    const vertical=betweenLanes&&Math.abs(point[1]-y)>Math.max(7,Math.abs(point[0]-x));
+    const vertical=betweenLanes&&Math.abs(point[1]-y)>Math.max(BRIDGE_HALF_HEIGHT,Math.abs(point[0]-x));
     const preferred=cell*2+Number(vertical);
     let id=this.state.routes.findIndex(route=>route.includes(preferred));
     if(id<0&&betweenLanes)id=this.state.routes.findIndex(route=>route.includes(preferred^1));
@@ -233,42 +236,49 @@ export class CableLinkView extends PaperGameBoard {
       const warn=allLinked&&!this.state.won&&empty.has(cell);
       nodes.push(el('rect',{x:x-21,y:y-21,width:42,height:42,rx:6,class:`cable-tile${warn?' empty-warn':''}`}));
     }
-    for(const cell of level.bridges){
-      if(occupied.has(cell*2)&&occupied.has(cell*2+1))continue;
+    const decks=level.bridges.map(cell=>{
       const [x,y]=this.point(cell);
+      const bounds={x:x-BRIDGE_HALF_WIDTH,y:y-BRIDGE_HALF_HEIGHT,width:BRIDGE_HALF_WIDTH*2,height:BRIDGE_HALF_HEIGHT*2};
+      const clipId=`bridge-top-${cell}`;
+      const clip=el('clipPath',{id:clipId});
+      clip.append(el('rect',bounds));
       nodes.push(
-        el('path',{d:`M${x},${y-17}v10 M${x},${y+7}v10`,class:'bridge-channel'}),
-        el('rect',{x:x-17,y:y-5,width:34,height:10,rx:4,class:'bridge-deck'})
+        clip,
+        el('rect',{x:x-8.5,y:y-17,width:17,height:34,rx:3,class:'bridge-tunnel'})
       );
-    }
-
-    if(this.hint){
-      const d=cablePath(this.hint.path.map(node=>this.point(node>>1)));
-      nodes.push(
-        el('path',{d,class:'cable-hint-outline'}),
-        el('path',{d,class:'cable-hint',stroke:CABLE_COLORS[this.hint.id]})
-      );
-    }
-    routes.forEach((route,id)=>{
-      if(route.length<2)return;
-      const d=cablePath(route.map(node=>this.point(node>>1)));
-      const wire=el('g');
-      wire.append(el('path',{d,class:'cable-outline'}),el('path',{d,stroke:CABLE_COLORS[id],class:'cable-body'}));
-      // Cut a small gap in the lower cable. The upper cable is one continuous path.
-      const crossings=level.bridges.filter(cell=>route.includes(cell*2+1)&&occupied.has(cell*2));
-      if(crossings.length){
-        const maskId=`cable-underpass-${id}`;
-        const mask=el('mask',{id:maskId,maskUnits:'userSpaceOnUse',x:0,y:0,width:this.width,height:this.height});
-        mask.append(el('rect',{width:this.width,height:this.height,fill:'white'}));
-        for(const cell of crossings){
-          const [x,y]=this.point(cell);
-          mask.append(el('rect',{x:x-11,y:y-10,width:22,height:20,fill:'black'}));
-        }
-        nodes.push(mask);
-        wire.setAttribute('mask',`url(#${maskId})`);
-      }
-      nodes.push(wire);
+      return {cell,x,y,bounds,clipId};
     });
+
+    const routePaths=routes.map(route=>cablePath(route.map(node=>this.point(node>>1))));
+    let hintPath;
+    if(this.hint){
+      hintPath=cablePath(this.hint.path.map(node=>this.point(node>>1)));
+      nodes.push(
+        el('path',{d:hintPath,class:'cable-hint-outline'}),
+        el('path',{d:hintPath,class:'cable-hint',stroke:CABLE_COLORS[this.hint.id]})
+      );
+    }
+    routePaths.forEach((d,id)=>{
+      if(d)nodes.push(el('path',{d,class:'cable-outline'}),el('path',{d,stroke:CABLE_COLORS[id],class:'cable-body'}));
+    });
+
+    // The deck always covers the tunnel. Repaint only the real upper route
+    // inside it, including when a drag stops partway across.
+    for(const {cell,x,y,bounds,clipId} of decks){
+      nodes.push(el('rect',{...bounds,y:bounds.y+2.3,rx:4,class:'bridge-edge'}));
+      nodes.push(el('rect',{...bounds,rx:4,class:'bridge-deck'}));
+      const upper=el('g',{'clip-path':`url(#${clipId})`});
+      const id=routes.findIndex(route=>route.includes(cell*2));
+      const d=routePaths[id];
+      if(d){
+        upper.append(el('path',{d,class:'cable-outline'}),el('path',{d,stroke:CABLE_COLORS[id],class:'cable-body'}));
+      }else if(hintPath&&this.hint.path.includes(cell*2)){
+        upper.append(el('path',{d:hintPath,class:'cable-hint',stroke:CABLE_COLORS[this.hint.id]}));
+      }else{
+        upper.append(el('path',{d:`M${x-11},${y}h22`,class:'bridge-guide'}));
+      }
+      nodes.push(upper);
+    }
 
     level.pairs.forEach(({a,b,relay},id)=>{
       const color=CABLE_COLORS[id];

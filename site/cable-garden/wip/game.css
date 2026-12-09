@@ -2,8 +2,10 @@
 .cable-tile { fill: #f7efe3; stroke: #ded2bf; stroke-width: .75; }
 .cable-tile.empty-warn { fill: #fff1be; stroke: #ba8530; stroke-width: 1.45; }
 
-.bridge-channel { fill: none; stroke: #978977; stroke-width: 2; stroke-linecap: round; stroke-dasharray: 3 3; }
-.bridge-deck { fill: #fff9ed; stroke: #978977; stroke-width: 1.4; }
+.bridge-tunnel { fill: #d0c2ae; stroke: #9d8e7b; stroke-width: 1.3; }
+.bridge-edge { fill: #aca0bd; }
+.bridge-deck { fill: #fff9ed; stroke: var(--ui-ink); stroke-width: 1.5; }
+.bridge-guide { fill: none; stroke: #897c96; stroke-width: 2; stroke-linecap: round; stroke-dasharray: 3 4; }
 
 .cable-outline, .cable-body, .cable-hint-outline, .cable-hint {
   fill: none;
