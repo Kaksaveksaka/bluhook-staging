@@ -4,6 +4,7 @@ import {CABLE_COLORS} from './game-engine.js';
 
 const BRIDGE_HALF_HEIGHT=10;
 const BRIDGE_HALF_WIDTH=17;
+const BRIDGE_CABLE_OVERLAP=4;
 
 const SOCKET_SHADES=[
   {top:'#866ef2',bottom:'#553cc2',sym:'#fffdf7'},
@@ -241,7 +242,8 @@ export class CableLinkView extends PaperGameBoard {
       const bounds={x:x-BRIDGE_HALF_WIDTH,y:y-BRIDGE_HALF_HEIGHT,width:BRIDGE_HALF_WIDTH*2,height:BRIDGE_HALF_HEIGHT*2};
       const clipId=`bridge-top-${cell}`;
       const clip=el('clipPath',{id:clipId});
-      clip.append(el('rect',bounds));
+      // Extend past the deck's outline so its end caps never cut across the upper cable.
+      clip.append(el('rect',{...bounds,x:bounds.x-BRIDGE_CABLE_OVERLAP,width:bounds.width+2*BRIDGE_CABLE_OVERLAP}));
       nodes.push(
         clip,
         el('rect',{x:x-8.5,y:y-17,width:17,height:34,rx:3,class:'bridge-tunnel'})
