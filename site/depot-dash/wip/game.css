@@ -1,0 +1,60 @@
+.depot-curb-shadow { fill: var(--shadow-lilac); opacity: .95; }
+.depot-curb { fill: #d8cebe; stroke: var(--ui-ink); stroke-width: 3; }
+.depot-lot { stroke: var(--ui-ink); stroke-width: 2.2; }
+.depot-tile { fill: #f9f3e7; fill-opacity: .42; stroke: #dfd3c0; stroke-width: .9; }
+.depot-lane { stroke: #c2b29d; stroke-width: 1.5; stroke-dasharray: 4 7; stroke-linecap: round; }
+
+.depot-clear-lane { opacity: .2; pointer-events: none; animation: depot-lane-pulse 1.4s ease-in-out infinite; }
+@keyframes depot-lane-pulse { 0%, 100% { opacity: .14; } 50% { opacity: .28; } }
+
+.depot-exit-apron { fill: #e9e0d2; }
+.depot-exit-curb-edge { stroke: var(--ui-ink); stroke-width: 2.4; stroke-linecap: round; }
+.depot-bollard { fill: #ffe454; stroke: var(--ui-ink); stroke-width: 2; }
+.depot-exit-chevron { fill: none; stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; opacity: .45; }
+.depot-gate.active .depot-exit-chevron { opacity: .95; animation: depot-chevron-pulse 1.2s ease-in-out infinite; }
+.depot-gate.active .depot-exit-chevron.second { animation-delay: .2s; }
+@keyframes depot-chevron-pulse { 0%, 100% { opacity: .45; transform: translateX(0); } 50% { opacity: 1; transform: translateX(2px); } }
+
+.depot-barrier-base { stroke: #fff9ed; stroke-width: 4.5; stroke-linecap: round; }
+.depot-barrier-stripe { stroke: #ff356c; stroke-width: 4.5; stroke-dasharray: 4 4; stroke-linecap: butt; }
+.depot-barrier-post { fill: #fff9ed; stroke: var(--ui-ink); stroke-width: 1.8; }
+
+.depot-gate { pointer-events: auto; cursor: pointer; outline: none; }
+.depot-gate.locked { cursor: not-allowed; }
+.depot-gate.done { opacity: .88; cursor: default; }
+.depot-gate.locked .depot-gate-disc { opacity: .72; }
+.depot-gate-disc { stroke: var(--ui-ink); stroke-width: 2.2; }
+.depot-gate-number { fill: #fffdf7; stroke: var(--ui-ink); stroke-width: .7; paint-order: stroke; text-anchor: middle; dominant-baseline: central; font: 800 11px var(--display); pointer-events: none; }
+.depot-gate.bump { animation: depot-gate-shake .26s ease; }
+@keyframes depot-gate-shake { 0%, 100% { filter: none; } 35% { filter: drop-shadow(0 0 4px #ff356c); } }
+
+.depot-car { outline: none; }
+.depot-car.dragging { cursor: grabbing; }
+.depot-car.hinted .depot-body,
+:root:not([data-direct-touch]) .depot-car:focus-visible .depot-body { stroke: #ff356c; stroke-width: 3.6; }
+:root:not([data-direct-touch]) .depot-gate:focus-visible .depot-gate-disc { stroke: #ff356c; stroke-width: 3.2; }
+
+.depot-car-shadow { fill: rgba(22, 11, 131, 0.22); }
+.depot-wheel { fill: #1b1557; stroke: #0d0838; stroke-width: .8; }
+.depot-body { stroke: var(--ui-ink); stroke-width: 2.5; stroke-linejoin: round; }
+.depot-roof { stroke: var(--ui-ink); stroke-width: 1.6; }
+.depot-trailer { fill: #fff9ed; fill-opacity: .84; stroke: var(--ui-ink); stroke-width: 1.6; }
+.depot-trailer-rib { stroke: rgba(22, 11, 131, 0.16); stroke-width: 1.2; stroke-linecap: round; }
+.depot-van-rib { stroke: rgba(22, 11, 131, 0.22); stroke-width: 1.4; stroke-linecap: round; }
+.depot-hitch { fill: #2b2266; stroke: var(--ui-ink); stroke-width: 1.4; }
+.depot-mirror { fill: #fff9ed; stroke: var(--ui-ink); stroke-width: 1.4; }
+.depot-glass { fill: url(#depot-glass); stroke: var(--ui-ink); stroke-width: 1.7; stroke-linejoin: round; }
+.depot-glass-glare { fill: none; stroke: rgba(255, 253, 247, 0.45); stroke-width: 1.6; stroke-linecap: round; }
+.depot-gloss-line { fill: none; stroke: rgba(255, 253, 247, 0.52); stroke-width: 1.8; stroke-linecap: round; }
+.depot-stripe { opacity: .88; stroke: rgba(22, 11, 131, 0.15); stroke-width: .6; }
+.depot-hood-crease { stroke: rgba(22, 11, 131, 0.22); stroke-width: 1.3; stroke-linecap: round; }
+.depot-lamp-front { fill: #fff8ba; stroke: var(--ui-ink); stroke-width: 1; }
+.depot-lamp-rear { fill: #ff356c; stroke: var(--ui-ink); stroke-width: .9; }
+
+.depot-number-disc { fill: var(--paper); stroke: var(--ui-ink); stroke-width: 2; }
+.depot-number { fill: var(--ui-ink); text-anchor: middle; dominant-baseline: central; font: 800 11.5px var(--display); pointer-events: none; }
+
+.depot-hint { fill: rgba(255, 234, 61, 0.32); stroke: #d97706; stroke-dasharray: 5 4; stroke-width: 2.3; pointer-events: none; }
+.depot-hint-arrow { stroke: #ffea3d; stroke-width: 4; stroke-linecap: round; filter: drop-shadow(0 1.5px 0 #160b83); pointer-events: none; }
+.depot-hint-head { fill: #ffea3d; stroke: var(--ui-ink); stroke-width: 1.4; stroke-linejoin: round; pointer-events: none; }
+.depot-puff { fill: #fff9ed; stroke: rgba(22, 11, 131, 0.25); stroke-width: 1.2; pointer-events: none; }

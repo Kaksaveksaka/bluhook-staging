@@ -1,6 +1,17 @@
 {
   "games": [
     {
+      "id": "depot-dash",
+      "title": "Depot Dash",
+      "repo": "Kaksaveksaka/arrow-escape-TBH",
+      "updatedAt": "2026-12-09T18:04:46.499Z",
+      "wipUrl": "./depot-dash/wip/",
+      "wipSha": "f347460",
+      "wipUpdatedAt": "2026-12-09T18:04:46.499Z",
+      "url": "./depot-dash/wip/",
+      "thumbnail": "./depot-dash/wip/assets/favicon.svg"
+    },
+    {
       "id": "cable-garden",
       "title": "Cable Link",
       "repo": "Kaksaveksaka/arrow-escape-TBH",
@@ -58,5 +69,5 @@
       "wipUpdatedAt": "2026-12-07T19:50:29.440Z"
     }
   ],
-  "updatedAt": "2026-12-09T18:04:17.940Z"
+  "updatedAt": "2026-12-09T18:04:46.499Z"
 }
