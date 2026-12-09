@@ -35,6 +35,20 @@ export function solveCables(level,{limit=2,budget=150000}={}) {
   };
   const order=level.pairs.map((_,i)=>i).sort((a,b)=>distance(a)-distance(b));
   const stop=()=>solutions.length>=limit||truncated;
+  const checkDegrees=level.mask.length>36;
+  const ends=checkDegrees?new Set(level.pairs.flatMap(({a,b})=>[a*2,b*2])):null;
+
+  // A free tile needs two available neighbours, except for a socket or the
+  // active cable tip. Ignore colours here to keep the test conservative.
+  function remainingCanFill(tip){
+    for(const node of net.nodes){
+      if(occupied.has(node))continue;
+      let degree=0;
+      for(const next of net.moves.get(node))if(next===tip||!occupied.has(next))degree++;
+      if(degree<(ends.has(node)?1:2))return false;
+    }
+    return true;
+  }
 
   function reachable(id, start, end) {
     const queue=[start], seen=new Set(queue);
@@ -53,6 +67,7 @@ export function solveCables(level,{limit=2,budget=150000}={}) {
       if(occupied.size===net.nodes.length)solutions.push(routes.map(route=>[...route]));
       return;
     }
+    if(checkDegrees&&!remainingCanFill())return;
     for(const id of order.slice(step)){
       const {a,b,relay}=level.pairs[id];
       if(!reachable(id,a*2,relay===undefined?b*2:relay*2) ||
@@ -67,7 +82,7 @@ export function solveCables(level,{limit=2,budget=150000}={}) {
       occupied.add(node);route.push(node);
       if(node===end){
         if(visitedRelay)pairAt(step+1);
-      }else if(reachable(id,node,visitedRelay?end:checkpoint)){
+      }else if((!checkDegrees||route.length%3!==0||remainingCanFill(node))&&reachable(id,node,visitedRelay?end:checkpoint)){
         const options=net.moves.get(node).filter(next=>canEnter(id,next)&&(visitedRelay||next!==end)&&
           (!net.bridges.has(next>>1)||!route.some(previous=>previous>>1===next>>1)));
         if(options.length>1)branches++;

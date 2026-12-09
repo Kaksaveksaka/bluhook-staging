@@ -79,7 +79,7 @@ export class PaperGameBoard extends BoardRenderer {
   showHint(hint){this.hint=hint;this.draw();}
 }
 
-export function startPaperGame({id,levels,State,View,rules,campaignRevision=1}) {
+export function startPaperGame({id,levels,State,View,rules,campaignRevision=1,fitOnLargeBoards=false}) {
   const $=id=>document.getElementById(id);
   const layout=document.querySelector('.play-layout'), modal=$('modal');
   const storageKey=`bluhook-${id}-progress-v1`;
@@ -90,13 +90,15 @@ export function startPaperGame({id,levels,State,View,rules,campaignRevision=1}) 
   const progress={completed,sound:saved.sound!==false,vibration:saved.vibration!==false};
   const unlock=()=>Math.min(levels.length,progress.completed+1);
   let number=Number.isInteger(saved.number)&&saved.number>=1&&saved.number<=unlock()?saved.number:unlock();
+  if(saved.board===null&&number===completed)number=unlock();
   let state,hints,attempt=0,attemptId,adBusy=false,finishing=false,messageTimer,audio;
   let inHome=true, modalCanClose=true;
   const reduced=()=>matchMedia('(prefers-reduced-motion: reduce)').matches;
   const icon=name=>`<svg aria-hidden="true"><use href="#i-${name}"/></svg>`;
   const vibrationSupported=()=>Boolean(navigator.vibrate||globalThis.Capacitor?.isNativePlatform?.());
   const fit=()=>{board.cancelDrag();board.fit();};
-  layout.querySelector('.game-toolbar').style.setProperty('--tool-count',layout.querySelectorAll('.game-toolbar button').length);
+  const toolbar=layout.querySelector('.game-toolbar'),fitButton=$('fit-button');
+  const pageSize=25;
   const log=new PlaytestLog(undefined,`${id}-playtest-v1`);
   const attribution=new AttributionService(PLATFORM_CONFIG.attribution);
   const board=new View($('board'),(...move)=>{
@@ -156,6 +158,8 @@ export function startPaperGame({id,levels,State,View,rules,campaignRevision=1}) 
   }
   function update(){
     board.inputLocked=inHome||adBusy||modal.open||finishing||state.won;
+    if(fitOnLargeBoards&&fitButton)fitButton.hidden=Math.max(state.level.cols,state.level.rows)<7;
+    toolbar.style.setProperty('--tool-count',toolbar.querySelectorAll('button:not([hidden])').length);
     document.documentElement.classList.toggle('reduced-motion',reduced());
     $('level-number').textContent=String(number).padStart(2,'0');
     $('difficulty').textContent=state.level.difficulty;
@@ -247,23 +251,41 @@ export function startPaperGame({id,levels,State,View,rules,campaignRevision=1}) 
     const par=state.level.metrics.distance;
     const parText=par===undefined?'':moves<=par?' · Perfect!':` · Best possible ${par}`;
     open(`<div class="modal-center"><h2 id="modal-title" class="modal-heading win">LEVEL<br>COMPLETE!</h2>
-      <div class="win-infinity-badge">${icon('check')}<span>${state.level.name}</span></div>
       <p class="modal-caption">Level ${String(number).padStart(2,'0')} · ${moves} ${moves===1?'move':'moves'}${parText}</p>
       <div class="modal-stack"><button id="next-level" class="modal-green">${icon('arrow')}<span>${number===levels.length?'Explore Levels':'Next Level'}</span></button>
       <button id="win-levels" class="modal-btn">${icon('grid','grid-icon')}<span>Levels</span></button>
       <div class="modal-btn-row"><button id="win-retry" class="modal-btn">${icon('restart')}<span>Replay</span></button><button id="win-home" class="modal-btn">${icon('home')}<span>Home</span></button></div></div></div>`,{closable:false});
     $('next-level').onclick=next;
-    $('win-levels').onclick=levelPicker;
+    $('win-levels').onclick=()=>levelPicker();
     $('win-retry').onclick=()=>load(number);
     $('win-home').onclick=()=>{setHome(true);load(unlock());};
   }
-  function levelPicker(){
+  function levelPicker(page=Math.floor((number-1)/pageSize),focus){
+    const totalPages=Math.ceil(levels.length/pageSize);
+    const first=page*pageSize;
+    const pageOptions=Array.from({length:totalPages},(_,index)=>{
+      const start=index*pageSize+1,end=Math.min(start+pageSize-1,levels.length);
+      return `<option value="${index}" ${index===page?'selected':''}>${start}–${end}</option>`;
+    }).join('');
     open(`<h2 id="modal-title" class="modal-heading">LEVEL SELECT</h2><div class="level-grid">
-      ${levels.map(({number:n,difficulty})=>`<button class="level-option ${n===number?'current':''} ${n<=progress.completed?'completed':''}" data-level="${n}" aria-label="Level ${n}, ${difficulty}" ${n>unlock()?'disabled':''}>${n>unlock()?icon('lock'):n}</button>`).join('')}
-    </div>`,{wide:true});
+      ${levels.slice(first,first+pageSize).map(({number:n,difficulty})=>
+        `<button class="level-option ${n===number?'current':''} ${n<=progress.completed?'completed':''}" data-level="${n}" aria-label="Level ${n}, ${n>unlock()?'locked':difficulty}" ${n>unlock()?'disabled':''}>${n>unlock()?icon('lock'):n}</button>`).join('')}
+    </div>
+    <nav class="level-pagination" aria-label="Level pages">
+      <button id="previous-levels" class="page-arrow" aria-label="Previous levels" ${page===0?'disabled':''}>${icon('arrow-left')}</button>
+      <select id="levels-range" class="page-range" aria-label="Level range">${pageOptions}</select>
+      <button id="next-levels" class="page-arrow" aria-label="Next levels" ${page===totalPages-1?'disabled':''}>${icon('arrow')}</button>
+    </nav>`,{wide:true});
     $('modal-content').querySelectorAll('[data-level]:not(:disabled)').forEach(button=>button.onclick=()=>{
       load(Number(button.dataset.level));setHome(false);
     });
+    $('previous-levels').onclick=()=>levelPicker(page-1,'previous-levels');
+    $('next-levels').onclick=()=>levelPicker(page+1,'next-levels');
+    $('levels-range').onchange=event=>levelPicker(Number(event.target.value),'levels-range');
+    if(focus){
+      const control=$(focus);
+      (control.disabled?$('levels-range'):control).focus({preventScroll:true});
+    }
   }
   function settings(){
     open(`<h2 id="modal-title" class="modal-heading">SETTINGS</h2>
@@ -282,11 +304,11 @@ export function startPaperGame({id,levels,State,View,rules,campaignRevision=1}) 
       <button id="settings-restart" class="modal-btn">${icon('restart')}<span>Restart</span></button>
       <button id="settings-home" class="modal-btn">${icon('home')}<span>Home</span></button>
       <button id="settings-how" class="modal-btn">${icon('help')}<span>How to Play</span></button>
-      ${$('fit-button')?'':`<button id="settings-fit" class="modal-btn">${icon('fit')}<span>Fit Board</span></button>`}
+      ${fitButton&&!fitButton.hidden?'':`<button id="settings-fit" class="modal-btn">${icon('fit')}<span>Fit Board</span></button>`}
     </div>`);
     $('setting-sound').onclick=toggleSound;
     $('setting-vibration').onclick=toggleVibration;
-    $('settings-levels').onclick=levelPicker;
+    $('settings-levels').onclick=()=>levelPicker();
     $('settings-restart').onclick=restart;
     $('settings-home').onclick=()=>setHome(true);
     $('settings-how').onclick=()=>open(`<h2 id="modal-title" class="modal-heading">HOW TO PLAY</h2>
@@ -333,7 +355,7 @@ export function startPaperGame({id,levels,State,View,rules,campaignRevision=1}) 
   function toggleSound(){if(!adBusy){progress.sound=!progress.sound;save();update();if(progress.sound)sound([520]);}}
   function toggleVibration(){if(!adBusy){progress.vibration=!progress.vibration;save();update();}}
   $('home-play').onclick=()=>{if(state.won)load(unlock());setHome(false);sound([440,550]);};
-  $('home-levels').onclick=$('level-title').onclick=levelPicker;
+  $('home-levels').onclick=$('level-title').onclick=()=>levelPicker();
   $('settings-button').onclick=()=>{if(!adBusy&&!finishing)settings();};
   $('sound-button').onclick=$('home-sound-button').onclick=toggleSound;
   $('home-vibrate-button').onclick=toggleVibration;
