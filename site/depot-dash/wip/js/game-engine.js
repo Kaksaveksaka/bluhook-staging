@@ -28,12 +28,19 @@ export function depotMoves(level,positions,onlyId) {
   return moves;
 }
 
+export function depotPositionKey(level) {
+  const base=Math.max(level.cols,level.rows)+1;
+  if(!Number.isSafeInteger(base**level.vehicles.length))return positions=>positions.join(',');
+  return positions=>positions.reduce((key,position)=>key*base+position+1,0);
+}
+
 export function solveDepot(level,start=level.start,budget=200000) {
   const atGoal=positions=>level.goals.every(({id})=>positions[id]===-1);
   if(atGoal(start))return {path:[],distance:0,openings:0,optimalOpenings:0,visited:1,truncated:false};
   const initial=depotMoves(level,start);
   const nodes=[{positions:start,parent:-1,depth:0,options:0n}];
-  const visited=new Map([[start.join(','),0]]);
+  const positionKey=depotPositionKey(level);
+  const visited=new Map([[positionKey(start),0]]);
   let found=-1, mask=0n;
   for(let cursor=0;cursor<nodes.length;cursor++){
     const current=nodes[cursor];
@@ -48,7 +55,7 @@ export function solveDepot(level,start=level.start,budget=200000) {
     for(const [i,move] of moves.entries()){
       const positions=[...current.positions];
       positions[move.id]=move.to;
-      const key=positions.join(',');
+      const key=positionKey(positions);
       const previous=visited.get(key);
       const options=cursor===0?1n<<BigInt(i):current.options;
       if(previous!==undefined){
