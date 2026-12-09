@@ -25,7 +25,14 @@ export class PaperGameBoard extends BoardRenderer {
     svg.prepend(this.defs);
     svg.append(this.surface);
     this.onPiecePointerDown=event=>{
-      if(this.drag||this.isAnimating)return true;
+      if(this.isAnimating||this.pointers.size>=2)return true;
+      if(this.drag){
+        if(!this.cameraGesturesEnabled||event.pointerType!=='touch'||this.drag.pointer===event.pointerId)return true;
+        const {pointer,screen}=this.drag;
+        this.cancelDrag();
+        this.pointers.set(pointer,screen);
+        return false;
+      }
       if(this.pointers.size)return false;
       const point=this.worldPoint(event.clientX,event.clientY);
       const drag=this.pick(point,event);
@@ -33,13 +40,14 @@ export class PaperGameBoard extends BoardRenderer {
       // The SVG stays mounted while the playfield is repainted during a touch.
       svg.setPointerCapture(event.pointerId);
       this.hint=null;
-      this.drag={...drag,pointer:event.pointerId};
+      this.drag={...drag,pointer:event.pointerId,screen:{x:event.clientX,y:event.clientY}};
       return true;
     };
     this.win=svg.ownerDocument.defaultView;
     this.win.addEventListener('pointermove',event=>{
       if(this.drag?.pointer!==event.pointerId)return;
       if(this.inputLocked||this.isAnimating||event.pointerType==='mouse'&&!event.buttons){this.cancelDrag();return;}
+      this.drag.screen={x:event.clientX,y:event.clientY};
       this.follow(this.worldPoint(event.clientX,event.clientY));
     });
     this.win.addEventListener('pointerup',event=>{
@@ -65,6 +73,10 @@ export class PaperGameBoard extends BoardRenderer {
   load(state){
     this.state=state;
     this.drag=this.keyboard=this.hint=null;
+    this.cameraGesturesEnabled=Math.max(state.level.cols,state.level.rows)>=8;
+    this.pointers.clear();
+    this.pinch=null;
+    this.svg.classList.remove('panning');
     this.width=(state.level.cols-1)*PAPER_PITCH+PAPER_MARGIN*2;
     this.height=(state.level.rows-1)*PAPER_PITCH+PAPER_MARGIN*2;
     this.camera.reset(this.width,this.height);
@@ -79,15 +91,16 @@ export class PaperGameBoard extends BoardRenderer {
   showHint(hint){this.hint=hint;this.draw();}
 }
 
-export function startPaperGame({id,levels,State,View,rules,campaignRevision=1,fitOnLargeBoards=false}) {
+export function startPaperGame({id,levels,State,View,rules,campaignRevision=1,compatibleOpeningLevels=0}) {
   const $=id=>document.getElementById(id);
   const layout=document.querySelector('.play-layout'), modal=$('modal');
   const storageKey=`bluhook-${id}-progress-v1`;
   let saved={};
   try { saved=JSON.parse(localStorage.getItem(storageKey))??{}; } catch {}
-  const resumeBoard=saved.campaignRevision===campaignRevision;
+  const resumeBoard=saved.campaignRevision===campaignRevision||
+    saved.campaignRevision===campaignRevision-1&&Number.isInteger(saved.number)&&saved.number<=compatibleOpeningLevels;
   const completed=Number.isInteger(saved.completed)?Math.min(levels.length,Math.max(0,saved.completed)):0;
-  const progress={completed,sound:saved.sound!==false,vibration:saved.vibration!==false};
+  const progress={completed,sound:saved.sound!==false,vibration:saved.vibration!==false,zoomTutorialSeen:saved.zoomTutorialSeen===true};
   const unlock=()=>Math.min(levels.length,progress.completed+1);
   let number=Number.isInteger(saved.number)&&saved.number>=1&&saved.number<=unlock()?saved.number:unlock();
   if(saved.board===null&&number===completed)number=unlock();
@@ -99,6 +112,12 @@ export function startPaperGame({id,levels,State,View,rules,campaignRevision=1,fi
   const fit=()=>{board.cancelDrag();board.fit();};
   const toolbar=layout.querySelector('.game-toolbar'),fitButton=$('fit-button');
   const pageSize=25;
+  const gestureTip=document.createElement('div');
+  gestureTip.className='board-gesture-tip';
+  gestureTip.setAttribute('role','status');
+  gestureTip.hidden=true;
+  $('board-wrap').append(gestureTip);
+  let gestureTimer;
   const log=new PlaytestLog(undefined,`${id}-playtest-v1`);
   const attribution=new AttributionService(PLATFORM_CONFIG.attribution);
   const board=new View($('board'),(...move)=>{
@@ -156,9 +175,18 @@ export function startPaperGame({id,levels,State,View,rules,campaignRevision=1,fi
     $('board-message').classList.toggle('visible',Boolean(copy));
     if(copy)messageTimer=setTimeout(()=>$('board-message').classList.remove('visible'),3600);
   }
+  function showCameraTutorial(){
+    if(inHome||state.won||progress.zoomTutorialSeen||!board.cameraGesturesEnabled)return;
+    const glove=`<svg viewBox="0 0 30 36" aria-hidden="true"><path d="M8 19V6a3 3 0 0 1 6 0v10a3 3 0 0 1 5 -1 3 3 0 0 1 5 2c2 0 4 2 4 4v4l-4 7H11l-8-9a3 3 0 0 1 5-4Z"/><path d="M11 32h13v3H11zM14 19v4m5-4v4m5-3v4"/></svg>`;
+    gestureTip.innerHTML=`<div class="board-gesture-hands">${glove}${glove}</div><strong>Pinch or scroll to zoom</strong><small>Drag empty space to move. Tap Fit to reset.</small>`;
+    gestureTip.hidden=false;
+    gestureTimer=setTimeout(()=>{gestureTip.hidden=true;},5500);
+    progress.zoomTutorialSeen=true;
+    save();
+  }
   function update(){
     board.inputLocked=inHome||adBusy||modal.open||finishing||state.won;
-    if(fitOnLargeBoards&&fitButton)fitButton.hidden=Math.max(state.level.cols,state.level.rows)<7;
+    if(fitButton)fitButton.hidden=!board.cameraGesturesEnabled;
     toolbar.style.setProperty('--tool-count',toolbar.querySelectorAll('button:not([hidden])').length);
     document.documentElement.classList.toggle('reduced-motion',reduced());
     $('level-number').textContent=String(number).padStart(2,'0');
@@ -186,6 +214,7 @@ export function startPaperGame({id,levels,State,View,rules,campaignRevision=1,fi
   }
   function open(html,{wide=false,closable=true}={}){
     board.cancelDrag();
+    gestureTip.hidden=true;
     modalCanClose=closable;
     modal.classList.toggle('modal-wide',wide);
     $('modal-close').hidden=!closable;
@@ -207,9 +236,13 @@ export function startPaperGame({id,levels,State,View,rules,campaignRevision=1,fi
     board.fit();
     if(!active&&!state.won)message(state.level.lesson);
     update();
+    if(active)gestureTip.hidden=true;
+    else showCameraTutorial();
   }
   function load(next,restore,restoreHints=3){
     close();
+    clearTimeout(gestureTimer);
+    gestureTip.hidden=true;
     number=next;
     state=new State(levels[next-1],restore);
     hints=restoreHints;
@@ -220,6 +253,7 @@ export function startPaperGame({id,levels,State,View,rules,campaignRevision=1,fi
     log.record('level_start',{attempt:attemptId,level:number,metrics:state.level.metrics});
     message(inHome?null:state.level.lesson);
     save();update();
+    showCameraTutorial();
   }
   function didMove(kind){
     log.record('move',{attempt:attemptId,level:number,kind,moves:state.moves});
@@ -268,8 +302,13 @@ export function startPaperGame({id,levels,State,View,rules,campaignRevision=1,fi
       return `<option value="${index}" ${index===page?'selected':''}>${start}–${end}</option>`;
     }).join('');
     open(`<h2 id="modal-title" class="modal-heading">LEVEL SELECT</h2><div class="level-grid">
-      ${levels.slice(first,first+pageSize).map(({number:n,difficulty})=>
-        `<button class="level-option ${n===number?'current':''} ${n<=progress.completed?'completed':''}" data-level="${n}" aria-label="Level ${n}, ${n>unlock()?'locked':difficulty}" ${n>unlock()?'disabled':''}>${n>unlock()?icon('lock'):n}</button>`).join('')}
+      ${levels.slice(first,first+pageSize).map(({number:n,difficulty})=>{
+        const locked=n>unlock();
+        const tier=difficulty==='Hard'?'<small class="challenge-tier">Hard</small>':
+          difficulty==='Very Hard'?'<small class="challenge-tier very-hard">V. Hard</small>':'';
+        return `<button class="level-option ${n===number?'current':''} ${n<=progress.completed?'completed':''} ${locked?'locked':''}"
+          data-level="${n}" aria-label="Level ${n}, ${difficulty}${locked?', locked':''}" ${locked?'disabled':''}>${locked?icon('lock'):n}${tier}</button>`;
+      }).join('')}
     </div>
     <nav class="level-pagination" aria-label="Level pages">
       <button id="previous-levels" class="page-arrow" aria-label="Previous levels" ${page===0?'disabled':''}>${icon('arrow-left')}</button>
@@ -304,7 +343,6 @@ export function startPaperGame({id,levels,State,View,rules,campaignRevision=1,fi
       <button id="settings-restart" class="modal-btn">${icon('restart')}<span>Restart</span></button>
       <button id="settings-home" class="modal-btn">${icon('home')}<span>Home</span></button>
       <button id="settings-how" class="modal-btn">${icon('help')}<span>How to Play</span></button>
-      ${fitButton&&!fitButton.hidden?'':`<button id="settings-fit" class="modal-btn">${icon('fit')}<span>Fit Board</span></button>`}
     </div>`);
     $('setting-sound').onclick=toggleSound;
     $('setting-vibration').onclick=toggleVibration;
@@ -314,7 +352,6 @@ export function startPaperGame({id,levels,State,View,rules,campaignRevision=1,fi
     $('settings-how').onclick=()=>open(`<h2 id="modal-title" class="modal-heading">HOW TO PLAY</h2>
       <ol class="instruction-list">${rules.map((rule,i)=>`<li><span>${i+1}</span><div><small>${rule}</small></div></li>`).join('')}</ol>
       <button class="modal-primary" id="rules-done">Got it</button>`);
-    $('settings-fit')?.addEventListener('click',()=>{close();fit();});
   }
   function restart(){
     open(`<h2 id="modal-title" class="modal-heading">RESTART?</h2>
