@@ -1,6 +1,17 @@
 {
   "games": [
     {
+      "id": "depot-dash",
+      "title": "Depot Dash",
+      "repo": "Kaksaveksaka/arrow-escape-TBH",
+      "updatedAt": "2026-12-09T18:17:26.009Z",
+      "wipUrl": "./depot-dash/wip/",
+      "wipSha": "3f2217f",
+      "wipUpdatedAt": "2026-12-09T18:17:26.009Z",
+      "url": "./depot-dash/wip/",
+      "thumbnail": "./depot-dash/wip/assets/favicon.svg"
+    },
+    {
       "id": "cable-garden",
       "title": "Cable Link",
       "repo": "Kaksaveksaka/arrow-escape-TBH",
@@ -10,17 +21,6 @@
       "wipUpdatedAt": "2026-12-09T18:17:09.798Z",
       "url": "./cable-garden/wip/",
       "thumbnail": "./cable-garden/wip/assets/favicon.svg"
-    },
-    {
-      "id": "depot-dash",
-      "title": "Depot Dash",
-      "repo": "Kaksaveksaka/arrow-escape-TBH",
-      "updatedAt": "2026-12-09T18:04:46.499Z",
-      "wipUrl": "./depot-dash/wip/",
-      "wipSha": "f347460",
-      "wipUpdatedAt": "2026-12-09T18:04:46.499Z",
-      "url": "./depot-dash/wip/",
-      "thumbnail": "./depot-dash/wip/assets/favicon.svg"
     },
     {
       "id": "infinity-loop",
@@ -69,5 +69,5 @@
       "wipUpdatedAt": "2026-12-07T19:50:29.440Z"
     }
   ],
-  "updatedAt": "2026-12-09T18:17:09.798Z"
+  "updatedAt": "2026-12-09T18:17:26.009Z"
 }
