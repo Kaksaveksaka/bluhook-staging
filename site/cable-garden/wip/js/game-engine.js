@@ -1,5 +1,5 @@
-export const CABLE_COLORS = ['#6b52db','#ff4f7b','#ffd83b','#34d399','#ff9838','#4ab8ea','#b08df5'];
-export const CABLE_MARKS = ['✦','◆','●','▲','✚','☾','■'];
+export const CABLE_COLORS = ['#6b52db','#ff4f7b','#ffd83b','#34d399','#ff9838','#4ab8ea','#b08df5','#13838b','#a12867'];
+export const CABLE_MARKS = ['✦','◆','●','▲','✚','☾','■','✕','○'];
 
 export function cableNetwork(level) {
   const bridges = new Set(level.bridges ?? []);

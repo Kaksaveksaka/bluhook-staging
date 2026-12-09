@@ -13,7 +13,9 @@ const SOCKET_SHADES=[
   {top:'#68eba8',bottom:'#1db978',sym:'#160b83'},
   {top:'#ffb86c',bottom:'#eb7a1c',sym:'#fffdf7'},
   {top:'#7ed2ff',bottom:'#2b96d6',sym:'#fffdf7'},
-  {top:'#cbb2ff',bottom:'#8b64e0',sym:'#fffdf7'}
+  {top:'#cbb2ff',bottom:'#8b64e0',sym:'#fffdf7'},
+  {top:'#24a7a6',bottom:'#0b6570',sym:'#fffdf7'},
+  {top:'#c54c8b',bottom:'#831852',sym:'#fffdf7'}
 ];
 
 function cablePath(points){
@@ -53,9 +55,14 @@ function createSymbol(id,x,y,scale=1,colorOverride=null){
     case 5: // Visual-centroid-centered crescent
       shape=el('path',{d:'M2.2,-5.4 A5.6,5.6 0 1,0 2.2,5.4 A4.1,4.1 0 1,1 2.2,-5.4 Z',fill:color});
       break;
-    default: // Rounded square
+    case 6: // Rounded square
       shape=el('rect',{x:-4.2,y:-4.2,width:8.4,height:8.4,rx:1.8,fill:color});
       break;
+    case 7: // Diagonal cross
+      shape=el('path',{d:'M-4,-4L4,4M-4,4L4,-4',fill:'none',stroke:color,'stroke-width':2.5,'stroke-linecap':'round'});
+      break;
+    default: // Ring
+      shape=el('circle',{cx:0,cy:0,r:4.6,fill:'none',stroke:color,'stroke-width':2.3});
   }
   g.append(shape);
   return g;
