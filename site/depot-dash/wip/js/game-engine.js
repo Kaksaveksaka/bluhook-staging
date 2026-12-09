@@ -2,6 +2,7 @@
 // a dispatched vehicle. All distances on a lane count as one slide.
 export function depotOccupancy(level, positions) {
   const grid=new Int16Array(level.cols*level.rows).fill(-1);
+  for(const cell of level.loadingBays??[])grid[cell]=-2;
   level.vehicles.forEach(({axis,lane,length},id)=>{
     if(positions[id]<0)return;
     for(let d=0;d<length;d++){
@@ -38,9 +39,12 @@ export function solveDepot(level,start=level.start,budget=200000) {
   const atGoal=positions=>level.goals.every(({id})=>positions[id]===-1);
   if(atGoal(start))return {path:[],distance:0,openings:0,optimalOpenings:0,visited:1,truncated:false};
   const initial=depotMoves(level,start);
-  const nodes=[{positions:start,parent:-1,depth:0,options:0n}];
   const positionKey=depotPositionKey(level);
-  const visited=new Map([[positionKey(start),0]]);
+  const startKey=positionKey(start);
+  const base=Math.max(level.cols,level.rows)+1;
+  const weights=typeof startKey==='number'?start.map((_,id)=>base**(start.length-1-id)):null;
+  const nodes=[{positions:start,key:startKey,parent:-1,depth:0,options:0n}];
+  const visited=new Map([[startKey,0]]);
   let found=-1, mask=0n;
   for(let cursor=0;cursor<nodes.length;cursor++){
     const current=nodes[cursor];
@@ -53,9 +57,8 @@ export function solveDepot(level,start=level.start,budget=200000) {
     if(found>=0)continue;
     const moves=cursor===0?initial:depotMoves(level,current.positions);
     for(const [i,move] of moves.entries()){
-      const positions=[...current.positions];
-      positions[move.id]=move.to;
-      const key=positionKey(positions);
+      const key=weights?current.key+(move.to-current.positions[move.id])*weights[move.id]:
+        positionKey(current.positions.map((position,id)=>id===move.id?move.to:position));
       const previous=visited.get(key);
       const options=cursor===0?1n<<BigInt(i):current.options;
       if(previous!==undefined){
@@ -63,8 +66,10 @@ export function solveDepot(level,start=level.start,budget=200000) {
         continue;
       }
       if(nodes.length>=budget)return {path:null,openings:initial.length,visited:nodes.length,truncated:true};
+      const positions=[...current.positions];
+      positions[move.id]=move.to;
       visited.set(key,nodes.length);
-      nodes.push({positions,parent:cursor,move,depth:current.depth+1,options});
+      nodes.push({positions,key,parent:cursor,move,depth:current.depth+1,options});
     }
   }
   if(found<0)return {path:null,openings:initial.length,visited:nodes.length,truncated:false};
@@ -87,7 +92,7 @@ export class DepotState {
   }
   valid(positions){
     if(!Array.isArray(positions)||positions.length!==this.level.start.length)return false;
-    const occupied=new Set();
+    const occupied=new Set(this.level.loadingBays);
     const goalOrder=this.level.goals.map(({id})=>id);
     let foundPending=false;
     for(const id of goalOrder){

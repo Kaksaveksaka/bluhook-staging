@@ -3,6 +3,8 @@
 .depot-lot { stroke: var(--ui-ink); stroke-width: 2.2; }
 .depot-tile { fill: #f9f3e7; fill-opacity: .42; stroke: #dfd3c0; stroke-width: .9; }
 .depot-lane { stroke: #c2b29d; stroke-width: 1.5; stroke-dasharray: 4 7; stroke-linecap: round; }
+.depot-loading-bay rect { fill: #c8b59b; stroke: #65516d; stroke-width: 2; }
+.depot-loading-bay path { fill: none; stroke: #876f73; stroke-width: 2; stroke-linecap: round; }
 
 .depot-clear-lane { opacity: .2; pointer-events: none; animation: depot-lane-pulse 1.4s ease-in-out infinite; }
 @keyframes depot-lane-pulse { 0%, 100% { opacity: .14; } 50% { opacity: .28; } }

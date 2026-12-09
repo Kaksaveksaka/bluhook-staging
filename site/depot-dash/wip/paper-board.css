@@ -251,6 +251,25 @@ button svg {
   user-select: none;
   transition: transform .1s, box-shadow .1s;
 }
+.move-score {
+  color: var(--ui-ink);
+  font-family: var(--display);
+  font-size: max(11px, 2.65cqw);
+  font-weight: 800;
+  white-space: nowrap;
+}
+.score-stars { display: inline-flex; align-items: center; justify-content: center; gap: .25em; }
+.score-stars svg {
+  width: 1.95rem;
+  height: 1.95rem;
+  fill: #ece3d6;
+  stroke: #8d7d95;
+  stroke-width: 1.55;
+  stroke-linejoin: round;
+}
+.score-stars svg.earned { fill: var(--yellow); stroke: var(--ui-ink); }
+.level-option .score-stars { gap: 1px; }
+.level-option .score-stars svg { width: max(8px, 2.8cqw); height: max(8px, 2.8cqw); }
 .level-pill:active {
   transform: translateY(.4cqw);
   box-shadow: 0 .2cqw 0 var(--ui-ink), 0 .6cqw 0 var(--shadow-lilac);

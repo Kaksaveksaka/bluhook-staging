@@ -10,6 +10,7 @@ const DEPOT_PAINTS=[
   {top:'#c5b3ff',bottom:'#7f63db',stripe:'#faf8ff',name:'Lavender'},
   {top:'#ffc275',bottom:'#eb8024',stripe:'#fffaf2',name:'Tangerine'}
 ];
+const DEPOT_GOAL_PAINT=[0,1,3,4];
 
 export class DepotDashView extends PaperGameBoard {
   constructor(svg,commit){
@@ -226,7 +227,7 @@ export class DepotDashView extends PaperGameBoard {
   car(vehicle,id,position,goal,goalSpec,opacity=1){
     const horizontal=vehicle.axis==='h';
     const span=vehicle.length*PAPER_PITCH;
-    const paintIdx=goal>=0?goal%2:2+(id%4);
+    const paintIdx=goal>=0?DEPOT_GOAL_PAINT[goal]:2+(id%4);
     const paintUrl=`url(#depot-paint-${paintIdx})`;
     const facingMin=goal>=0?goalSpec.end==='min':(id%3===1);
     const isDragging=this.drag?.id===id;
@@ -384,6 +385,13 @@ export class DepotDashView extends PaperGameBoard {
       const [,at]=paperPoint(0,y-.5);
       nodes.push(el('line',{y1:at,y2:at,x1:left+6,x2:right-6,class:'depot-lane'}));
     }
+    for(const cell of level.loadingBays??[]){
+      const [x,y]=paperPoint(cell%level.cols,Math.floor(cell/level.cols));
+      const crate=el('g',{class:'depot-loading-bay','aria-label':'Fixed loading bay',transform:`translate(${x},${y})`});
+      crate.append(el('rect',{x:-15,y:-15,width:30,height:30,rx:3}),
+        el('path',{d:'M-10 -10L10 10M10 -10L-10 10'}));
+      nodes.push(crate);
+    }
 
     const active=level.goals.findIndex(({id})=>positions[id]>=0);
     // Clear-path highlight when the active hero car can drive straight out
@@ -406,7 +414,7 @@ export class DepotDashView extends PaperGameBoard {
             width:horizontal?span-4:30,
             height:horizontal?30:span-4,
             rx:8,
-            fill:DEPOT_PAINTS[active%2].bottom,
+            fill:DEPOT_PAINTS[DEPOT_GOAL_PAINT[active]].bottom,
             class:'depot-clear-lane'
           }));
         }
@@ -448,7 +456,7 @@ export class DepotDashView extends PaperGameBoard {
         bay.append(el('circle',{cx:9,cy:by,r:4.2,class:'depot-bollard'}));
       }
       // Directional chevrons pointing out of the bay
-      const color=DEPOT_PAINTS[index%2].bottom;
+      const color=DEPOT_PAINTS[DEPOT_GOAL_PAINT[index]].bottom;
       bay.append(
         el('path',{d:'M2,-6L7,0L2,6',stroke:color,class:'depot-exit-chevron'}),
         el('path',{d:'M8,-6L13,0L8,6',stroke:color,class:'depot-exit-chevron second'})
@@ -467,7 +475,7 @@ export class DepotDashView extends PaperGameBoard {
       const mx=horizontal?dir*18:0;
       const my=horizontal?0:dir*18;
       const med=el('g',{transform:`translate(${mx},${my})`});
-      med.append(el('circle',{cx:0,cy:0,r:9.5,fill:done?'#24c481':DEPOT_PAINTS[index%2].bottom,class:'depot-gate-disc'}));
+      med.append(el('circle',{cx:0,cy:0,r:9.5,fill:done?'#24c481':color,class:'depot-gate-disc'}));
       const text=el('text',{x:0,y:0.5,class:'depot-gate-number'});
       text.textContent=done?'✓':String(index+1);
       med.append(text);

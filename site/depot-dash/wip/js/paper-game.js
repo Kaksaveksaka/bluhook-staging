@@ -91,16 +91,32 @@ export class PaperGameBoard extends BoardRenderer {
   showHint(hint){this.hint=hint;this.draw();}
 }
 
-export function startPaperGame({id,levels,State,View,rules,campaignRevision=1,compatibleOpeningLevels=0}) {
+function paperStarTargets(level){
+  const par=level.metrics.distance??level.pairs.length;
+  const three=level.metrics.distance===undefined?par+1:par;
+  return {three,two:three+Math.max(2,Math.ceil(par/3))};
+}
+
+export function paperStarsEarned(level,moves){
+  const {three,two}=paperStarTargets(level);
+  return moves<=three?3:moves<=two?2:1;
+}
+
+export function startPaperGame({id,levels,State,View,rules,campaignRevision=1,previousBoardFits=()=>false}) {
   const $=id=>document.getElementById(id);
   const layout=document.querySelector('.play-layout'), modal=$('modal');
   const storageKey=`bluhook-${id}-progress-v1`;
   let saved={};
   try { saved=JSON.parse(localStorage.getItem(storageKey))??{}; } catch {}
   const resumeBoard=saved.campaignRevision===campaignRevision||
-    saved.campaignRevision===campaignRevision-1&&Number.isInteger(saved.number)&&saved.number<=compatibleOpeningLevels;
+    saved.campaignRevision===campaignRevision-1&&Number.isInteger(saved.number)&&previousBoardFits(levels[saved.number-1]);
   const completed=Number.isInteger(saved.completed)?Math.min(levels.length,Math.max(0,saved.completed)):0;
-  const progress={completed,sound:saved.sound!==false,vibration:saved.vibration!==false,zoomTutorialSeen:saved.zoomTutorialSeen===true};
+  const stars={};
+  for(const [key,count] of Object.entries(saved.stars??{})){
+    const n=Number(key);
+    if(Number.isInteger(n)&&n>=1&&n<=completed&&Number.isInteger(count)&&count>=1&&count<=3)stars[n]=count;
+  }
+  const progress={completed,stars,sound:saved.sound!==false,vibration:saved.vibration!==false,zoomTutorialSeen:saved.zoomTutorialSeen===true};
   const unlock=()=>Math.min(levels.length,progress.completed+1);
   let number=Number.isInteger(saved.number)&&saved.number>=1&&saved.number<=unlock()?saved.number:unlock();
   if(saved.board===null&&number===completed)number=unlock();
@@ -108,9 +124,14 @@ export function startPaperGame({id,levels,State,View,rules,campaignRevision=1,co
   let inHome=true, modalCanClose=true;
   const reduced=()=>matchMedia('(prefers-reduced-motion: reduce)').matches;
   const icon=name=>`<svg aria-hidden="true"><use href="#i-${name}"/></svg>`;
+  const starRow=count=>`<span class="score-stars" role="img" aria-label="${count} of 3 stars">${[1,2,3].map(n=>
+    `<svg viewBox="0 0 24 24" aria-hidden="true" class="${n<=count?'earned':''}"><path d="m12 2.5 3.1 6.1 6.9 1-5 4.9 1.2 6.9-6.2-3.2-6.2 3.2 1.2-6.9-5-4.9 6.9-1Z"/></svg>`).join('')}</span>`;
   const vibrationSupported=()=>Boolean(navigator.vibrate||globalThis.Capacitor?.isNativePlatform?.());
   const fit=()=>{board.cancelDrag();board.fit();};
   const toolbar=layout.querySelector('.game-toolbar'),fitButton=$('fit-button');
+  const moveScore=document.createElement('span');
+  moveScore.className='move-score';
+  $('level-title').after(moveScore);
   const pageSize=25;
   const gestureTip=document.createElement('div');
   gestureTip.className='board-gesture-tip';
@@ -192,6 +213,7 @@ export function startPaperGame({id,levels,State,View,rules,campaignRevision=1,co
     $('level-number').textContent=String(number).padStart(2,'0');
     $('difficulty').textContent=state.level.difficulty;
     $('difficulty').hidden=false;
+    moveScore.textContent=`${state.moves} ${state.moves===1?'move':'moves'} · 3★ at ${paperStarTargets(state.level).three}`;
     $('level-title').dataset.difficulty=state.level.difficulty.toLowerCase().replaceAll(' ','-');
     $('level-title').style.setProperty('--progress',`${Math.round(state.progress*100)}%`);
     $('level-title').disabled=adBusy||finishing;
@@ -262,6 +284,7 @@ export function startPaperGame({id,levels,State,View,rules,campaignRevision=1,co
       finishing=true;
       board.onWin?.();
       progress.completed=Math.max(progress.completed,number);
+      stars[number]=Math.max(stars[number]??0,paperStarsEarned(state.level,state.moves));
       ads.noteWin(number);
       platform.adapter.levelComplete(number);
       platform.analytics.trackProgression('Complete',number,{score:state.moves});
@@ -282,10 +305,11 @@ export function startPaperGame({id,levels,State,View,rules,campaignRevision=1,co
   }
   function results(){
     const moves=state.moves;
-    const par=state.level.metrics.distance;
-    const parText=par===undefined?'':moves<=par?' · Perfect!':` · Best possible ${par}`;
+    const earned=paperStarsEarned(state.level,moves);
+    const target=paperStarTargets(state.level).three;
     open(`<div class="modal-center"><h2 id="modal-title" class="modal-heading win">LEVEL<br>COMPLETE!</h2>
-      <p class="modal-caption">Level ${String(number).padStart(2,'0')} · ${moves} ${moves===1?'move':'moves'}${parText}</p>
+      ${starRow(earned)}
+      <p class="modal-caption">Level ${String(number).padStart(2,'0')} · ${moves} ${moves===1?'move':'moves'}${earned===3?'':` · 3 stars in ${target}`}</p>
       <div class="modal-stack"><button id="next-level" class="modal-green">${icon('arrow')}<span>${number===levels.length?'Explore Levels':'Next Level'}</span></button>
       <button id="win-levels" class="modal-btn">${icon('grid','grid-icon')}<span>Levels</span></button>
       <div class="modal-btn-row"><button id="win-retry" class="modal-btn">${icon('restart')}<span>Replay</span></button><button id="win-home" class="modal-btn">${icon('home')}<span>Home</span></button></div></div></div>`,{closable:false});
@@ -306,8 +330,9 @@ export function startPaperGame({id,levels,State,View,rules,campaignRevision=1,co
         const locked=n>unlock();
         const tier=difficulty==='Hard'?'<small class="challenge-tier">Hard</small>':
           difficulty==='Very Hard'?'<small class="challenge-tier very-hard">V. Hard</small>':'';
+        const score=stars[n];
         return `<button class="level-option ${n===number?'current':''} ${n<=progress.completed?'completed':''} ${locked?'locked':''}"
-          data-level="${n}" aria-label="Level ${n}, ${difficulty}${locked?', locked':''}" ${locked?'disabled':''}>${locked?icon('lock'):n}${tier}</button>`;
+          data-level="${n}" aria-label="Level ${n}, ${difficulty}${locked?', locked':''}${score?`, ${score} of 3 stars`:''}" ${locked?'disabled':''}>${locked?icon('lock'):n}${tier}${score?starRow(score):''}</button>`;
       }).join('')}
     </div>
     <nav class="level-pagination" aria-label="Level pages">
