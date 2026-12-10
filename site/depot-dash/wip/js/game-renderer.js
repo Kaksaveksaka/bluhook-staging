@@ -11,6 +11,9 @@ const DEPOT_PAINTS=[
   {top:'#ffc275',bottom:'#eb8024',stripe:'#fffaf2',name:'Tangerine'}
 ];
 const DEPOT_GOAL_PAINT=[0,1,3,4];
+const DEPOT_TILE_INSET=3;
+const DEPOT_TILE_RADIUS=7;
+const DEPOT_CURB_WIDTH=9;
 
 export class DepotDashView extends PaperGameBoard {
   constructor(svg,commit){
@@ -364,17 +367,20 @@ export class DepotDashView extends PaperGameBoard {
     const {level,positions}=this.state;
     const [left,top]=paperPoint(-.5,-.5),[right,bottom]=paperPoint(level.cols-.5,level.rows-.5);
     const w=right-left,h=bottom-top;
+    const lotRadius=DEPOT_TILE_RADIUS+DEPOT_TILE_INSET;
+    const curbRadius=lotRadius+DEPOT_CURB_WIDTH;
+    const tileSize=PAPER_PITCH-2*DEPOT_TILE_INSET;
     const nodes=[
-      el('rect',{x:left-9,y:top-6,width:w+18,height:h+18,rx:18,class:'depot-curb-shadow'}),
-      el('rect',{x:left-9,y:top-9,width:w+18,height:h+18,rx:18,class:'depot-curb'}),
-      el('rect',{x:left,y:top,width:w,height:h,rx:10,fill:'url(#depot-lot-grad)',class:'depot-lot'})
+      el('rect',{x:left-DEPOT_CURB_WIDTH,y:top-DEPOT_CURB_WIDTH+3,width:w+2*DEPOT_CURB_WIDTH,height:h+2*DEPOT_CURB_WIDTH,rx:curbRadius,class:'depot-curb-shadow'}),
+      el('rect',{x:left-DEPOT_CURB_WIDTH,y:top-DEPOT_CURB_WIDTH,width:w+2*DEPOT_CURB_WIDTH,height:h+2*DEPOT_CURB_WIDTH,rx:curbRadius,class:'depot-curb'}),
+      el('rect',{x:left,y:top,width:w,height:h,rx:lotRadius,fill:'url(#depot-lot-grad)',class:'depot-lot'})
     ];
 
     // Subtle parking bay cells
     for(let cy=0;cy<level.rows;cy++){
       for(let cx=0;cx<level.cols;cx++){
         const [px,py]=paperPoint(cx,cy);
-        nodes.push(el('rect',{x:px-20,y:py-20,width:40,height:40,rx:7,class:'depot-tile'}));
+        nodes.push(el('rect',{x:px-tileSize/2,y:py-tileSize/2,width:tileSize,height:tileSize,rx:DEPOT_TILE_RADIUS,class:'depot-tile'}));
       }
     }
     for(let x=1;x<level.cols;x++){

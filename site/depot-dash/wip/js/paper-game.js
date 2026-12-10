@@ -93,7 +93,7 @@ export class PaperGameBoard extends BoardRenderer {
 
 function paperStarTargets(level){
   const par=level.metrics.distance??level.pairs.length;
-  const three=level.metrics.distance===undefined?par+1:par;
+  const three=par+(level.number<=5?3:level.number<=12?2:level.number<=24?1:0);
   return {three,two:three+Math.max(2,Math.ceil(par/3))};
 }
 
@@ -124,6 +124,9 @@ export function startPaperGame({id,levels,State,View,rules,campaignRevision=1,pr
   let inHome=true, modalCanClose=true;
   const reduced=()=>matchMedia('(prefers-reduced-motion: reduce)').matches;
   const icon=name=>`<svg aria-hidden="true"><use href="#i-${name}"/></svg>`;
+  const challengeBadge=(difficulty,id)=>['Hard','Very Hard'].includes(difficulty)?
+    `<span id="${id}" class="next-diff-badge" data-difficulty="${difficulty.toLowerCase().replace(' ','-')}">${icon('flame')}<span>${difficulty}</span></span>`:'';
+  const homePlay=$('home-play');
   const starRow=count=>`<span class="score-stars" role="img" aria-label="${count} of 3 stars">${[1,2,3].map(n=>
     `<svg viewBox="0 0 24 24" aria-hidden="true" class="${n<=count?'earned':''}"><path d="m12 2.5 3.1 6.1 6.9 1-5 4.9 1.2 6.9-6.2-3.2-6.2 3.2 1.2-6.9-5-4.9 6.9-1Z"/></svg>`).join('')}</span>`;
   const vibrationSupported=()=>Boolean(navigator.vibrate||globalThis.Capacitor?.isNativePlatform?.());
@@ -214,6 +217,10 @@ export function startPaperGame({id,levels,State,View,rules,campaignRevision=1,pr
     $('difficulty').textContent=state.level.difficulty;
     $('difficulty').hidden=false;
     moveScore.textContent=`${state.moves} ${state.moves===1?'move':'moves'} · 3★ at ${paperStarTargets(state.level).three}`;
+    if(inHome){
+      homePlay.querySelector('#home-play-difficulty')?.remove();
+      homePlay.insertAdjacentHTML('beforeend',challengeBadge(levels[(state.won?unlock():number)-1].difficulty,'home-play-difficulty'));
+    }
     $('level-title').dataset.difficulty=state.level.difficulty.toLowerCase().replaceAll(' ','-');
     $('level-title').style.setProperty('--progress',`${Math.round(state.progress*100)}%`);
     $('level-title').disabled=adBusy||finishing;
@@ -307,10 +314,11 @@ export function startPaperGame({id,levels,State,View,rules,campaignRevision=1,pr
     const moves=state.moves;
     const earned=paperStarsEarned(state.level,moves);
     const target=paperStarTargets(state.level).three;
+    const nextBadge=challengeBadge(levels[number]?.difficulty,'next-level-difficulty');
     open(`<div class="modal-center"><h2 id="modal-title" class="modal-heading win">LEVEL<br>COMPLETE!</h2>
       ${starRow(earned)}
       <p class="modal-caption">Level ${String(number).padStart(2,'0')} · ${moves} ${moves===1?'move':'moves'}${earned===3?'':` · 3 stars in ${target}`}</p>
-      <div class="modal-stack"><button id="next-level" class="modal-green">${icon('arrow')}<span>${number===levels.length?'Explore Levels':'Next Level'}</span></button>
+      <div class="modal-stack"><button id="next-level" class="modal-green">${icon('arrow')}<span>${number===levels.length?'Explore Levels':'Next Level'}</span>${nextBadge}</button>
       <button id="win-levels" class="modal-btn">${icon('grid','grid-icon')}<span>Levels</span></button>
       <div class="modal-btn-row"><button id="win-retry" class="modal-btn">${icon('restart')}<span>Replay</span></button><button id="win-home" class="modal-btn">${icon('home')}<span>Home</span></button></div></div></div>`,{closable:false});
     $('next-level').onclick=next;
