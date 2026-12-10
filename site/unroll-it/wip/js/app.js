@@ -11,6 +11,7 @@ const audio = createFabricAudio(() => progress.sound);
 const motionPreference = matchMedia('(prefers-reduced-motion: reduce)');
 const modal = find('modal');
 const draft = puzzleFromHash();
+const levelsPerPage = 30;
 const tierLabels = { Easy: 'Easy', Medium: 'Normal', Hard: 'Hard', Expert: 'Very Hard' };
 let currentLevel = Math.min(progress.level, CAMPAIGN.length) - 1;
 let model;
@@ -47,7 +48,6 @@ function setupLevel(levelIndex) {
   find('level-number').textContent = draft ? 'Workshop preview' : `LEVEL ${levelNumber(currentLevel)}`;
   find('level-pill').dataset.difficulty = difficulty.toLowerCase().replace(' ', '-');
   find('difficulty').textContent = difficulty;
-  find('continue').textContent = draft ? 'Workshop' : currentLevel + 1 === CAMPAIGN.length ? 'Levels' : 'Next Level';
   find('workshop-link').href = `editor.html?level=${currentLevel + 1}`;
   challengeBadge(find('play-tier'), tier);
 
@@ -81,10 +81,8 @@ function updateTable(message) {
   levelPill.style.setProperty('--progress', `${percent}%`);
   levelPill.setAttribute('aria-label', `${find('level-number').textContent}, ${find('difficulty').textContent}, ${percent}% match${draft ? '' : '. Choose a level'}`);
   find('move-score').textContent = `${moves} ${moves === 1 ? 'move' : 'moves'} · 3★ at ${model.puzzle.rolls.length}`;
-  find('undo').disabled = !history.length;
-  find('undo').hidden = solved;
-  find('hint').hidden = solved;
-  find('continue').hidden = !solved;
+  find('undo').disabled = solved || !history.length;
+  find('hint').disabled = solved;
   find('tip').textContent = message;
 }
 
@@ -153,16 +151,19 @@ function completeLevel(generation) {
   setTimeout(() => {
     if (revision !== generation) return;
     confetti.replaceChildren();
-    if (!modal.open && !find('fabric-stage').hidden) showResult(stars);
+    if (!find('fabric-stage').hidden) showResult(stars);
   }, motionPreference.matches ? 0 : 660);
 }
 
 function openView(view) {
   const content = find('modal-content');
   content.replaceChildren(find(`${view}-view`).content.cloneNode(true));
+  modal.dataset.view = view;
+  const close = modal.querySelector('.modal-close');
+  close.hidden = view === 'win';
   modal.classList.toggle('modal-wide', view === 'levels' || view === 'target');
   if (!modal.open) modal.showModal();
-  else modal.querySelector('.modal-close').focus();
+  else (view === 'win' ? find('next-level') : close).focus();
 }
 
 function setHome(home) {
@@ -179,7 +180,7 @@ function showSettings() {
   find('sound-switch').onclick = toggleSound;
   updateSound();
   find('settings-levels').hidden = Boolean(draft);
-  find('settings-levels').onclick = showBook;
+  find('settings-levels').onclick = () => showBook();
   find('reset').disabled = !busy && moves === 0;
   find('reset').onclick = restart;
   find('settings-home').querySelector('span').textContent = draft ? 'Workshop' : 'Home';
@@ -197,11 +198,14 @@ function showTarget() {
   createFabricBoard(target, puzzle);
 }
 
-function showBook() {
+function showBook(page = Math.floor(currentLevel / levelsPerPage), focusId) {
   openView('levels');
   const completed = CAMPAIGN.filter((_, index) => progress.completed[index + 1]).length;
   find('book-count').textContent = `${completed} of ${CAMPAIGN.length} patterns complete`;
-  const levelButtons = CAMPAIGN.map((puzzle, index) => {
+  const first = page * levelsPerPage;
+  const totalPages = Math.ceil(CAMPAIGN.length / levelsPerPage);
+  const levelButtons = CAMPAIGN.slice(first, first + levelsPerPage).map((puzzle, offset) => {
+    const index = first + offset;
     const button = document.createElement('button');
     button.type = 'button';
     button.className = 'level-option';
@@ -225,6 +229,23 @@ function showBook() {
     return button;
   });
   find('level-list').replaceChildren(...levelButtons);
+  const range = find('levels-range');
+  range.replaceChildren(...Array.from({ length: totalPages }, (_, index) => {
+    const start = index * levelsPerPage + 1;
+    const end = Math.min(start + levelsPerPage - 1, CAMPAIGN.length);
+    return new Option(`${start}–${end}`, index, false, index === page);
+  }));
+  range.onchange = () => showBook(Number(range.value), range.id);
+  const previous = find('previous-levels');
+  const next = find('next-levels');
+  previous.disabled = page === 0;
+  next.disabled = page === totalPages - 1;
+  previous.onclick = () => showBook(page - 1, previous.id);
+  next.onclick = () => showBook(page + 1, next.id);
+  if (focusId) {
+    const control = find(focusId);
+    (control.disabled ? range : control).focus({ preventScroll: true });
+  }
 }
 
 function showResult(stars) {
@@ -249,7 +270,8 @@ function showResult(stars) {
 
 function startPlaying() {
   setHome(false);
-  find('level-pill').focus({ preventScroll: true });
+  if (measurePattern(model, stack).solved) showResult(scorePattern(model.puzzle.rolls.length, moves));
+  else find('level-pill').focus({ preventScroll: true });
 }
 
 function restart() {
@@ -292,12 +314,14 @@ function toggleSound() {
 }
 
 find('home-play').onclick = startPlaying;
-find('home-levels').onclick = showBook;
+modal.addEventListener('cancel', event => {
+  if (modal.dataset.view === 'win') event.preventDefault();
+});
+find('home-levels').onclick = () => showBook();
 find('sound').onclick = toggleSound;
 find('home-sound').onclick = toggleSound;
 find('settings').onclick = showSettings;
 find('target-preview').onclick = showTarget;
-find('continue').onclick = advanceLevel;
 find('undo').onclick = () => {
   if (busy || !history.length) return;
   const previous = history.pop();
@@ -316,7 +340,7 @@ find('hint').onclick = () => {
 if (draft) {
   find('level-pill').setAttribute('aria-disabled', 'true');
 } else {
-  find('level-pill').onclick = showBook;
+  find('level-pill').onclick = () => showBook();
   const preview = createFabricBoard(find('home-fabric'), CAMPAIGN[0]);
   preview.render([0, 1]);
   preview.spread(2, .38);

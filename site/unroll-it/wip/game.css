@@ -88,10 +88,6 @@
   border-color: #d5c6aa;
 }
 
-.game-toolbar > .modal-green {
-  grid-column: 1 / -1;
-  min-height: 0;
-}
 .visually-hidden {
   position: absolute;
   width: 1px;
@@ -142,6 +138,7 @@
 }
 
 #modal .level-grid { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+#previous-levels svg { transform: rotate(180deg); }
 #modal .score-stars { margin-bottom: .5rem; }
 #modal .level-option .score-stars { margin-bottom: 0; }
 #modal .level-option .score-stars svg {

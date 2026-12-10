@@ -63,7 +63,6 @@
   <nav class="game-toolbar" id="game-toolbar" aria-label="Puzzle tools" inert>
     <button class="tool-button undo-button" id="undo" type="button" disabled><svg aria-hidden="true"><use href="#i-undo"/></svg><span>Undo</span></button>
     <button class="tool-button hint-button" id="hint" type="button"><svg aria-hidden="true"><use href="#i-bulb"/></svg><span>Hint</span></button>
-    <button class="modal-green" id="continue" type="button" hidden>Next Level</button>
   </nav>
 
   <section class="home-screen" id="home-screen" aria-label="Unroll It! home">
@@ -117,6 +116,11 @@
   <h2 class="modal-heading" id="modal-title">Levels</h2>
   <p class="modal-subtitle" id="book-count"></p>
   <div class="level-grid" id="level-list"></div>
+  <nav class="level-pagination" aria-label="Level pages">
+    <button class="page-arrow" id="previous-levels" type="button" aria-label="Previous levels"><svg aria-hidden="true"><use href="#i-arrow"/></svg></button>
+    <select class="page-range" id="levels-range" aria-label="Level range"></select>
+    <button class="page-arrow" id="next-levels" type="button" aria-label="Next levels"><svg aria-hidden="true"><use href="#i-arrow"/></svg></button>
+  </nav>
 </template>
 
 <template id="win-view">
@@ -125,7 +129,7 @@
     <div class="score-stars" id="result-stars" role="img"></div>
     <p class="modal-caption" id="win-caption"></p>
     <div class="modal-stack">
-      <button class="modal-green" id="next-level" type="button"><svg aria-hidden="true"><use href="#i-arrow"/></svg><span id="next-label">Next Level</span><span class="next-diff-badge" id="next-tier" hidden></span></button>
+      <button class="modal-green" id="next-level" type="button" autofocus><svg aria-hidden="true"><use href="#i-arrow"/></svg><span id="next-label">Next Level</span><span class="next-diff-badge" id="next-tier" hidden></span></button>
       <div class="modal-btn-row">
         <button class="modal-btn" id="win-retry" type="button"><svg aria-hidden="true"><use href="#i-restart"/></svg><span>Replay</span></button>
         <button class="modal-btn" id="win-home" type="button"><svg aria-hidden="true"><use href="#i-home"/></svg><span>Home</span></button>

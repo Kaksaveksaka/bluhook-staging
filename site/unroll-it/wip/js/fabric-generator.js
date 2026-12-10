@@ -12,7 +12,8 @@ export function arrangementKey(puzzle) {
   return puzzle.rolls.map(({ x, y, w, h, direction }) => `${x},${y},${w},${h},${direction}`).join('|');
 }
 
-export function generateFabricPuzzle({ size = 7, count = 4, minChain = 2, maxOrders = Infinity, openings, minCrossings = 1,
+export function generateFabricPuzzle({ size = 7, count = 4, minChain = 2, maxChain = count, maxOrders = Infinity, openings, minCrossings = 1,
+  minPressure = 0, maxPressure = Infinity,
   seed = 1, title = 'Studio sample', exclude = new Set(), attempts = 3200 } = {}) {
   if (!Number.isInteger(size) || size < 5 || size > 12 || !Number.isInteger(count) || count < 2 || count > MAX_ROLLS || minChain > count) return null;
   const pick = seededRandom(seed);
@@ -50,7 +51,8 @@ export function generateFabricPuzzle({ size = 7, count = 4, minChain = 2, maxOrd
     if (exclude.has(arrangementKey(puzzle))) continue;
     const model = compilePuzzle(puzzle);
     const analysis = analyzePuzzle(model);
-    if (analysis.visible.some(cells => cells < 1) || analysis.chain < minChain || analysis.orders > maxOrders ||
+    if (analysis.visible.some(cells => cells < 1) || analysis.chain < minChain || analysis.chain > maxChain ||
+        analysis.pressure < minPressure || analysis.pressure >= maxPressure || analysis.orders > maxOrders ||
         (openings !== undefined && analysis.opening !== openings)) continue;
     const horizontal = roll => roll.direction === 'E' || roll.direction === 'W';
     const crossings = analysis.dependencies.filter(([a, b]) => horizontal(rolls[a]) !== horizontal(rolls[b])).length;
