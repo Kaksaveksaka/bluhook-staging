@@ -14,8 +14,8 @@
 .key-hero { position: absolute; width: 72%; aspect-ratio: 300 / 228; left: 14%; top: 51%; transform: translateY(-50%); }
 .key-hero::before { content: ''; position: absolute; inset: 15% 12% 7%; background: #ffefd2; border-radius: 50%; }
 .home-lock, .home-key, .hero-glints { position: absolute; }
-.home-lock { width: 78%; left: 12%; top: 1%; transform: rotate(-9deg); }
-.home-key { width: 67%; top: 56%; left: 8%; transform: rotate(15deg); filter: drop-shadow(0 4px 0 #a2554b30); }
+.home-lock { width: 68%; left: 17%; top: 1%; transform: rotate(-8deg); }
+.home-key { width: 67%; top: 60%; left: 8%; transform: rotate(15deg); filter: drop-shadow(0 4px 0 #a2554b30); }
 .hero-glints { inset: 0; width: 100%; }
 .key-home .home-actions { bottom: max(6%, calc(env(safe-area-inset-bottom) + 14px)); }
 
@@ -136,19 +136,17 @@
 
 .work-lock, .plastic-key { display: block; width: 100%; overflow: visible; }
 .key-board:is([data-phase="validate"], [data-phase="success"], [data-phase="failure"]) .key-scene { position: absolute; inset: 14% 0 18%; height: auto; }
-.lock-scene { position: relative; width: 70%; }
+.lock-scene { position: relative; width: 86%; --key-test-time: 1.36s; --key-seated: 82px; }
 .key-scene > .lock-scene { animation: none; }
-.lock-shackle { transform-box: view-box; transform-origin: 106px 86px; }
-.opened .lock-shackle { transform: translateY(-3px) rotate(-20deg); }
-.lock-scene .opened .lock-shackle { animation: shackle-open .54s var(--motion-ease) both; }
-@keyframes shackle-open { 0% { transform: none; } 47% { transform: translateY(-6px) rotate(-23deg); } 100% { transform: translateY(-3px) rotate(-20deg); } }
-.socket-check, .matched-socket .keyhole { opacity: 0; }
-.matched-socket .socket-check { opacity: 1; }
-.just-unlocked :is(.active-socket .keyhole, .socket-lip) { animation: socket-hide .75s steps(1, end) both; }
-.just-unlocked .active-socket .socket-check { animation: socket-show .75s steps(1, end) both; }
-@keyframes socket-hide { from { opacity: 1; } to { opacity: 0; } }
-@keyframes socket-show { from { opacity: 0; } to { opacity: 1; } }
-.lock-scene { --key-test-time: 1.36s; }
+.key-scene > .lock-scene.just-unlocked { animation: center-lock .34s .75s var(--motion-ease) both; }
+.key-board[data-phase="failure"] .key-scene > .lock-scene { animation: center-lock .34s var(--motion-ease) both; }
+@keyframes center-lock { from { translate: 0 0; } to { translate: -13.4% 0; } }
+.opened .lock-shackle { transform: translateY(-24px); }
+.opened .lock-bolt { transform: translateY(-21px); }
+.just-unlocked .lock-shackle { animation: shackle-open .44s var(--motion-ease) both; }
+.just-unlocked .lock-bolt { animation: bolt-release .26s var(--motion-ease) both; }
+@keyframes shackle-open { 0%, 17% { transform: none; } 56% { transform: translateY(-27px); } 100% { transform: translateY(-24px); } }
+@keyframes bolt-release { from { transform: none; } to { transform: translateY(-21px); } }
 .testing-match .test-slide { animation: key-seat-and-release var(--key-test-time) var(--motion-ease) both; }
 .testing-final .test-slide { animation: key-seat var(--key-test-time) var(--motion-ease) both; }
 .testing-match .test-pivot { animation: key-turn-back var(--key-test-time) ease-in-out both; }
@@ -157,11 +155,11 @@
 .just-unlocked .test-pivot { animation: key-return .75s ease-in-out both; }
 .testing-snap .test-slide { animation: key-jam var(--key-test-time) var(--motion-ease) both; }
 .testing-snap .test-pivot { animation: key-strain var(--key-test-time) ease-in-out both; }
-@keyframes key-seat { 0% { opacity: 0; transform: translateX(-23px); } 17% { opacity: 1; transform: translateX(-11px); } 45%, 100% { opacity: 1; transform: translateX(64px); } }
-@keyframes key-seat-and-release { 0% { opacity: 0; transform: translateX(-23px); } 17% { opacity: 1; transform: translateX(-11px); } 45%, 80% { opacity: 1; transform: translateX(64px); } 100% { opacity: 0; transform: translateX(-16px); } }
+@keyframes key-seat { 0% { opacity: 0; transform: translateX(-23px); } 17% { opacity: 1; transform: translateX(-11px); } 45%, 100% { opacity: 1; transform: translateX(var(--key-seated)); } }
+@keyframes key-seat-and-release { 0% { opacity: 0; transform: translateX(-23px); } 17% { opacity: 1; transform: translateX(-11px); } 45%, 80% { opacity: 1; transform: translateX(var(--key-seated)); } 100% { opacity: 0; transform: translateX(-16px); } }
 @keyframes key-turn { 0%, 51% { transform: none; } 72%, 100% { transform: scaleY(.59) skewX(-9deg); } }
 @keyframes key-turn-back { 0%, 51%, 81%, 100% { transform: none; } 66%, 72% { transform: scaleY(.59) skewX(-9deg); } }
-@keyframes key-exit { 0%, 60% { transform: translateX(64px); } 100% { transform: translateX(-270px); } }
+@keyframes key-exit { 0%, 60% { transform: translateX(var(--key-seated)); } 100% { transform: translateX(-270px); } }
 @keyframes key-return { 0%, 31% { transform: scaleY(.59) skewX(-9deg); } 60%, 100% { transform: none; } }
 @keyframes key-jam { 0% { opacity: 0; transform: translateX(-19px); } 18% { opacity: 1; } 38% { opacity: 1; transform: translateX(35px); } 48%, 100% { opacity: 1; transform: translateX(30px); } }
 @keyframes key-strain { 0%, 47%, 75%, 100% { transform: none; } 68%, 71% { transform: scaleY(.85); } }
@@ -173,7 +171,7 @@
 .snap-flash { opacity: 0; }
 .testing-snap .snap-flash { animation: snap-flash var(--key-test-time) both; }
 @keyframes snap-flash { 0%, 72%, 88%, 100% { opacity: 0; } 76% { opacity: 1; } }
-.unlock-glints { position: absolute; inset: 6% 9% 14%; pointer-events: none; }
+.unlock-glints { position: absolute; inset: 2% 4% 14% 35%; pointer-events: none; }
 .unlock-glints i { position: absolute; left: 3%; top: 31%; width: 5cqw; aspect-ratio: 1; background: #ffce50; clip-path: polygon(50% 0, 60% 40%, 100% 50%, 60% 60%, 50% 100%, 40% 60%, 0 50%, 40% 40%); animation: glint .85s .14s var(--motion-ease) both; }
 .unlock-glints i:nth-child(2) { left: 86%; top: 16%; width: 6cqw; }
 .unlock-glints i:nth-child(3) { left: 95%; top: 42%; background: #aa8bfa; animation-delay: .27s; }
@@ -203,6 +201,6 @@
 @media (prefers-reduced-motion: reduce) {
   .key-layout *, .key-layout *::before, .key-layout *::after { animation-duration: .001ms !important; animation-delay: 0ms !important; transition-duration: .001ms !important; }
   .testing-match .test-slide, .testing-snap .test-slide, .testing-snap :is(.key-rear, .key-tip) { animation: none; }
-  .testing-match .test-slide { transform: translateX(64px); }
+  .testing-match .test-slide { transform: translateX(var(--key-seated)); }
   .testing-snap .test-slide { transform: translateX(30px); }
 }
