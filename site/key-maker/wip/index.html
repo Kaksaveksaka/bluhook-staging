@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#fff9ed">
+  <meta name="description" content="Memorize the cuts, rebuild the key on your handheld, and see if it opens the lock. Sound effects by Rahul (MIGHTUSER) via Pixabay and KieranKeegan via Freesound.">
+  <title>Key Maker — TheBluHook</title>
+  <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="paper-board.css">
+  <link rel="stylesheet" href="game.css">
+</head>
+<body>
+<audio id="audio-open" preload="none" src="assets/lock-unlock.mp3" hidden></audio>
+<audio id="audio-insert" preload="none" src="assets/key-insert.mp3" hidden></audio>
+<svg class="icon-library" aria-hidden="true" xmlns="http://www.w3.org/2000/svg"><defs>
+  <symbol id="i-eye" viewBox="0 0 24 24"><path d="M2 12s3.6-6.3 10-6.3S22 12 22 12s-3.6 6.3-10 6.3S2 12 2 12Z"/><circle cx="12" cy="12" r="2.7"/></symbol>
+  <symbol id="i-video" viewBox="0 0 24 24"><rect x="2.5" y="5" width="19" height="14" rx="3"/><path d="m10 9 5 3-5 3Z" fill="currentColor" stroke="none"/></symbol>
+  <symbol id="i-up" viewBox="0 0 24 24"><path d="m5 14.5 7-7 7 7" stroke-width="3.5"/></symbol>
+  <symbol id="i-check-pad" viewBox="0 0 24 24"><path d="m5 12 4.5 4.5L19 7" stroke-width="3.5"/></symbol>
+  <symbol id="i-star" viewBox="0 0 24 24"><path d="m12 2.6 2.9 5.9 6.5.9-4.7 4.7 1.1 6.5-5.8-3.1-5.8 3.1 1.1-6.5L2.6 9.4l6.5-.9z" stroke-linejoin="round"/></symbol>
+  <symbol id="i-arrow" viewBox="0 0 30 24"><path d="M3 12h22M17.5 4.8 25 12l-7.5 7.2" stroke-width="3.6"/></symbol>
+  <symbol id="i-arrow-left" viewBox="0 0 30 24"><path d="M27 12H5M12.5 4.8 5 12l7.5 7.2" stroke-width="3.8"/></symbol>
+  <symbol id="i-grid" viewBox="0 0 24 23.27"><path fill="currentColor" stroke="none" fill-rule="evenodd" d="M6.6 1.6Q3.8 1.6 3.1 1.9Q2.4 2.3 2.1 2.9Q1.8 3.5 1.8 6.2Q1.7 8.8 1.8 9.2Q1.9 9.6 2.1 9.9Q2.3 10.3 2.8 10.7Q3.4 11 4.1 11.1Q4.8 11.2 7 11.2Q9.2 11.2 9.9 10.9Q10.6 10.6 10.9 10.2Q11.2 9.8 11.3 9.4Q11.4 8.9 11.4 6.3Q11.4 3.6 11.2 3Q11 2.5 10.7 2.2Q10.3 1.9 9.8 1.8Q9.3 1.6 6.6 1.6Z M17.4 1.6Q14.7 1.6 14.1 1.9Q13.4 2.2 13.2 2.5Q12.9 2.8 12.8 3.1Q12.6 3.5 12.6 6.3Q12.6 9 12.8 9.6Q13 10.2 13.3 10.5Q13.7 10.8 14.3 11Q14.9 11.2 17.5 11.2Q20.1 11.2 20.8 10.9Q21.5 10.6 21.9 10.1Q22.2 9.7 22.3 9.3Q22.4 8.8 22.4 6.3Q22.4 3.8 22.1 3.2Q21.9 2.6 21.6 2.4Q21.4 2.1 20.8 1.9Q20.1 1.6 17.4 1.6Z M6.6 12.3Q3.8 12.3 3 12.6Q2.3 12.9 2 13.3Q1.8 13.6 1.7 13.9Q1.6 14.3 1.6 16.9Q1.6 19.5 1.9 20.1Q2.1 20.8 2.5 21.1Q2.8 21.4 3.3 21.5Q3.8 21.7 6.6 21.7Q9.3 21.7 9.9 21.4Q10.6 21.1 10.8 20.9Q11.1 20.6 11.3 20.1Q11.4 19.6 11.4 17Q11.4 14.4 11.2 13.8Q10.9 13.1 10.7 12.9Q10.4 12.7 9.9 12.5Q9.3 12.3 6.6 12.3Z M17.4 12.3Q14.6 12.3 13.9 12.6Q13.3 12.9 13.1 13.2Q12.9 13.4 12.8 13.9Q12.6 14.3 12.6 17Q12.6 19.6 12.8 20.2Q13.1 20.8 13.4 21.1Q13.8 21.4 14.3 21.5Q14.8 21.7 17.5 21.7Q20.2 21.7 20.9 21.4Q21.6 21.1 21.9 20.7Q22.2 20.3 22.3 19.9Q22.4 19.5 22.4 16.9Q22.4 14.4 22.1 13.8Q21.9 13.1 21.6 12.9Q21.4 12.7 20.9 12.5Q20.3 12.3 17.4 12.3Z"/></symbol>
+  <symbol id="i-settings" viewBox="0 0 23.94 24"><path fill="var(--icon-fill, #fffaf0)" stroke="var(--ui-ink)" stroke-width="2" stroke-linejoin="round" paint-order="stroke fill" fill-rule="evenodd" d="M11.9 1.6Q11.2 1.6 10.8 1.8Q10.3 1.9 10.1 2.1Q9.8 2.3 9.7 2.8Q9.5 3.2 9.4 3.6Q9.4 4.1 9.2 4.4Q8.9 4.7 8.6 4.8Q8.3 4.8 7.8 4.4Q7.2 4 6.8 3.9Q6.4 3.8 5.9 4Q5.4 4.2 4.8 4.8Q4.1 5.5 3.9 5.8Q3.7 6.2 3.7 6.6Q3.7 6.9 3.9 7.3Q4 7.6 4.3 8Q4.7 8.4 4.7 8.8Q4.7 9.1 4.5 9.3Q4.3 9.6 3.6 9.7Q2.9 9.8 2.5 10.1Q2 10.3 1.8 10.8Q1.6 11.2 1.6 12.1Q1.6 12.9 1.7 13.3Q1.8 13.6 2 13.9Q2.3 14.2 2.6 14.3Q3 14.5 3.6 14.6Q4.3 14.6 4.5 14.8Q4.7 15 4.7 15.4Q4.7 15.8 4.3 16.3Q4 16.7 3.9 17.3Q3.7 17.8 3.9 18.3Q4.1 18.8 4.7 19.4Q5.3 19.9 5.7 20.1Q6 20.3 6.4 20.3Q6.8 20.3 7.2 20.1Q7.5 20 8 19.6Q8.4 19.3 8.7 19.3Q9 19.3 9.2 19.6Q9.4 19.8 9.4 20.3Q9.5 20.7 9.7 21.1Q9.8 21.6 10.3 21.9Q10.7 22.2 11.3 22.3Q11.9 22.4 12.6 22.4Q13.2 22.3 13.6 22Q14 21.7 14.2 21.2Q14.4 20.7 14.4 20.3Q14.5 19.8 14.7 19.6Q14.9 19.3 15.3 19.3Q15.6 19.3 16.1 19.7Q16.7 20.1 17.2 20.2Q17.7 20.3 18.1 20.1Q18.6 19.9 19.1 19.4Q19.7 18.8 19.9 18.5Q20.1 18.2 20.1 17.8Q20.2 17.3 20 17Q19.9 16.6 19.5 16.3Q19.2 15.9 19.1 15.6Q19.1 15.2 19.3 14.9Q19.5 14.7 20.3 14.6Q21 14.4 21.4 14.1Q21.9 13.8 22.1 13.4Q22.3 13.1 22.3 12.4Q22.3 11.8 22.3 11.4Q22.2 10.9 21.9 10.5Q21.6 10.1 21.1 9.8Q20.6 9.6 20.1 9.6Q19.7 9.6 19.4 9.3Q19.2 9 19.1 8.7Q19.1 8.4 19.6 7.8Q20 7.3 20.1 6.8Q20.2 6.3 20 5.8Q19.8 5.4 19.4 5Q19 4.5 18.6 4.3Q18.2 4 17.9 3.9Q17.5 3.8 17.1 3.9Q16.6 4 16.1 4.3Q15.6 4.7 15.3 4.7Q15 4.7 14.8 4.5Q14.5 4.3 14.3 3.5Q14.2 2.8 13.9 2.4Q13.6 2 13.1 1.8Q12.6 1.6 11.9 1.6Z M10.7 8.3Q11.4 8 12.1 8.1Q12.8 8.1 13.4 8.3Q14.1 8.6 14.8 9.3Q15.4 9.9 15.7 10.7Q16 11.5 15.9 12.3Q15.8 13.2 15.5 13.8Q15.2 14.4 14.6 14.9Q14.1 15.5 13.4 15.8Q12.8 16 12.1 16Q11.4 16 10.6 15.8Q9.8 15.5 9.2 14.8Q8.5 14.2 8.3 13.5Q8 12.8 8 12.1Q8 11.3 8.3 10.4Q8.7 9.6 9.3 9.1Q10 8.5 10.7 8.3Z"/></symbol>
+  <symbol id="i-sound" viewBox="0 0 24 19.29"><path fill="currentColor" stroke="none" fill-rule="evenodd" d="M12.9 1.8Q12.4 1.6 11.9 1.8Q11.5 2 9.3 3.8Q7 5.5 4.9 5.7Q2.8 5.8 2.4 6.1Q2 6.4 1.8 6.9Q1.6 7.4 1.6 9.8Q1.6 12.1 1.7 12.4Q1.8 12.7 2.1 13.1Q2.4 13.4 2.8 13.6Q3.3 13.8 5.2 13.9Q7 13.9 9.4 15.8Q11.8 17.6 12.2 17.6Q12.5 17.7 12.8 17.6Q13.2 17.5 13.4 17.1Q13.7 16.8 13.8 16.5Q13.9 16.2 13.9 9.6Q14 3 13.7 2.5Q13.4 1.9 12.9 1.8Z M18.9 2.2Q18.6 2.2 18.3 2.5Q17.9 2.7 17.9 3.1Q17.8 3.5 18.5 4.3Q19.1 5.2 19.4 5.8Q19.7 6.5 19.9 7.3Q20.2 8 20.3 8.8Q20.3 9.7 20.2 10.4Q20.1 11.2 19.8 12.1Q19.5 13 18.6 14.3Q17.8 15.6 17.8 15.9Q17.8 16.3 18.1 16.6Q18.4 16.8 18.6 16.9Q18.8 16.9 19.1 16.8Q19.5 16.6 20.1 15.8Q20.8 15 21.4 13.7Q22 12.3 22.2 11.3Q22.4 10.2 22.4 8.9Q22.3 7.7 21.9 6.3Q21.4 4.9 21 4.3Q20.6 3.6 20.1 3Q19.6 2.4 19.4 2.3Q19.1 2.2 18.9 2.2Z M16.2 4.8Q15.8 4.8 15.4 5Q15.1 5.2 15.1 5.6Q15 6 15.6 6.8Q16.1 7.7 16.3 8.3Q16.4 8.9 16.4 9.6Q16.4 10.2 16.2 10.9Q16 11.7 15.6 12.3Q15.1 12.8 15 13.2Q14.9 13.5 15.2 13.9Q15.4 14.3 15.9 14.4Q16.4 14.5 16.8 14.2Q17.2 13.8 17.7 13Q18.2 12.2 18.4 11.6Q18.6 10.9 18.7 9.9Q18.8 9 18.6 8.1Q18.3 7.2 18 6.5Q17.6 5.8 17.1 5.3Q16.6 4.8 16.2 4.8Z"/></symbol>
+  <symbol id="i-sound-hud" viewBox="0 0 24 19.29"><path fill="var(--icon-fill, #fffaf0)" stroke="var(--ui-ink)" stroke-width="2.1" stroke-linejoin="round" paint-order="stroke fill" fill-rule="evenodd" d="M12.9 1.8Q12.4 1.6 11.9 1.8Q11.5 2 9.3 3.8Q7 5.5 4.9 5.7Q2.8 5.8 2.4 6.1Q2 6.4 1.8 6.9Q1.6 7.4 1.6 9.8Q1.6 12.1 1.7 12.4Q1.8 12.7 2.1 13.1Q2.4 13.4 2.8 13.6Q3.3 13.8 5.2 13.9Q7 13.9 9.4 15.8Q11.8 17.6 12.2 17.6Q12.5 17.7 12.8 17.6Q13.2 17.5 13.4 17.1Q13.7 16.8 13.8 16.5Q13.9 16.2 13.9 9.6Q14 3 13.7 2.5Q13.4 1.9 12.9 1.8Z M18.9 2.2Q18.6 2.2 18.3 2.5Q17.9 2.7 17.9 3.1Q17.8 3.5 18.5 4.3Q19.1 5.2 19.4 5.8Q19.7 6.5 19.9 7.3Q20.2 8 20.3 8.8Q20.3 9.7 20.2 10.4Q20.1 11.2 19.8 12.1Q19.5 13 18.6 14.3Q17.8 15.6 17.8 15.9Q17.8 16.3 18.1 16.6Q18.4 16.8 18.6 16.9Q18.8 16.9 19.1 16.8Q19.5 16.6 20.1 15.8Q20.8 15 21.4 13.7Q22 12.3 22.2 11.3Q22.4 10.2 22.4 8.9Q22.3 7.7 21.9 6.3Q21.4 4.9 21 4.3Q20.6 3.6 20.1 3Q19.6 2.4 19.4 2.3Q19.1 2.2 18.9 2.2Z M16.2 4.8Q15.8 4.8 15.4 5Q15.1 5.2 15.1 5.6Q15 6 15.6 6.8Q16.1 7.7 16.3 8.3Q16.4 8.9 16.4 9.6Q16.4 10.2 16.2 10.9Q16 11.7 15.6 12.3Q15.1 12.8 15 13.2Q14.9 13.5 15.2 13.9Q15.4 14.3 15.9 14.4Q16.4 14.5 16.8 14.2Q17.2 13.8 17.7 13Q18.2 12.2 18.4 11.6Q18.6 10.9 18.7 9.9Q18.8 9 18.6 8.1Q18.3 7.2 18 6.5Q17.6 5.8 17.1 5.3Q16.6 4.8 16.2 4.8Z"/></symbol>
+  <symbol id="i-muted" viewBox="0 0 24 19.24"><path fill="var(--icon-fill, #ff356c)" stroke="var(--ui-ink)" stroke-width="2.1" stroke-linejoin="round" paint-order="stroke fill" fill-rule="evenodd" d="M12.9 1.8Q12.4 1.6 11.9 1.8Q11.4 2 9.2 3.8Q6.9 5.5 4.8 5.6Q2.8 5.7 2.4 6.1Q2 6.4 1.8 6.9Q1.6 7.4 1.6 9.8Q1.6 12.1 1.7 12.4Q1.8 12.7 2.1 13Q2.4 13.3 2.8 13.6Q3.3 13.8 5.1 13.8Q6.9 13.8 9.4 15.7Q11.8 17.5 12.2 17.6Q12.5 17.6 12.8 17.5Q13.1 17.4 13.4 17.1Q13.7 16.8 13.8 16.5Q13.9 16.2 13.9 9.6Q13.9 3 13.6 2.5Q13.3 1.9 12.9 1.8Z M21.4 6Q20.9 6 20.7 6Q20.5 6.1 19.6 6.9Q18.8 7.8 17.9 6.9Q17 6.1 16.6 6.1Q16.1 6.1 15.8 6.3Q15.4 6.6 15.3 6.8Q15.1 7.1 15.2 7.5Q15.3 7.9 16.1 8.8Q17 9.7 16.1 10.7Q15.1 11.7 15.1 12.1Q15.2 12.4 15.5 12.8Q15.8 13.2 16.1 13.3Q16.4 13.3 16.7 13.2Q17 13.1 17.9 12.3Q18.7 11.5 19.4 12.2Q20.2 12.9 20.5 13.1Q20.8 13.2 21.1 13.2Q21.4 13.2 21.8 12.9Q22.2 12.7 22.3 12.4Q22.4 12.1 22.3 11.8Q22.2 11.4 21.4 10.5Q20.6 9.6 21.4 8.8Q22.2 7.9 22.3 7.5Q22.4 7 22.1 6.5Q21.8 6.1 21.4 6Z"/></symbol>
+  <symbol id="i-close" viewBox="0 0 24 24"><path d="m5.5 5.5 13 13M18.5 5.5l-13 13" stroke-width="3.4"/></symbol>
+  <symbol id="i-play" viewBox="0 0 22.19 24"><path fill="currentColor" stroke="none" fill-rule="evenodd" d="M4.4 1.6Q4.1 1.6 3.6 1.8Q3.1 2 2.7 2.4Q2.2 2.8 1.9 3.5Q1.6 4.3 1.6 12Q1.6 19.7 1.8 20.3Q1.9 20.8 2.3 21.4Q2.8 21.9 3.3 22.1Q3.8 22.4 4.3 22.4Q4.9 22.4 12.1 18.4Q19.2 14.3 19.8 13.8Q20.3 13.2 20.5 12.6Q20.6 11.9 20.4 11.4Q20.2 10.8 19.6 10.3Q19.1 9.8 12.4 5.9Q5.7 1.9 5.2 1.8Q4.7 1.6 4.4 1.6Z"/></symbol>
+  <symbol id="i-help" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.2" stroke-width="2.6"/><path stroke-width="2.6" d="M9.3 9.2a2.8 2.8 0 0 1 5.4.9c0 1.8-2.7 2.1-2.7 3.8"/><circle fill="currentColor" stroke="none" cx="12" cy="17.5" r="1.4"/></symbol>
+  <symbol id="i-restart" viewBox="0 0 24 23.5"><path fill="currentColor" stroke="none" fill-rule="evenodd" d="M12.4 1.6Q11.5 1.6 10.8 1.7Q10 1.8 9.2 2Q8.4 2.3 7.7 2.6Q7 3 6.1 3.6Q5.2 4.2 4.5 5Q3.7 5.8 3.3 6.5Q2.8 7.2 2.4 8.2Q2 9.2 1.8 10.3Q1.6 11.3 1.6 12.1Q1.6 12.9 1.8 13.9Q2 15 2.4 15.8Q2.8 16.7 3.4 17.5Q4 18.4 4.7 19Q5.3 19.7 6 20.1Q6.7 20.6 7.6 21Q8.5 21.4 9.6 21.6Q10.6 21.8 11.6 21.8Q12.7 21.8 13.6 21.6Q14.4 21.5 15.6 20.9Q16.9 20.4 17.8 19.8Q18.6 19.1 19.2 18.4Q19.8 17.7 20.1 17.1Q20.5 16.6 20.5 16.1Q20.5 15.6 20.2 15.1Q19.9 14.7 19.3 14.5Q18.7 14.3 18.3 14.6Q17.8 14.8 17.3 15.5Q16.7 16.2 16.1 16.7Q15.6 17.2 14.6 17.7Q13.5 18.2 12.3 18.3Q11.1 18.4 10.6 18.3Q10 18.2 9.3 17.9Q8.5 17.6 7.8 17.1Q7.2 16.7 6.8 16.3Q6.4 15.8 6 15.1Q5.5 14.3 5.3 13.7Q5.1 13.1 5 12.1Q5 11.2 5.2 10.4Q5.3 9.7 5.5 9.2Q5.7 8.7 6.2 8Q6.7 7.3 7.6 6.6Q8.4 5.9 9.1 5.6Q9.8 5.3 10.6 5.2Q11.3 5 12 5Q12.7 5 13.8 5.3Q14.8 5.5 15.7 6.1Q16.5 6.7 15.8 7.3Q15.2 7.8 15.1 8.1Q14.9 8.4 14.9 8.8Q15 9.2 15.3 9.5Q15.6 9.8 18.4 10.3Q21.2 10.7 21.6 10.4Q22.1 10.1 22.3 9.7Q22.4 9.3 22.4 6.8Q22.3 4.2 22.1 3.9Q21.9 3.6 21.5 3.5Q21.2 3.3 20.9 3.3Q20.6 3.4 19.8 4Q19 4.7 18.3 4Q17.5 3.4 16.4 2.8Q15.3 2.3 14.4 2Q13.4 1.7 12.4 1.6Z"/></symbol>
+  <symbol id="i-home" viewBox="0 0 24 22.03"><path fill="currentColor" stroke="none" fill-rule="evenodd" d="M12.2 1.6Q11.8 1.6 11.5 1.8Q11.2 1.9 10.6 2.3Q10.1 2.8 6.5 6.1Q2.9 9.4 2.3 10Q1.7 10.6 1.6 11.1Q1.6 11.5 1.8 11.9Q2 12.3 2.4 12.6Q2.7 12.8 3.3 12.9Q3.8 12.9 3.8 15.9Q3.7 18.8 3.8 19.1Q3.9 19.3 4.2 19.6Q4.4 20 4.9 20.2Q5.4 20.4 6.6 20.4Q7.7 20.4 8.2 20.2Q8.7 20 9 19.6Q9.3 19.1 9.4 17.3Q9.4 15.5 9.5 15.2Q9.6 14.8 10 14.2Q10.4 13.6 10.9 13.4Q11.4 13.2 11.7 13.1Q12 13.1 12.7 13.3Q13.3 13.5 13.8 14Q14.3 14.5 14.4 14.9Q14.5 15.4 14.5 17.1Q14.5 18.8 14.8 19.3Q15 19.8 15.3 20Q15.5 20.2 15.8 20.3Q16.2 20.4 17.4 20.4Q18.5 20.4 18.8 20.3Q19.1 20.2 19.4 20Q19.7 19.8 19.9 19.3Q20.1 18.8 20.1 15.9Q20.2 12.9 20.8 12.8Q21.4 12.7 21.6 12.5Q21.9 12.3 22.1 11.9Q22.3 11.6 22.3 11.1Q22.3 10.6 22.1 10.3Q21.8 9.9 17.6 6Q13.5 2.1 13.1 1.9Q12.6 1.6 12.2 1.6Z"/></symbol>
+  <symbol id="i-lock" viewBox="0 0 20.89 24"><path fill="currentColor" stroke="none" fill-rule="evenodd" d="M10.8 1.6Q9.6 1.6 8.8 1.8Q7.9 2 7.1 2.5Q6.2 3 5.6 3.7Q4.9 4.4 4.5 5.2Q4.1 5.9 3.9 6.7Q3.7 7.5 3.7 8.9Q3.7 10.3 3.2 10.6Q2.7 10.8 2.5 11.1Q2.2 11.3 1.9 12Q1.6 12.7 1.6 16.3Q1.6 19.9 1.7 20.4Q1.8 20.8 2.4 21.4Q2.9 22 3.7 22.2Q4.4 22.4 10.7 22.4Q17 22.3 17.4 22.1Q17.9 22 18.4 21.6Q18.8 21.2 19.1 20.6Q19.3 20 19.3 16.4Q19.3 12.8 19.1 12.1Q18.8 11.4 18.4 11.1Q18 10.7 17.6 10.5Q17.1 10.3 17.1 8.9Q17 7.5 16.8 6.5Q16.5 5.5 15.9 4.5Q15.3 3.6 14.7 3Q14 2.5 13 2.1Q12 1.7 10.8 1.6Z M9.4 4.6Q9.8 4.4 10.4 4.4Q11 4.4 11.3 4.5Q11.7 4.6 12.4 5.2Q13.1 5.7 13.6 6.5Q14 7.3 14.1 8.7Q14.1 10 14 10.2Q13.9 10.3 10.3 10.3Q6.7 10.2 6.7 8.9Q6.7 7.6 7 6.9Q7.2 6.3 7.7 5.8Q8.1 5.2 8.6 5Q9 4.7 9.4 4.6Z M9.8 13.3Q10.3 13.1 10.9 13.2Q11.4 13.3 11.8 13.6Q12.1 13.9 12.3 14.3Q12.5 14.6 12.6 15.1Q12.6 15.6 12.3 16.1Q12.1 16.6 11.8 16.9Q11.5 17.2 11.4 18.4Q11.4 19.5 11.2 19.7Q10.9 19.9 10.6 19.9Q10.2 20 10 19.9Q9.8 19.8 9.6 19.6Q9.4 19.4 9.4 18.3Q9.3 17.2 8.9 16.7Q8.4 16.2 8.4 15.6Q8.3 15 8.4 14.7Q8.5 14.3 8.8 13.9Q9.2 13.6 9.8 13.3Z"/></symbol>
+  <symbol id="i-flame" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M12.9 2.1c.2 2.4-1.1 4.2-2.5 5.6-.7.7-1.3 1.4-1.5 2.4-.5-.9-.6-2-.3-3.1-2.5 1.8-4 4.6-4 7.4a7.4 7.4 0 1 0 14.8 0c0-4.7-2.8-9.1-6.5-12.3ZM12 19.6a3.1 3.1 0 0 1-3.1-3.1c0-1.6 1.1-2.8 2.2-3.7.4 1.1 1.1 1.7 1.8 2.2.9.6 1.6 1.4 1.6 2.5a2.3 2.3 0 0 1-2.5 2.1Z"/></symbol>
+</defs></svg>
+
+<main class="play-layout key-layout home-mode" aria-label="Key Maker game">
+  <header class="game-topbar" id="game-header" hidden>
+    <button type="button" class="icon-button sound-button" data-command="sound" aria-label="Toggle sound" aria-pressed="true"><svg><use href="#i-sound-hud"/></svg></button>
+    <div class="level-health">
+      <button type="button" class="level-pill" id="level-title" data-command="levels" data-difficulty="easy" aria-label="Choose a level">
+        <span class="pill-fill" aria-hidden="true"></span>
+        <span class="pill-content"><span class="pill-level">LEVEL <strong id="level-number">01</strong></span><span class="difficulty" id="difficulty">Easy</span></span>
+      </button>
+    </div>
+    <button type="button" class="icon-button settings-button" data-command="settings" aria-label="Game settings"><svg><use href="#i-settings"/></svg></button>
+  </header>
+
+  <section class="key-board" id="key-board" aria-label="Key workbench" hidden>
+    <header class="phase-header">
+      <div class="key-steps" id="key-steps" aria-hidden="true"></div>
+      <h1 id="phase-title" tabindex="-1">Memorize the key</h1>
+      <p id="phase-copy"></p>
+    </header>
+    <div class="key-scene" id="key-scene"></div>
+    <p class="key-live sr-only" id="key-live" role="status"></p>
+    <div class="key-footer" id="key-footer"></div>
+  </section>
+
+  <section class="home-screen key-home" id="home-screen" aria-label="Key Maker home">
+    <header class="home-topbar">
+      <button type="button" class="icon-button sound-button" data-command="sound" aria-label="Toggle sound" aria-pressed="true"><svg><use href="#i-sound-hud"/></svg></button>
+      <button type="button" class="icon-button settings-button" data-command="settings" aria-label="Game settings"><svg><use href="#i-settings"/></svg></button>
+    </header>
+    <div class="home-brand key-brand">
+      <h1 class="home-logo"><span class="logo-arrow">KEY</span><span class="logo-escape">MAKER</span></h1>
+      <p class="home-credit">by TBH</p>
+    </div>
+    <div class="key-hero" id="key-hero" aria-hidden="true"></div>
+    <div class="home-actions">
+      <button type="button" class="modal-green home-play-btn" id="home-play" data-command="play"></button>
+      <button type="button" class="modal-btn home-levels-btn" data-command="levels"><svg class="grid-icon" aria-hidden="true"><use href="#i-grid"/></svg><span>Levels</span></button>
+    </div>
+  </section>
+</main>
+
+<dialog id="modal" aria-labelledby="modal-title"><div class="modal-shell"><button type="button" class="icon-button modal-close" data-command="close" aria-label="Close dialog"><svg><use href="#i-close"/></svg></button><div class="modal-card"><div id="modal-content"></div></div></div></dialog>
+<script type="module" src="js/app.js"></script>
+</body>
+</html>

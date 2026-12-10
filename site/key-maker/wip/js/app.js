@@ -1,0 +1,434 @@
+import {PLATFORM_CONFIG} from './platform-config.js';
+import {AdsController} from './ads.js';
+import {createPlatformRuntime} from './platform.js';
+import {KEY_LEVELS, KEY_LEVEL_COUNT} from './campaign.js';
+import {KeyRound} from './game-engine.js';
+import {artIcon, artKey, artHero, artPrinter, artTest, keyColorIndex, keyColors} from './game-art.js';
+import {KeySound} from './game-sound.js';
+
+const keyById = id => document.getElementById(id);
+const layout = document.querySelector('.key-layout');
+const modal = keyById('modal');
+const title = keyById('phase-title');
+const copy = keyById('phase-copy');
+const scene = keyById('key-scene');
+const footer = keyById('key-footer');
+const live = keyById('key-live');
+const sound = new KeySound();
+const storageKey = `${PLATFORM_CONFIG.attribution.storagePrefix}-progress-v1`;
+const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
+const pageSize = 20;
+const useRewardedPeek = PLATFORM_CONFIG.sdk !== 'none' && location.protocol !== 'file:';
+const platform = createPlatformRuntime({config: PLATFORM_CONFIG});
+const peekAds = new AdsController({provider: platform.adProvider, policy: platform.adPolicy});
+
+let saved = {};
+try { saved = JSON.parse(localStorage.getItem(storageKey) ?? '{}') ?? {}; } catch {}
+const progress = {
+  completed: Number.isInteger(saved.completed) ? Math.min(KEY_LEVEL_COUNT, Math.max(0, saved.completed)) : 0,
+  sound: saved.sound !== false,
+  stars: Object.fromEntries(Object.entries(saved.stars ?? {}).filter(([level, count]) =>
+    Number.isInteger(Number(level)) && Number(level) >= 1 && Number(level) <= KEY_LEVEL_COUNT && [1, 2, 3].includes(count))),
+};
+
+let round = null;
+let attemptId = 0;
+let levelPage = 0;
+let frame = 0;
+let previousTick = null;
+let elapsed = 0;
+let duration = 0;
+let cueIndex = 0;
+let cues = [];
+
+const unlocked = () => Math.min(progress.completed + 1, KEY_LEVEL_COUNT);
+const labelLevel = number => String(number).padStart(2, '0');
+const tierClass = difficulty => difficulty.toLowerCase().replace(' ', '-');
+const icon = artIcon;
+
+function saveProgress() {
+  try { localStorage.setItem(storageKey, JSON.stringify(progress)); } catch {}
+}
+
+function starRow(count) {
+  const stars = [1, 2, 3].map(star => icon('star', star <= count ? 'earned' : '')).join('');
+  return `<span class="score-stars" role="img" aria-label="${count} of 3 stars">${stars}</span>`;
+}
+
+function badge(level) {
+  if (!level || !['Hard', 'Very Hard'].includes(level.difficulty)) return '';
+  return `<span class="key-badge ${tierClass(level.difficulty)}">${icon('flame')}${level.difficulty}</span>`;
+}
+
+function updateSound() {
+  sound.enabled = progress.sound;
+  for (const button of document.querySelectorAll('.sound-button')) {
+    button.setAttribute('aria-pressed', String(progress.sound));
+    button.querySelector('use').setAttribute('href', progress.sound ? '#i-sound-hud' : '#i-muted');
+  }
+  keyById('setting-sound')?.setAttribute('aria-checked', String(progress.sound));
+}
+
+function showHome() {
+  closeModal();
+  round = null;
+  stopClock();
+  keyById('home-screen').hidden = false;
+  keyById('game-header').hidden = keyById('key-board').hidden = true;
+  layout.classList.add('home-mode');
+  const level = KEY_LEVELS[unlocked() - 1];
+  keyById('home-play').innerHTML = `${icon('play')}<span>Play</span>${badge(level)}`;
+  keyById('home-play').setAttribute('aria-label', `Play level ${level.number}, ${level.difficulty}`);
+}
+
+function startLevel(number, retries = 0, peeks = 0) {
+  if (!Number.isInteger(number) || number < 1 || number > unlocked()) return;
+  closeModal();
+  round = new KeyRound(KEY_LEVELS[number - 1], retries, peeks);
+  attemptId++;
+  keyById('home-screen').hidden = true;
+  keyById('game-header').hidden = keyById('key-board').hidden = false;
+  layout.classList.remove('home-mode');
+  keyById('level-number').textContent = labelLevel(number);
+  keyById('difficulty').textContent = round.level.difficulty;
+  keyById('level-title').dataset.difficulty = tierClass(round.level.difficulty);
+  renderPhase();
+  title.focus({preventScroll: true});
+}
+
+function stopClock() {
+  cancelAnimationFrame(frame);
+  frame = 0;
+  previousTick = null;
+  duration = elapsed = 0;
+}
+
+function syncClock() {
+  cancelAnimationFrame(frame);
+  previousTick = null;
+  const paused = document.hidden || modal.open;
+  layout.classList.toggle('key-paused', paused);
+  if (!paused && duration) frame = requestAnimationFrame(tick);
+}
+
+function startClock(milliseconds, phaseCues = []) {
+  duration = milliseconds;
+  cueIndex = 0;
+  cues = phaseCues;
+  syncClock();
+}
+
+function tick(timestamp) {
+  if (!round || document.hidden || modal.open) return;
+  if (previousTick !== null) elapsed += timestamp - previousTick;
+  previousTick = timestamp;
+  const fraction = Math.min(1, elapsed / duration);
+  while (cueIndex < cues.length && fraction >= cues[cueIndex][0]) {
+    sound.play(cues[cueIndex++][1]);
+  }
+  const meter = footer.querySelector('.key-time-track i');
+  if (meter) {
+    meter.style.transform = `scaleX(${1 - fraction})`;
+    const seconds = `${Math.ceil(Math.max(0, duration - elapsed) / 1000)}s`;
+    const count = keyById('preview-time');
+    if (count.textContent !== seconds) count.textContent = seconds;
+  }
+  if (fraction === 1) nextPhase();
+  else frame = requestAnimationFrame(tick);
+}
+
+function nextPhase() {
+  const wasFocused = footer.contains(document.activeElement);
+  round.advance();
+  renderPhase();
+  if (wasFocused) title.focus({preventScroll: true});
+}
+
+function action(command, label, symbol, type = 'modal-btn', extra = '') {
+  return `<button type="button" class="${type}" data-command="${command}">${symbol ? icon(symbol) : ''}<span>${label}</span>${extra}</button>`;
+}
+
+const padButton = (command, label, symbol = 'up') =>
+  `<button type="button" class="pad-button" data-command="${command}" aria-label="${label}">${icon(symbol)}</button>`;
+
+function renderDevice() {
+  scene.innerHTML = `<div class="key-device">
+    <div class="device-mark" aria-hidden="true"><strong>KEY MAKER</strong><span class="device-led"></span></div>
+    <div class="screen-bezel"><div class="lcd"><div class="lcd-info"><span id="lcd-key-index"></span><span id="lcd-cut"></span></div><div id="lcd-diagram"></div></div></div>
+    <div class="device-controls">
+      <aside aria-hidden="true">↑ ↓<br>Depth</aside><div class="d-pad" role="group" aria-label="Key Maker controls">
+      ${padButton('up', 'Make cut shallower')}${padButton('left', 'Previous cut')}${padButton('confirm', 'Confirm key', 'check-pad')}${padButton('right', 'Next cut')}${padButton('down', 'Cut deeper')}
+      </div><aside aria-hidden="true">← →<br>Cut</aside>
+    </div><div class="device-speaker" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
+  </div>`;
+  drawBlank();
+}
+
+function drawBlank() {
+  const {index, count, tooth, blank, level} = round;
+  const depth = blank[tooth];
+  keyById('lcd-key-index').textContent = `KEY ${index + 1}/${count}`;
+  keyById('lcd-cut').textContent = `CUT ${tooth + 1}/${blank.length}`;
+  keyById('lcd-diagram').innerHTML = artKey(blank, {lcd: true, selected: tooth});
+  const locked = {left: tooth === 0, right: tooth === blank.length - 1, up: depth === 0, down: depth === level.maxHeight};
+  for (const [command, disabled] of Object.entries(locked)) {
+    // Keep focus on a held direction when it reaches its limit.
+    scene.querySelector(`[data-command="${command}"]`).setAttribute('aria-disabled', String(disabled));
+  }
+  live.textContent = `Key ${index + 1} of ${count}. Cut ${tooth + 1} of ${blank.length}, depth ${depth} of ${level.maxHeight}.`;
+}
+
+function renderSteps(number, index, count, phase) {
+  const steps = keyById('key-steps');
+  steps.innerHTML = count === 1 || phase === 'success' || phase === 'failure' ? '' :
+    Array.from({length: count}, (_, i) => `<span class="key-step ${i === index ? 'active' : i < index ? 'done' : ''}" style="--key-step:${keyColors[keyColorIndex(number, i)][0]}"></span>`).join('');
+}
+
+function renderPhase() {
+  stopClock();
+  const {phase, level, index, count} = round;
+  const keyLabel = `Key ${index + 1} of ${count}`;
+  const colorIndex = keyColorIndex(level.number, index);
+  const multiple = count > 1;
+  keyById('key-board').dataset.phase = phase;
+  keyById('level-title').style.setProperty('--progress', `${({memorize: 12, reconstruct: 36, peek: 36, manufacture: 63, validate: 83, success: 100, failure: 83})[phase]}%`);
+  renderSteps(level.number, index, count, phase);
+  footer.innerHTML = '';
+  live.textContent = '';
+
+  switch (phase) {
+    case 'memorize':
+    case 'peek': {
+      const peeking = phase === 'peek';
+      title.textContent = peeking ? 'Quick peek' : 'Memorize the key';
+      copy.textContent = multiple ? `${keyLabel} · Study the cuts from left to right.` : 'Remember how deep each cut goes.';
+      scene.innerHTML = `<div class="memory-tray" role="img" aria-label="${keyLabel}, cut depths ${round.target.join(', ')}">${artKey(round.target, {index: colorIndex, id: 'preview'})}${multiple ? `<span class="tray-caption">${keyLabel}</span>` : ''}</div>`;
+      live.textContent = `${title.textContent}. ${keyLabel}. Cut depths ${round.target.join(', ')}.`;
+      const preview = peeking ? 1800 : level.previewMs;
+      footer.innerHTML = `<div class="key-timer" aria-hidden="true"><span id="preview-time" class="key-timer-label">${Math.ceil(preview / 1000)}s</span><span class="key-time-track"><i></i></span></div>${action('ready', peeking ? 'Back to key' : 'Ready', 'arrow', 'modal-btn')}`;
+      sound.play('preview');
+      startClock(preview);
+      break;
+    }
+    case 'reconstruct':
+      title.textContent = 'Rebuild the key';
+      copy.textContent = multiple ? `${keyLabel} · Press ✓ to confirm.` : '↓ Deeper · ↑ Shallower · ✓ Confirm';
+      renderDevice();
+      footer.innerHTML = `${index > 0 ? `<button type="button" class="modal-btn previous-key" data-command="back-key" aria-label="Previous key">${icon('arrow-left')}</button>` : ''}
+        ${action('peek', 'Peek', useRewardedPeek ? 'video' : 'eye', 'modal-primary')}${action('confirm', 'Enter', 'check-pad', 'modal-green')}`;
+      footer.querySelector('[data-command="peek"]').disabled = !round.canPeek;
+      break;
+    case 'manufacture':
+      title.textContent = 'Printing the key';
+      copy.textContent = multiple ? keyLabel : '';
+      live.textContent = `${title.textContent}. ${keyLabel}.`;
+      scene.innerHTML = artPrinter(round.blank, colorIndex);
+      startClock(reducedMotion.matches ? 550 : 1240, [[.08, 'print'], [.26, 'print'], [.44, 'print'], [.62, 'print'], [.8, 'print']]);
+      break;
+    case 'validate':
+      title.textContent = 'Testing the lock';
+      copy.textContent = multiple ? keyLabel : '';
+      live.textContent = `${title.textContent}. ${keyLabel}.`;
+      scene.innerHTML = artTest(round);
+      startClock(reducedMotion.matches ? 570 : 1360, round.matches ? [[.27, 'insert']] : [[.23, 'insert'], [.73, 'snap']]);
+      break;
+    case 'success': {
+      const next = KEY_LEVELS[level.number];
+      progress.completed = Math.max(progress.completed, level.number);
+      progress.stars[level.number] = Math.max(progress.stars[level.number] ?? 0, round.stars);
+      saveProgress();
+      title.textContent = next ? 'Unlocked!' : 'Campaign complete!';
+      copy.textContent = next ? `Level ${labelLevel(level.number)} complete` : `All ${KEY_LEVEL_COUNT} levels complete`;
+      scene.innerHTML = artTest(round);
+      footer.innerHTML = `<div class="result-actions">${starRow(round.stars)}${round.stars < 3 ? '<p class="key-star-help">Use fewer peeks or retries for 3 stars.</p>' : ''}
+        ${next ? action('next-level', 'Next Level', 'arrow', 'modal-green', badge(next)) : action('levels', 'Levels', 'grid', 'modal-green')}</div>`;
+      live.textContent = `${title.textContent} ${round.stars} of 3 stars.`;
+      sound.play('open');
+      break;
+    }
+    case 'failure':
+      title.textContent = 'Key snapped!';
+      copy.textContent = multiple ? `The cut pattern on key ${index + 1} didn’t match.` : 'The cut depths didn’t match.';
+      scene.innerHTML = artTest(round);
+      footer.innerHTML = action('retry', 'Try Again', 'restart', 'modal-primary');
+      live.textContent = `${title.textContent} ${copy.textContent}`;
+      break;
+  }
+}
+
+function showModal(html, wide = false) {
+  modal.classList.toggle('modal-wide', wide);
+  keyById('modal-content').innerHTML = html;
+  if (!modal.open) modal.showModal();
+  syncClock();
+}
+
+function closeModal() {
+  if (modal.open) modal.close();
+  syncClock();
+}
+
+function showLevels(page = Math.floor(((round?.level.number ?? unlocked()) - 1) / pageSize), focus = '') {
+  const pages = Math.ceil(KEY_LEVEL_COUNT / pageSize);
+  levelPage = Math.max(0, Math.min(pages - 1, page));
+  const first = levelPage * pageSize;
+  const current = round?.level.number ?? unlocked();
+  const levels = KEY_LEVELS.slice(first, first + pageSize).map(({number, difficulty}) => {
+    const locked = number > unlocked();
+    const stars = progress.stars[number];
+    const challenge = ['Hard', 'Very Hard'].includes(difficulty) ? `<small class="challenge-tier ${tierClass(difficulty)}">${difficulty === 'Very Hard' ? 'V. Hard' : 'Hard'}</small>` : '';
+    return `<button type="button" class="level-option${number === current ? ' current' : ''}${number <= progress.completed ? ' completed' : ''}${locked ? ' locked' : ''}" data-level="${number}"
+      aria-label="Level ${number}, ${difficulty}${locked ? ', locked' : ''}${stars ? `, ${stars} of 3 stars` : ''}" ${locked ? 'disabled' : ''}>${locked ? icon('lock') : number}${challenge}${stars ? starRow(stars) : ''}</button>`;
+  }).join('');
+  const ranges = Array.from({length: pages}, (_, i) => `<option value="${i}" ${i === levelPage ? 'selected' : ''}>${i * pageSize + 1}–${Math.min((i + 1) * pageSize, KEY_LEVEL_COUNT)}</option>`).join('');
+  showModal(`<h2 class="modal-heading" id="modal-title">LEVEL SELECT</h2><div class="level-grid">${levels}</div>
+    <nav class="level-pagination" aria-label="Level pages"><button type="button" class="page-arrow" id="page-left" data-command="page-left" aria-label="Previous levels" ${levelPage === 0 ? 'disabled' : ''}>${icon('arrow-left')}</button>
+    <select id="page-range" class="page-range" aria-label="Level range">${ranges}</select>
+    <button type="button" class="page-arrow" id="page-right" data-command="page-right" aria-label="Next levels" ${levelPage === pages - 1 ? 'disabled' : ''}>${icon('arrow')}</button></nav>`, true);
+  if (focus) (keyById(focus)?.disabled ? keyById('page-range') : keyById(focus))?.focus({preventScroll: true});
+}
+
+function showSettings() {
+  showModal(`<h2 id="modal-title" class="modal-heading">SETTINGS</h2>
+    <div class="settings-toggles"><div class="setting-row"><span class="setting-label">${icon('sound')}<span>Sound</span></span>
+    <button id="setting-sound" type="button" class="switch" role="switch" data-command="sound" aria-label="Sound effects" aria-checked="${progress.sound}"></button></div></div>
+    <div class="modal-stack">${action('levels', 'Levels', 'grid')}${round ? action('restart', 'Restart', 'restart') + action('home', 'Home', 'home') : ''}${action('rules', 'How to Play', 'help')}${action('about', 'About & Credits', '')}</div>`);
+}
+
+function showAbout() {
+  showModal(`<h2 id="modal-title" class="modal-heading">KEY MAKER</h2>
+    <p class="modal-caption">Memorize the cuts, rebuild the key on your handheld, and see if it opens the lock.</p>
+    <div class="sound-credits"><h3>Sound credits</h3>
+      <p>Unlock by Rahul (MIGHTUSER) on <a href="https://pixabay.com/sound-effects/film-special-effects-key-lock-insertion-mechanism-sfx-hd-269470/" target="_blank" rel="noopener noreferrer">Pixabay</a>.</p>
+      <p>Key insertion by KieranKeegan on <a href="https://freesound.org/people/KieranKeegan/sounds/418848/" target="_blank" rel="noopener noreferrer">Freesound</a>.</p>
+    </div>${action('settings', 'Back', 'arrow-left')}`);
+}
+
+function revealPeek() {
+  if (round.peek()) {
+    renderPhase();
+    title.focus({preventScroll: true});
+  }
+}
+
+async function watchForPeek() {
+  if (!useRewardedPeek || !round?.canPeek || peekAds.busy) return;
+  const context = {level: round.level.number, attempt: attemptId, visible: !document.hidden};
+  if (!peekAds.rewardAllowed('hint', context)) {
+    showModal(`<h2 id="modal-title" class="modal-heading">PEEK</h2><p class="modal-caption">No rewarded ad is ready. Try again in a moment.</p>${action('close', 'Back to key', 'arrow-left')}`);
+    return;
+  }
+  const activeRound = round;
+  showModal('<h2 id="modal-title" class="modal-heading">PEEK</h2><p class="modal-caption" role="status">Opening rewarded ad…</p>');
+  const result = await peekAds.reward('hint', context, () => {
+    if (round !== activeRound) return;
+    closeModal();
+    revealPeek();
+  });
+  if (!result.rewarded && round === activeRound) {
+    const copy = result.shown && !result.error ? 'Finish the ad to reveal the key.' : 'The ad couldn’t play. Try again in a moment.';
+    showModal(`<h2 id="modal-title" class="modal-heading">PEEK</h2><p class="modal-caption">${copy}</p>${action('close', 'Back to key', 'arrow-left')}`);
+  }
+}
+
+function showRules() {
+  const rules = ['Study the key’s cuts before the preview ends. Later levels show several keys in order.', 'Use ← and → to select a cut. Press ↓ to cut deeper or ↑ to make it shallower. Press ✓ to confirm.', 'Every key must fit. You get one Peek per attempt. From Level 9, a first-try clear without a Peek earns three stars.'];
+  showModal(`<h2 id="modal-title" class="modal-heading">HOW TO PLAY</h2><ol class="instruction-list">${rules.map((rule, index) => `<li><span>${index + 1}</span><div><small>${rule}</small></div></li>`).join('')}</ol>${action('close', 'Got it', '', 'modal-primary')}`);
+}
+
+function gameCommand(command) {
+  if (peekAds.busy) return;
+  sound.wake();
+  switch (command) {
+    case 'sound':
+      progress.sound = !progress.sound;
+      updateSound();
+      saveProgress();
+      if (progress.sound) { sound.wake(); sound.play('select'); }
+      return;
+    case 'close': closeModal(); return;
+    case 'play': startLevel(unlocked()); return;
+    case 'levels': showLevels(); return;
+    case 'page-left': showLevels(levelPage - 1, 'page-left'); return;
+    case 'page-right': showLevels(levelPage + 1, 'page-right'); return;
+    case 'settings': showSettings(); return;
+    case 'rules': showRules(); return;
+    case 'about': showAbout(); return;
+    case 'peek-ad': void watchForPeek(); return;
+    case 'home': showHome(); keyById('home-play').focus({preventScroll: true}); return;
+    case 'restart':
+      showModal(`<h2 id="modal-title" class="modal-heading">RESTART?</h2><p class="modal-caption">Start Level ${labelLevel(round.level.number)} from the preview.</p><div class="modal-stack">${action('restart-confirm', 'Restart', 'restart', 'modal-primary')}${action('settings', 'Cancel', '')}</div>`);
+      return;
+    case 'restart-confirm':
+      if (round) startLevel(round.level.number, round.retries + 1, round.peeks);
+      return;
+  }
+  if (!round || modal.open || document.hidden) return;
+  switch (command) {
+    case 'left': case 'right':
+      if (round.select(round.tooth + (command === 'left' ? -1 : 1))) { sound.play('select'); drawBlank(); }
+      break;
+    case 'up': case 'down':
+      if (round.adjust(command === 'down' ? 1 : -1)) { sound.play('level', round.blank[round.tooth]); drawBlank(); }
+      break;
+    case 'ready':
+      if (round.phase === 'memorize' || round.phase === 'peek') nextPhase();
+      break;
+    case 'confirm':
+      if (round.confirm()) { sound.play('confirm'); renderPhase(); title.focus({preventScroll: true}); }
+      break;
+    case 'back-key':
+      if (round.back()) { sound.play('swipe'); renderPhase(); title.focus({preventScroll: true}); }
+      break;
+    case 'peek':
+      if (!round.canPeek) break;
+      if (useRewardedPeek) {
+        showModal(`<h2 id="modal-title" class="modal-heading">PEEK</h2><p class="modal-caption">Watch an ad to see this key again.</p>${action('peek-ad', 'Watch Ad', 'video', 'modal-primary')}`);
+      } else revealPeek();
+      break;
+    case 'retry':
+      if (round.phase === 'failure') startLevel(round.level.number, round.retries + 1, round.peeks);
+      break;
+    case 'next-level':
+      if (round.phase === 'success') startLevel(round.level.number + 1);
+      break;
+  }
+}
+
+modal.addEventListener('close', syncClock);
+modal.addEventListener('cancel', event => { if (peekAds.busy) event.preventDefault(); });
+document.addEventListener('visibilitychange', syncClock);
+document.addEventListener('pointerdown', event => {
+  document.documentElement.toggleAttribute('data-direct-touch', event.pointerType !== 'mouse');
+  sound.wake();
+}, {passive: true, capture: true});
+document.addEventListener('click', event => {
+  const button = event.target.closest('button:not(:disabled)');
+  if (button?.dataset.level) startLevel(Number(button.dataset.level));
+  else if (button?.dataset.command) gameCommand(button.dataset.command);
+});
+modal.addEventListener('change', event => {
+  if (event.target.id === 'page-range') showLevels(Number(event.target.value), 'page-range');
+});
+
+const keyboard = {ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right', Enter: 'confirm'};
+document.addEventListener('keydown', event => {
+  if (event.key === 'Tab' || event.key.startsWith('Arrow')) document.documentElement.removeAttribute('data-direct-touch');
+  if (modal.open || round?.phase !== 'reconstruct' || event.altKey || event.metaKey || event.ctrlKey) return;
+  const command = keyboard[event.key];
+  if (!command || (command === 'confirm' && (event.repeat || event.target.closest?.('button')))) return;
+  event.preventDefault();
+  if (command !== 'confirm') {
+    const pad = scene.querySelector(`[data-command="${command}"]`);
+    if (pad.getAttribute('aria-disabled') !== 'true') {
+      pad.classList.add('pressed');
+      setTimeout(() => pad.classList.remove('pressed'), 110);
+    }
+  }
+  gameCommand(command);
+});
+
+keyById('key-hero').innerHTML = artHero();
+updateSound();
+showHome();
+if (useRewardedPeek) void platform.start();
