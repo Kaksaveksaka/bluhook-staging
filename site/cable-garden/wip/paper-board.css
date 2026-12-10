@@ -1139,7 +1139,7 @@ body[data-theme="zen-dark"] dialog::backdrop {
   transition: transform .32s cubic-bezier(0.22, 1, 0.36, 1);
 }
 .home-play-btn { min-height: 13.8cqw; font-size: 6.2cqw; gap: 3cqw; }
-.home-play-btn svg { width: 7cqw; height: 7cqw; }
+.home-play-btn > svg { width: 7cqw; height: 7cqw; }
 .home-levels-btn { min-height: 13.4cqw; font-size: 5.5cqw; gap: 2.8cqw; }
 .home-levels-btn svg { width: 6.8cqw; height: 6.8cqw; }
 

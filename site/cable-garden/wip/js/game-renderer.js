@@ -5,6 +5,8 @@ import {CABLE_COLORS} from './game-engine.js';
 const BRIDGE_HALF_HEIGHT=10;
 const BRIDGE_HALF_WIDTH=17;
 const BRIDGE_CABLE_OVERLAP=4;
+const CABLE_TILE_INSET=2;
+const CABLE_TILE_RADIUS=8;
 
 const SOCKET_SHADES=[
   {top:'#866ef2',bottom:'#553cc2',sym:'#fffdf7'},
@@ -247,7 +249,8 @@ export class CableLinkView extends PaperGameBoard {
     const active=this.drag??this.keyboard;
     const routes=this.displayedRoutes();
     const [left,top]=paperPoint(-.5,-.5);
-    const nodes=[el('rect',{x:left,y:top,width:level.cols*PAPER_PITCH,height:level.rows*PAPER_PITCH,rx:11,class:'cable-board'})];
+    const tileSize=PAPER_PITCH-2*CABLE_TILE_INSET;
+    const nodes=[el('rect',{x:left,y:top,width:level.cols*PAPER_PITCH,height:level.rows*PAPER_PITCH,rx:CABLE_TILE_RADIUS+CABLE_TILE_INSET,class:'cable-board'})];
 
     const occupied=new Set(routes.flat());
     const allLinked=level.pairs.every((_,id)=>this.state.connected(id,routes[id]));
@@ -263,7 +266,7 @@ export class CableLinkView extends PaperGameBoard {
     for(const cell of level.mask){
       const [x,y]=this.point(cell);
       const warn=allLinked&&!this.state.won&&empty.has(cell);
-      nodes.push(el('rect',{x:x-21,y:y-21,width:42,height:42,rx:6,class:`cable-tile${warn?' empty-warn':''}`}));
+      nodes.push(el('rect',{x:x-tileSize/2,y:y-tileSize/2,width:tileSize,height:tileSize,rx:CABLE_TILE_RADIUS,class:`cable-tile${warn?' empty-warn':''}`}));
     }
     const decks=level.bridges.map(cell=>{
       const [x,y]=this.point(cell);
