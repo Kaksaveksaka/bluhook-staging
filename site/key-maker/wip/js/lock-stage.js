@@ -1,7 +1,8 @@
 import {getKeyBow, keyBowStyle, keyColorIndex, keyColors, lockColors} from './game-art.js';
 
 const LS_W = 440;
-const LS_H = 350;
+const LS_HEADROOM = 68;
+const LS_H = 350 + LS_HEADROOM;
 const LS_INK = '#22157d';
 const LS_KEY_SCALE = 0.74;
 const LS_AXIS_Y = 188;
@@ -13,8 +14,11 @@ const LS_CUT_STEP = 5.8 * LS_KEY_SCALE;
 const LS_BASE_BOT_Y = LS_AXIS_Y + (75 - 56.5) * LS_KEY_SCALE;
 const LS_TOP_SPINE_Y = LS_AXIS_Y + (40 - 56.5) * LS_KEY_SCALE;
 const LS_HALF_THICK = 3.6;
-const LS_SEATED_CX = 294;
-const LS_CENTER_CX = 220;
+const LS_CENTER_CX = LS_W / 2;
+const LS_COLLAR_TOP_Y = 108;
+const LS_SHACKLE_STROKE = 23;
+const LS_SHACKLE_TIP_Y = 165;
+const LS_OPEN_LIFT = 78;
 
 const lsClamp = (v, lo, hi) => (v < lo ? lo : v > hi ? hi : v);
 const lsLerp = (a, b, t) => a + (b - a) * t;
@@ -213,7 +217,6 @@ export class LockStage {
     this.phase = 'validate';
     this.validateFraction = 0;
     this.phaseClock = 0;
-    this.lockCx = LS_SEATED_CX;
     this.shackleLift = 0;
     this.shackleVel = 0;
     this.boltRetract = 0;
@@ -272,8 +275,7 @@ export class LockStage {
     }
 
     if (!sameRoundContext || (!enteringResultFromValidate && !advancingKey)) {
-      this.lockCx = this.phase === 'validate' ? LS_SEATED_CX : LS_CENTER_CX;
-      this.shackleLift = this.phase === 'success' ? 32 : 0;
+      this.shackleLift = this.phase === 'success' ? LS_OPEN_LIFT : 0;
       this.shackleVel = 0;
       this.boltRetract = this.phase === 'success' ? 1 : 0;
       this.particles = [];
@@ -286,8 +288,7 @@ export class LockStage {
       this.shackleVel = 240;
       this.spawnUnlockCelebration();
       if (this.reducedMotion) {
-        this.lockCx = LS_CENTER_CX;
-        this.shackleLift = 32;
+        this.shackleLift = LS_OPEN_LIFT;
         this.boltRetract = 1;
       }
     } else if (this.phase === 'failure') {
@@ -296,14 +297,10 @@ export class LockStage {
         this.snapTriggered = true;
         this.initPins(true);
       }
-      if (this.reducedMotion) {
-        this.lockCx = LS_CENTER_CX;
-      }
     } else {
       this.phaseClock = 0;
       this.boltRetract = 0;
       this.shackleLift = 0;
-      this.lockCx = LS_SEATED_CX;
     }
 
     this.syncDataset();
@@ -349,10 +346,14 @@ export class LockStage {
   syncDataset() {
     this.sceneEl.dataset.lockPhase = this.phase;
     this.sceneEl.dataset.keyBow = this.bowId;
-    this.sceneEl.dataset.shackleOpen = String(this.phase === 'success' || this.shackleLift > 14);
+    this.sceneEl.dataset.shackleOpen = String(this.rightShackleTipY + LS_SHACKLE_STROKE / 2 < LS_COLLAR_TOP_Y);
     this.sceneEl.dataset.pinsAligned = String(
       this.phase === 'success' || (this.phase === 'validate' && this.matches && this.validateFraction >= 0.5),
     );
+  }
+
+  get rightShackleTipY() {
+    return LS_SHACKLE_TIP_Y - this.shackleLift;
   }
 
   ensureLoop() {
@@ -380,7 +381,7 @@ export class LockStage {
 
   // Compute key horizontal translation (keyShoulderX) & axial angle (radians) for current phase/progress.
   getKeyPose() {
-    const seatedShoulderX = this.lockCx - 102;
+    const seatedShoulderX = LS_CENTER_CX - 102;
     if (this.phase === 'validate') {
       const f = this.validateFraction;
       if (this.matches) {
@@ -494,7 +495,7 @@ export class LockStage {
       const ang = -Math.PI * 0.92 + (i / 17) * Math.PI * 0.84 + (Math.random() - 0.5) * 0.2;
       const spd = 95 + Math.random() * 155;
       this.particles.push({
-        x: this.lockCx + (Math.random() - 0.5) * 70,
+        x: LS_CENTER_CX + (Math.random() - 0.5) * 70,
         y: 112 + (Math.random() - 0.5) * 20,
         vx: Math.cos(ang) * spd,
         vy: Math.sin(ang) * spd - 35,
@@ -510,31 +511,19 @@ export class LockStage {
   update(dt) {
     this.phaseClock += dt;
 
-    // Smooth padlock centering after result
-    if (this.phase === 'success' || this.phase === 'failure') {
-      if (!this.reducedMotion) {
-        this.lockCx = lsLerp(this.lockCx, LS_CENTER_CX, 1 - Math.exp(-9 * dt));
-      } else {
-        this.lockCx = LS_CENTER_CX;
-      }
-    } else {
-      this.lockCx = LS_SEATED_CX;
-    }
-
     const pose = this.getKeyPose();
     this.boltRetract = this.phase === 'success' ? 1 : pose.bolt ?? 0;
 
     // Shackle pop spring on success
     if (this.phase === 'success') {
       if (this.reducedMotion) {
-        this.shackleLift = 32;
+        this.shackleLift = LS_OPEN_LIFT;
       } else {
-        const targetLift = 32;
         const stiffness = 260;
-        const damping = 17;
-        const accel = (targetLift - this.shackleLift) * stiffness - this.shackleVel * damping;
+        const damping = 24;
+        const accel = (LS_OPEN_LIFT - this.shackleLift) * stiffness - this.shackleVel * damping;
         this.shackleVel += accel * dt;
-        this.shackleLift = Math.max(0, this.shackleLift + this.shackleVel * dt);
+        this.shackleLift = lsClamp(this.shackleLift + this.shackleVel * dt, 0, LS_OPEN_LIFT + 6);
         this.lockTilt = Math.sin(Math.min(1, this.phaseClock / 0.48) * Math.PI) * -0.035;
         this.unlockFlash = Math.max(0, this.unlockFlash - dt * 2.1);
       }
@@ -597,7 +586,7 @@ export class LockStage {
     }
 
     // Pin tumbler physics driven by actual sliding key contour
-    const seatedShoulderX = this.lockCx - 102;
+    const seatedShoulderX = LS_CENTER_CX - 102;
     const keyDeltaLocalX = (pose.shoulderX - seatedShoulderX) / LS_KEY_SCALE;
     const keyInserted = this.phase === 'validate' || this.phase === 'failure';
     for (const pin of this.pins) {
@@ -640,8 +629,9 @@ export class LockStage {
     ctx.save();
     ctx.scale(this.dpr, this.dpr);
     ctx.clearRect(0, 0, LS_W, LS_H);
+    ctx.translate(0, LS_HEADROOM);
 
-    const cx = this.lockCx + this.lockShakeX;
+    const cx = LS_CENTER_CX + this.lockShakeX;
     const cyBase = 212 + this.lockShakeY;
     const pose = this.getKeyPose();
 
@@ -689,9 +679,6 @@ export class LockStage {
     const legR = cx + 48;
     const archR = 48;
     const archTopCenterY = 82 - lift;
-    const rightTipY = 165 - lift;
-    const notchTop = 143 - lift;
-    const notchBot = 158 - lift;
 
     ctx.save();
     ctx.lineCap = 'round';
@@ -702,12 +689,12 @@ export class LockStage {
       ctx.moveTo(legL, 128);
       ctx.lineTo(legL, archTopCenterY);
       ctx.arc(cx, archTopCenterY, archR, Math.PI, 0, false);
-      ctx.lineTo(legR, Math.min(126, rightTipY));
+      ctx.lineTo(legR, this.rightShackleTipY);
     };
 
     traceShackle();
     ctx.strokeStyle = LS_INK;
-    ctx.lineWidth = 23;
+    ctx.lineWidth = LS_SHACKLE_STROKE;
     ctx.stroke();
 
     const steelGrad = ctx.createLinearGradient(legL - 10, archTopCenterY - archR, legR + 10, 130);
@@ -730,7 +717,7 @@ export class LockStage {
 
     // Shackle collar grommets seated on case top
     for (const lx of [legL, legR]) {
-      lsRoundRectPath(ctx, lx - 14, 108, 28, 8, 3);
+      lsRoundRectPath(ctx, lx - 14, LS_COLLAR_TOP_Y, 28, 8, 3);
       ctx.fillStyle = '#4c3e78';
       ctx.fill();
       ctx.strokeStyle = LS_INK;
@@ -833,7 +820,7 @@ export class LockStage {
 
     // Right shackle pocket background & notched shackle leg inside cutaway
     const legR = cx + 48;
-    const rightTipY = 166 - this.shackleLift;
+    const rightTipY = this.rightShackleTipY;
     const notchTop = 143 - this.shackleLift;
     const notchBot = 158 - this.shackleLift;
     ctx.fillStyle = '#19132e';
