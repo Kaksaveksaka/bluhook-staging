@@ -1,6 +1,17 @@
 {
   "games": [
     {
+      "id": "clocksmith",
+      "title": "Clocksmith",
+      "repo": "Kaksaveksaka/arrow-escape-TBH",
+      "updatedAt": "2026-12-11T02:58:39.097Z",
+      "wipUrl": "./clocksmith/wip/",
+      "wipSha": "a6f2c6d",
+      "wipUpdatedAt": "2026-12-11T02:58:39.097Z",
+      "url": "./clocksmith/wip/",
+      "thumbnail": "./clocksmith/wip/assets/favicon.svg"
+    },
+    {
       "id": "key-maker",
       "title": "Key Maker",
       "repo": "Kaksaveksaka/arrow-escape-TBH",
@@ -91,5 +102,5 @@
       "wipUpdatedAt": "2026-12-07T19:50:29.440Z"
     }
   ],
-  "updatedAt": "2026-12-11T01:07:49.359Z"
+  "updatedAt": "2026-12-11T02:58:39.097Z"
 }
