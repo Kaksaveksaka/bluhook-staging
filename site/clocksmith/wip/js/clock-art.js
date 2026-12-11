@@ -1,8 +1,9 @@
-import { gearStages, gearRadius } from './gear-engine.js';
+import { gearStages, gearRadius, mountedGearStage } from './gear-engine.js';
 
 const CLOCK_INK = '#261285';
 const CLOCK_PAPER = '#fff9ed';
 const CLOCK_MINT = '#79e9ab';
+const layerColors = ['#6a50a3', '#187b81', '#a04b21'];
 const clockTAU = 2 * Math.PI;
 const svgNS = 'http://www.w3.org/2000/svg';
 
@@ -41,12 +42,12 @@ function gearFace(stage, color = stage.color) {
 export function gearArt(type, color) {
   return gearStages(type).map((stage, plane) => {
     if (!plane) return gearFace(stage, color);
-    return `<g transform="translate(0 -1)">${gearFace(stage, color || '#ffe161')}</g>`;
+    return `<g transform="translate(${plane * 2} ${plane * -6})">${gearFace(stage, color || stage.color)}</g>`;
   }).join('');
 }
 
 export function trayArt(type) {
-  return `<svg xmlns="${svgNS}" viewBox="-41 -40 82 84" aria-hidden="true">${gearArt(type)}</svg>`;
+  return `<svg xmlns="${svgNS}" viewBox="-44 -51 88 96" aria-hidden="true">${gearArt(type)}</svg>`;
 }
 
 const caseShapes = {
@@ -78,8 +79,8 @@ export function clockGearEnvelopes(level) {
     const output = level.outputs.find(output => output.shaft === index);
     const radius = shaft.fixed ? gearRadius(shaft.fixed) : trayRadius;
     // Include the teeth, the offset underneath the gear, and nearby objective marks.
-    const detail = output?.pace ? 24 : output || shaft.clutch ? 11 : 0;
-    return { x: shaft.x, y: shaft.y, radius: Math.max(radius * 1.22 + 1, radius + detail) };
+    const detail = output?.pace || level.outputs.some(target => target.syncWith === index) ? 24 : output || shaft.clutch ? 11 : 0;
+    return { x: shaft.x, y: shaft.y, radius: Math.max(radius * 1.22 + 1, radius + detail, !shaft.fixed && level.layers > 1 ? 23 : 0) };
   });
 }
 
@@ -167,18 +168,21 @@ function smallHand(radius, good) {
 }
 
 function drawClockBelts(level, motion, placement) {
-  return (level.belts ?? []).map(([a, b, crossed]) => {
+  return (level.belts ?? []).map(([a, b, crossed, planes]) => {
     const from = level.shafts[a], to = level.shafts[b];
     const line = Math.hypot(to.x - from.x, to.y - from.y);
     const nx = (from.y - to.y) / line, ny = (to.x - from.x) / line;
-    const start = gearRadius(from.fixed ?? level.tray[placement[a]]) * .72 || 12;
-    const end = gearRadius(to.fixed ?? level.tray[placement[b]]) * .72 || 12;
+    const first = mountedGearStage(from.fixed ?? level.tray[placement[a]], from, planes?.[0]);
+    const second = mountedGearStage(to.fixed ?? level.tray[placement[b]], to, planes?.[1]);
+    const start = first?.radius * .72 || 12;
+    const end = second?.radius * .72 || 12;
     const belt = [-1, 1].map(side => {
       const far = crossed ? -side : side;
       return `M${from.x + nx*start*side} ${from.y + ny*start*side}L${to.x + nx*end*far} ${to.y + ny*end*far}`;
     }).join('');
-    const powered = motion[a]?.powered && motion[b]?.powered;
-    return `<g role="img" aria-label="${crossed ? 'Crossed belt reverses direction' : 'Straight belt keeps the same direction'}" pointer-events="none">
+    const powered = first && second && motion[a]?.powered && motion[b]?.powered;
+    const layers = planes ?? [from.plane ?? 0, to.plane ?? 0];
+    return `<g role="img" data-clock-plane="${layers.join(' ')}" aria-label="${crossed ? 'Crossed belt reverses direction' : 'Straight belt keeps the same direction'}" pointer-events="none">
       <path d="${belt}" fill="none" stroke="#fff9ed" stroke-width="6"/>
       <path class="${powered ? 'clock-belt-moving' : ''}" d="${belt}" fill="none" stroke="${crossed ? '#a0398a' : powered ? '#258e71' : '#6655a1'}" stroke-width="3.1" stroke-dasharray="5 2"/>
     </g>`;
@@ -207,7 +211,7 @@ export class ClockArt {
   render(placement, result, selected = null, seated = -1) {
     const { level, projection } = this;
     const frame = clockFrame(level, projection.profile);
-    const gears = [];
+    const gears = [[],[],[]];
     const sockets = [];
     const marks = [];
     this.selected = selected;
@@ -215,23 +219,28 @@ export class ClockArt {
       const item = placement[i];
       const type = shaft.fixed || level.tray[item];
       const radius = type ? gearRadius(type) : 12;
+      const plane = shaft.plane ?? 0;
       const xy = `translate(${shaft.x} ${shaft.y})`;
       const objective = level.outputs.find(output => output.shaft === i);
       if (type) {
         const color = shaft.stop ? '#f67b91' : shaft.source ? CLOCK_MINT : objective ? '#ffe06d' : undefined;
-        gears.push(`<g transform="${xy}"><g class="${i === seated ? 'clock-impact' : ''}">
-          <g data-rotor="${i}">${gearArt(type, color)}</g>
-        </g></g>`);
+        gearStages(type).forEach((stage, offset) => {
+          const layer = plane + offset;
+          gears[layer].push(`<g transform="${xy}" data-clock-plane="${layer}"><g class="${i === seated ? 'clock-impact' : ''}">
+            <g data-rotor="${i}">${gearFace(stage, color)}</g>
+            ${level.metrics.layers > 1 ? `<circle r="${stage.radius * .83}" fill="none" stroke="${layerColors[layer]}" stroke-width="1.35"/>` : ''}
+          </g></g>`);
+        });
       }
       if (!shaft.fixed && this.interactive) {
-        const label = type ? type.replace('/', ' / ') + ' gear on shaft ' + (i+1) :
-          (shaft.optional ? 'Optional shaft ' : 'Empty shaft ') + (i+1);
+        const label = (type ? type.replaceAll('/', ' / ') + ' gear on shaft ' : shaft.optional ? 'Optional shaft ' : 'Empty shaft ') + (i+1) +
+          (level.metrics.layers > 1 ? ', layer ' + (plane+1) : '');
         const chosen = item != null && item === selected;
         sockets.push(`<g class="clock-socket${shaft.optional ? ' optional' : ''}${chosen ? ' can-seat' : ''}"
           data-peg="${i}" transform="${xy}" tabindex="0" role="button" aria-label="${label}">
           <circle class="shaft-hit" r="${Math.max(radius, 15)}" fill="transparent"/>
           ${type ? '' : '<circle class="shaft-ring" r="10"/><circle class="shaft-pivot" r="4"/>'}
-          ${shaft.plane && !type ? '<circle r="13.5" fill="none" stroke="#3c9caa" stroke-width="1.15"/>' : ''}
+          ${level.metrics.layers > 1 && !type ? `<g data-clock-plane="${plane}" pointer-events="none"><circle r="13.5" fill="none" stroke="${layerColors[plane]}" stroke-width="1.3"/><text x="0" y="-16" fill="${layerColors[plane]}" text-anchor="middle" font-size="9" font-weight="800">${plane+1}</text></g>` : ''}
         </g>`);
       }
       if (shaft.source) marks.push(`<g transform="${xy}" pointer-events="none">
@@ -254,8 +263,13 @@ export class ClockArt {
       if (objective) {
         const output = result.outputs.find(entry => entry.shaft === i);
         const good = output?.powered && output.matches && !['jam','collision','clutch'].includes(result.reason);
-        const pace = objective.pace ? `<text y="${radius + 17}" text-anchor="middle" fill="${good ? '#178b67' : '#51268b'}" font-size="9" font-weight="800">${objective.pace.toUpperCase()}</text>` : '';
-        marks.push(`<g transform="${xy}" pointer-events="none" role="img" aria-label="${objective.pace ? objective.pace + ' clock hand' : 'Clock output'}">${directionArt(objective.direction, radius, good)}
+        const matches = level.outputs.filter(target => target.pace === 'match');
+        const reference = matches.findIndex(target => target.syncWith === i);
+        const letter = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
+        const paceLabel = objective.pace === 'match' ? 'MATCH ' + letter[matches.indexOf(objective)] :
+          [objective.pace?.toUpperCase(), reference >= 0 ? letter[reference] : undefined].filter(Boolean).join(' ');
+        const pace = paceLabel ? `<text y="${radius + 17}" text-anchor="middle" fill="${good ? '#178b67' : '#51268b'}" font-size="9" font-weight="800">${paceLabel}</text>` : '';
+        marks.push(`<g transform="${xy}" pointer-events="none" role="img" aria-label="${paceLabel || 'Clock output'}">${directionArt(objective.direction, radius, good)}
           <circle r="7.5" fill="${good ? CLOCK_MINT : CLOCK_PAPER}" stroke="${CLOCK_INK}" stroke-width="1.25"/>
           ${smallHand(radius, good)}
           ${pace}
@@ -264,7 +278,7 @@ export class ClockArt {
     });
     this.svg.innerHTML = `<g class="clock-world">${frame.plate}
       <g class="clock-internals" data-gears transform="translate(${projection.x} ${projection.y}) scale(${projection.scale})">
-        ${drawClockBelts(level, result.motion, placement)}${gears.join('')}${marks.join('')}${sockets.join('')}<g data-ghost class="clock-ghost" visibility="hidden"></g>
+        ${drawClockBelts(level, result.motion, placement)}${gears.flat().join('')}${marks.join('')}${sockets.join('')}<g data-ghost class="clock-ghost" visibility="hidden"></g>
       </g>
       ${frame.face}
     </g>`;
@@ -320,12 +334,10 @@ export class ClockArt {
 
   spin(dt, intensity) {
     const jammed = ['jam','collision','clutch'].includes(this.peek.reason);
-    this.rotors.forEach(node => {
-      const index = Number(node.dataset.rotor);
-      const motion = this.peek.motion[index];
+    this.peek.motion.forEach((motion, index) => {
       if (!jammed && motion?.powered) this.angles[index] += dt * 52 * intensity * motion.direction * motion.speed / this.maxSpeed;
-      node.setAttribute('transform', `rotate(${this.angles[index]})`);
     });
+    this.rotors.forEach(node => node.setAttribute('transform', `rotate(${this.angles[Number(node.dataset.rotor)]})`));
     this.hands.forEach((hand, i) => {
       const shaft = this.level.outputs[i].shaft;
       hand.setAttribute('transform', `rotate(${this.angles[shaft]})`);

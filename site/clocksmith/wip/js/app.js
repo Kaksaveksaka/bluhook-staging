@@ -114,15 +114,17 @@ const clockLessons = {
   10: 'A stacked gear carries the turn between two layers.',
   12: 'Follow the pulley belt to repair the second plate.',
   14: 'A crossed belt reverses the turn.',
+  16: 'One axle can drive three layers. Tap the layer numbers to trace each one.',
   18: 'Turn the one-way clutch with its arrow.',
   23: 'Fit a pulley that makes the marked hand turn faster.',
   27: 'Pinch or scroll to zoom. Drag empty space to move.',
-  78: 'Both drives need a working route.',
-  93: 'A stacked gear carries motion between two layers.'
+  28: 'Match the speed of both hands marked A or MATCH A.',
+  36: 'Choose a stack and pulleys that match two hands and slow the third.'
 };
 
 const clockFailures = {
   incompatible: 'Choose an empty or adjustable shaft.',
+  layers: 'That stack reaches past the top layer.',
   collision: 'Too large. The rims collide.',
   gap: 'There’s a gap in the gear train.',
   missing: 'Fill the required empty shafts.',
@@ -163,7 +165,15 @@ function fillClockTray(level) {
   clockTray.style.setProperty('--tray-count', String(level.tray.length));
   clockTray.toggleAttribute('data-single', level.tray.length === 1);
   clockTray.innerHTML = level.tray.map((type, item) =>
-    `<button type="button" data-item="${item}" aria-label="${type.replace('/', ' / ')} gear" aria-pressed="false">${trayArt(type)}<span>${type}</span></button>`).join('');
+    `<button type="button" data-item="${item}" aria-label="${type.replaceAll('/', ' / ')} gear" aria-pressed="false">${trayArt(type)}<span>${type}</span></button>`).join('');
+}
+
+function showClockLayer(layer = 'all') {
+  if (layer === 'all') clockBoard.removeAttribute('data-layer');
+  else clockBoard.dataset.layer = layer;
+  clockFind('clock-layers').querySelectorAll('button').forEach(button => {
+    button.setAttribute('aria-pressed', String(button.dataset.layer === layer));
+  });
 }
 
 function beginClock(levelNumber) {
@@ -184,6 +194,10 @@ function beginClock(levelNumber) {
   clockFind('home-screen').hidden = true;
   clockFind('clock-header').hidden = clockFind('clock-play').hidden = false;
   clockFind('clock-header').inert = false;
+  clockStage.toggleAttribute('data-layers', level.layers > 1);
+  clockFind('clock-layers').hidden = level.layers < 2;
+  clockFind('clock-layers').querySelector('[data-layer="2"]').hidden = level.layers < 3;
+  showClockLayer();
   const large = level.scale === 'large' || level.shafts.length >= 14;
   clockView.configure(large);
   clockFind('clock-fit').hidden = !large;
@@ -287,6 +301,7 @@ function checkClockRepair(result) {
   const level = clockRound.level;
   clockRound.locked = true;
   cancelClockDrag();
+  showClockLayer();
   clockView.fit();
   redrawClock();
   const stars = clockFailed === 0 ? 3 : clockFailed < 3 ? 2 : 1;
@@ -471,6 +486,8 @@ function showClockSettings() {
     <li>Use the dotted shafts to choose a route within the gear limit.</li>
     <li>Keep red gears still and follow the arrow on one-way clutches.</li>
     <li>Straight belts keep the same direction. Crossed belts reverse it. A smaller pulley turns faster.</li>
+    <li>When a hand says MATCH, use its letter to find the hand it should match in speed.</li>
+    <li>Gears mesh on the same layer. A stack shares an axle across layers. Tap a layer number to highlight it.</li>
     <li>On large clocks, pinch or scroll to zoom, drag empty space to move, and tap Fit for the full clock.</li></ol>`);
   clockFind('clock-log-export').onclick = () => {
     const url = URL.createObjectURL(new Blob([JSON.stringify(clockLog.export(), null, 2)], { type: 'application/json' }));
@@ -594,6 +611,10 @@ function bindClockControl(id, action) {
 }
 
 clockFind('clock-header').inert = false;
+clockFind('clock-layers').addEventListener('click', event => {
+  const button = event.target.closest('[data-layer]');
+  if (button && !clockRound?.locked) showClockLayer(button.dataset.layer);
+});
 clockFind('home-play').onclick = () => { clockAudio.warm(); beginClock(clockResumeLevel()); };
 clockFind('home-levels').onclick = clockFind('clock-levels').onclick = () => showClockLevels();
 clockFind('home-settings').onclick = clockFind('clock-settings').onclick = showClockSettings;

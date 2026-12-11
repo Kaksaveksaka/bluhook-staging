@@ -110,6 +110,17 @@
 .clock-play .game-toolbar:has(#clock-fit:not([hidden])) { --tool-count: 3; }
 #clock-mechanism[data-zoomable] { overflow: hidden; cursor: grab; touch-action: none; }
 #clock-mechanism[data-zoomable]:active { cursor: grabbing; }
+.clock-stage[data-layers] #clock-mechanism { top: 33px; height: calc(100% - 33px - clamp(17px, 4cqw, 21px)); }
+.clock-layers { position: absolute; z-index: 2; top: 0; left: 50%; transform: translateX(-50%); display: flex; gap: 4px; padding: 2px; border: 1px solid #cbc0df; border-radius: 10px; background: #fff9ed; }
+.clock-layers button { min-width: 34px; height: 25px; padding: 0 6px; border-radius: 7px; border: 1px solid #d8cde8; background: #fffaf3; font: 800 12px var(--display); }
+.clock-layers button[data-layer='0'] { color: #60459c; }
+.clock-layers button[data-layer='1'] { color: #176c72; }
+.clock-layers button[data-layer='2'] { color: #8e431e; }
+.clock-layers button[aria-pressed='true'] { background: #e8e1f5; border-color: currentColor; }
+#clock-mechanism[data-layer='0'] [data-clock-plane]:not([data-clock-plane~='0']),
+#clock-mechanism[data-layer='1'] [data-clock-plane]:not([data-clock-plane~='1']),
+#clock-mechanism[data-layer='2'] [data-clock-plane]:not([data-clock-plane~='2']) { opacity: .18; }
+.clock-cinematic .clock-layers { visibility: hidden; }
 .clock-play .tool-button { border-radius: clamp(11px, 4cqw, 20px); font-size: max(11px, 3.7cqw); }
 .clock-play .tool-button svg { width: clamp(18px, 6.5cqw, 30px); height: clamp(18px, 6.5cqw, 30px); }
 

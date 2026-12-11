@@ -8,6 +8,8 @@ export const GEAR_SIZES = Object.freeze({
 
 export const gearStages = gear => gear ? gear.split('/').map(size => GEAR_SIZES[size]) : [];
 export const gearRadius = gear => Math.max(...gearStages(gear).map(stage => stage.radius), 0);
+export const mountedGearStage = (gear, shaft, plane = shaft.plane ?? 0) => gearStages(gear)[plane - (shaft.plane ?? 0)];
+const fitsLayers = (level, shaft, gear) => (shaft.plane ?? 0) + gearStages(gear).length <= (level.layers ?? 3);
 
 export function gearContact(distance, a, b, meshTolerance = .35, collisionTolerance = .35) {
   const error = distance - a - b;
@@ -33,12 +35,14 @@ export function compileClock(level) {
   const { shafts, meshTolerance = .35, collisionTolerance = .35 } = level;
   const types = new Set([...level.tray, ...shafts.map(shaft => shaft.fixed).filter(Boolean)]);
   const stages = new Map([...types].map(type => [type, gearStages(type)]));
+  const mounted = Array.from({length:level.layers ?? 3}, (_, plane) => new Map([...types].map(type => [type,
+    [...Array(plane).fill(null), ...stages.get(type)]])));
   const pairs = shafts.map((shaft, i) => shafts.map((other, j) => {
     if (i === j) return null;
     const distance = Math.hypot(shaft.x - other.x, shaft.y - other.y);
     return new Map([...types].map(first => [first, new Map([...types].map(second => [
-      second, shaftContact(distance, shaft.plane ? [null, ...stages.get(first)] : stages.get(first),
-        other.plane ? [null, ...stages.get(second)] : stages.get(second), meshTolerance, collisionTolerance)
+      second, shaftContact(distance, mounted[shaft.plane ?? 0].get(first),
+        mounted[other.plane ?? 0].get(second), meshTolerance, collisionTolerance)
     ]))]));
   }));
   return { level, pairs };
@@ -64,9 +68,12 @@ export function evaluateClock(clock, placement, { ignoreDirection = false, geome
       }
     }
   });
-  for (const [from, to, crossed] of level.belts ?? []) {
+  for (const [from, to, crossed, planes] of level.belts ?? []) {
     if (!types[from] || !types[to]) continue;
-    const ratio = gearStages(types[from])[0].teeth / gearStages(types[to])[0].teeth;
+    const drive = mountedGearStage(types[from], level.shafts[from], planes?.[0]);
+    const driven = mountedGearStage(types[to], level.shafts[to], planes?.[1]);
+    if (!drive || !driven) continue;
+    const ratio = drive.teeth / driven.teeth;
     const flip = crossed ? -1 : 1;
     links[from].push([to, ratio, flip]);
     links[to].push([from, 1 / ratio, flip]);
@@ -100,10 +107,13 @@ export function evaluateClock(clock, placement, { ignoreDirection = false, geome
     if (type && !motion[i]) propagate(i, 1, false);
   });
 
-  const outputs = level.outputs.map(({ shaft, direction, pace }) => {
+  const outputs = level.outputs.map(({ shaft, direction, pace, syncWith }) => {
     const state = motion[shaft];
     const directionMatches = !direction || state?.direction === direction;
-    const paceMatches = !pace || (pace === 'fast' ? state?.speed > 1.1 : state?.speed < .9);
+    const reference = motion[syncWith];
+    const paceMatches = pace === 'match' ? reference?.powered === true &&
+      Math.abs(state?.speed - reference.speed) <= reference.speed * .035 :
+      !pace || (pace === 'fast' ? state?.speed > 1.1 : state?.speed < .9);
     return { shaft, powered: state?.powered === true, matches: directionMatches && paceMatches, directionMatches, paceMatches };
   });
   const filled = level.shafts.every((shaft, i) => shaft.optional || types[i]);
@@ -123,6 +133,7 @@ export function placementProblem(clock, placement, shaftIndex, item) {
   const shaft = level.shafts[shaftIndex];
   const type = level.tray[item];
   if (!shaft || shaft.fixed || !type || (shaft.sizes && !shaft.sizes.includes(type))) return 'incompatible';
+  if (!fitsLayers(level, shaft, type)) return 'layers';
 
   const occupied = occupiedTypes(clock, placement);
   const current = placement.indexOf(item);
@@ -131,14 +142,15 @@ export function placementProblem(clock, placement, shaftIndex, item) {
     return 'collision';
   }
 
-  if (level.belts?.some(([from,to]) => shaftIndex === from || shaftIndex === to)) return null;
+  if (level.belts?.some(([from,to,,planes]) => (shaftIndex === from && mountedGearStage(type, shaft, planes?.[0])) ||
+    (shaftIndex === to && mountedGearStage(type, shaft, planes?.[1])))) return null;
 
   const options = new Set(level.tray.filter((_, i) => i !== item));
   const touches = occupied.some((other, j) => {
     if (j === shaftIndex) return false;
     if (other && contactAt(clock, shaftIndex, j, type, other).ratio) return true;
     const neighbour = level.shafts[j];
-    return !neighbour.fixed && [...options].some(candidate => (!neighbour.sizes || neighbour.sizes.includes(candidate)) &&
+    return !neighbour.fixed && [...options].some(candidate => fitsLayers(level, neighbour, candidate) && (!neighbour.sizes || neighbour.sizes.includes(candidate)) &&
       contactAt(clock, shaftIndex, j, type, candidate).ratio);
   });
   return touches ? null : 'gap';
@@ -238,7 +250,7 @@ export function solveClock(level) {
     if (shaft.optional) visit(depth + 1);
     const tried = new Set();
     level.tray.forEach((type, item) => {
-      if (used.has(item) || tried.has(type) || (shaft.sizes && !shaft.sizes.includes(type))) return;
+      if (used.has(item) || tried.has(type) || !fitsLayers(level, shaft, type) || (shaft.sizes && !shaft.sizes.includes(type))) return;
       tried.add(type);
       if (occupied.some((other, j) => other && j !== index && contactAt(clock, index, j, type, other).collision)) return;
       occupied[index] = type;

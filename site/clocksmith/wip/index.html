@@ -46,6 +46,12 @@
 
   <section id="clock-play" class="clock-play" aria-label="Clock repair" hidden>
     <div id="clock-stage" class="clock-stage">
+      <div id="clock-layers" class="clock-layers" role="group" aria-label="Highlight gear layer" hidden>
+        <button type="button" data-layer="all" aria-pressed="true">All</button>
+        <button type="button" data-layer="0" aria-label="Layer 1" aria-pressed="false">1</button>
+        <button type="button" data-layer="1" aria-label="Layer 2" aria-pressed="false">2</button>
+        <button type="button" data-layer="2" aria-label="Layer 3" aria-pressed="false">3</button>
+      </div>
       <svg id="clock-mechanism" viewBox="0 0 360 426" role="group" aria-label="Clock mechanism"></svg>
       <div class="clock-feedback" id="clock-feedback" role="status" aria-live="polite"></div>
       <button class="modal-text-btn clock-skip" id="clock-skip" type="button" hidden>Skip animation</button>
