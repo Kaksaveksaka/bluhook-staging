@@ -3,8 +3,9 @@ import {AdsController} from './ads.js';
 import {createPlatformRuntime} from './platform.js';
 import {KEY_LEVELS, KEY_LEVEL_COUNT} from './campaign.js';
 import {KeyRound} from './game-engine.js';
-import {artIcon, artKey, artHero, artPrinter, artTest, keyColorIndex, keyColors} from './game-art.js';
+import {artIcon, artKey, artHero, artPrinter, keyBowStyle, keyColorIndex, keyColors} from './game-art.js';
 import {KeySound} from './game-sound.js';
+import {LockStage} from './lock-stage.js';
 
 const keyById = id => document.getElementById(id);
 const layout = document.querySelector('.key-layout');
@@ -32,6 +33,7 @@ const progress = {
 };
 
 let round = null;
+let lockStage = null;
 let attemptId = 0;
 let levelPage = 0;
 let frame = 0;
@@ -69,8 +71,15 @@ function updateSound() {
   keyById('setting-sound')?.setAttribute('aria-checked', String(progress.sound));
 }
 
+function destroyLockStage() {
+  if (!lockStage) return;
+  lockStage.destroy();
+  lockStage = null;
+}
+
 function showHome() {
   closeModal();
+  destroyLockStage();
   round = null;
   stopClock();
   keyById('home-screen').hidden = false;
@@ -84,6 +93,7 @@ function showHome() {
 function startLevel(number, retries = 0, peeks = 0) {
   if (!Number.isInteger(number) || number < 1 || number > unlocked()) return;
   closeModal();
+  destroyLockStage();
   round = new KeyRound(KEY_LEVELS[number - 1], retries, peeks);
   attemptId++;
   keyById('home-screen').hidden = true;
@@ -108,6 +118,7 @@ function syncClock() {
   previousTick = null;
   const paused = document.hidden || modal.open;
   layout.classList.toggle('key-paused', paused);
+  lockStage?.setPaused(paused);
   if (!paused && duration) frame = requestAnimationFrame(tick);
 }
 
@@ -123,6 +134,7 @@ function tick(timestamp) {
   if (previousTick !== null) elapsed += timestamp - previousTick;
   previousTick = timestamp;
   const fraction = Math.min(1, elapsed / duration);
+  if (round.phase === 'validate') lockStage?.setValidateProgress(fraction);
   while (cueIndex < cues.length && fraction >= cues[cueIndex][0]) {
     sound.play(cues[cueIndex++][1]);
   }
@@ -169,7 +181,7 @@ function drawBlank() {
   const depth = blank[tooth];
   keyById('lcd-key-index').textContent = `KEY ${index + 1}/${count}`;
   keyById('lcd-cut').textContent = `CUT ${tooth + 1}/${blank.length}`;
-  keyById('lcd-diagram').innerHTML = artKey(blank, {lcd: true, selected: tooth});
+  keyById('lcd-diagram').innerHTML = artKey(blank, {lcd: true, selected: tooth, bow: keyBowStyle(level.number, index)});
   const locked = {left: tooth === 0, right: tooth === blank.length - 1, up: depth === 0, down: depth === level.maxHeight};
   for (const [command, disabled] of Object.entries(locked)) {
     // Keep focus on a held direction when it reaches its limit.
@@ -189,6 +201,7 @@ function renderPhase() {
   const {phase, level, index, count} = round;
   const keyLabel = `Key ${index + 1} of ${count}`;
   const colorIndex = keyColorIndex(level.number, index);
+  const bow = keyBowStyle(level.number, index);
   const multiple = count > 1;
   keyById('key-board').dataset.phase = phase;
   keyById('level-title').style.setProperty('--progress', `${({memorize: 12, reconstruct: 36, peek: 36, manufacture: 63, validate: 83, success: 100, failure: 83})[phase]}%`);
@@ -196,13 +209,15 @@ function renderPhase() {
   footer.innerHTML = '';
   live.textContent = '';
 
+  if (!['validate', 'success', 'failure'].includes(phase)) destroyLockStage();
+
   switch (phase) {
     case 'memorize':
     case 'peek': {
       const peeking = phase === 'peek';
       title.textContent = peeking ? 'Quick peek' : 'Memorize the key';
       copy.textContent = multiple ? `${keyLabel} · Study the cuts from left to right.` : 'Remember how deep each cut goes.';
-      scene.innerHTML = `<div class="memory-tray" role="img" aria-label="${keyLabel}, cut depths ${round.target.join(', ')}">${artKey(round.target, {index: colorIndex, id: 'preview'})}${multiple ? `<span class="tray-caption">${keyLabel}</span>` : ''}</div>`;
+      scene.innerHTML = `<div class="memory-tray" role="img" aria-label="${keyLabel}, cut depths ${round.target.join(', ')}">${artKey(round.target, {index: colorIndex, bow, id: 'preview'})}${multiple ? `<span class="tray-caption">${keyLabel}</span>` : ''}</div>`;
       live.textContent = `${title.textContent}. ${keyLabel}. Cut depths ${round.target.join(', ')}.`;
       const preview = peeking ? 1800 : level.previewMs;
       footer.innerHTML = `<div class="key-timer" aria-hidden="true"><span id="preview-time" class="key-timer-label">${Math.ceil(preview / 1000)}s</span><span class="key-time-track"><i></i></span></div>${action('ready', peeking ? 'Back to key' : 'Ready', 'arrow', 'modal-btn')}`;
@@ -222,16 +237,23 @@ function renderPhase() {
       title.textContent = 'Printing the key';
       copy.textContent = multiple ? keyLabel : '';
       live.textContent = `${title.textContent}. ${keyLabel}.`;
-      scene.innerHTML = artPrinter(round.blank, colorIndex);
+      scene.innerHTML = artPrinter(round.blank, colorIndex, bow);
       startClock(reducedMotion.matches ? 550 : 1240, [[.08, 'print'], [.26, 'print'], [.44, 'print'], [.62, 'print'], [.8, 'print']]);
       break;
-    case 'validate':
+    case 'validate': {
       title.textContent = 'Testing the lock';
       copy.textContent = multiple ? keyLabel : '';
       live.textContent = `${title.textContent}. ${keyLabel}.`;
-      scene.innerHTML = artTest(round);
-      startClock(reducedMotion.matches ? 570 : 1360, round.matches ? [[.27, 'insert']] : [[.23, 'insert'], [.73, 'snap']]);
+      if (!lockStage || !scene.contains(lockStage.sceneEl)) {
+        destroyLockStage();
+        lockStage = new LockStage(scene, {onSound: (cue, val) => sound.play(cue, val), reducedMotion: reducedMotion.matches});
+      }
+      lockStage.configure(round);
+      const testMs = reducedMotion.matches ? 600 : round.matches ? 1750 : 1650;
+      const testCues = round.matches ? [[.16, 'insert'], [.52, 'align'], [.64, 'turn']] : [[.16, 'insert'], [.60, 'jam'], [.76, 'snap']];
+      startClock(testMs, testCues);
       break;
+    }
     case 'success': {
       const next = KEY_LEVELS[level.number];
       progress.completed = Math.max(progress.completed, level.number);
@@ -239,7 +261,11 @@ function renderPhase() {
       saveProgress();
       title.textContent = next ? 'Unlocked!' : 'Campaign complete!';
       copy.textContent = next ? `Level ${labelLevel(level.number)} complete` : `All ${KEY_LEVEL_COUNT} levels complete`;
-      scene.innerHTML = artTest(round);
+      if (!lockStage || !scene.contains(lockStage.sceneEl)) {
+        destroyLockStage();
+        lockStage = new LockStage(scene, {onSound: (cue, val) => sound.play(cue, val), reducedMotion: reducedMotion.matches});
+      }
+      lockStage.configure(round);
       footer.innerHTML = `<div class="result-actions">${starRow(round.stars)}${round.stars < 3 ? '<p class="key-star-help">Use fewer peeks or retries for 3 stars.</p>' : ''}
         ${next ? action('next-level', 'Next Level', 'arrow', 'modal-green', badge(next)) : action('levels', 'Levels', 'grid', 'modal-green')}</div>`;
       live.textContent = `${title.textContent} ${round.stars} of 3 stars.`;
@@ -249,7 +275,11 @@ function renderPhase() {
     case 'failure':
       title.textContent = 'Key snapped!';
       copy.textContent = multiple ? `The cut pattern on key ${index + 1} didn’t match.` : 'The cut depths didn’t match.';
-      scene.innerHTML = artTest(round);
+      if (!lockStage || !scene.contains(lockStage.sceneEl)) {
+        destroyLockStage();
+        lockStage = new LockStage(scene, {onSound: (cue, val) => sound.play(cue, val), reducedMotion: reducedMotion.matches});
+      }
+      lockStage.configure(round);
       footer.innerHTML = action('retry', 'Try Again', 'restart', 'modal-primary');
       live.textContent = `${title.textContent} ${copy.textContent}`;
       break;

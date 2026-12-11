@@ -1,6 +1,17 @@
 {
   "games": [
     {
+      "id": "key-maker",
+      "title": "Key Maker",
+      "repo": "Kaksaveksaka/arrow-escape-TBH",
+      "updatedAt": "2026-12-11T01:07:49.359Z",
+      "wipUrl": "./key-maker/wip/",
+      "wipSha": "7512251",
+      "wipUpdatedAt": "2026-12-11T01:07:49.359Z",
+      "url": "./key-maker/wip/",
+      "thumbnail": "./key-maker/wip/assets/favicon.svg"
+    },
+    {
       "id": "unroll-it",
       "title": "Unroll It!",
       "repo": "Kaksaveksaka/arrow-escape-TBH",
@@ -10,17 +21,6 @@
       "wipUpdatedAt": "2026-12-10T14:57:12.724Z",
       "url": "./unroll-it/wip/",
       "thumbnail": "./unroll-it/wip/assets/favicon.svg"
-    },
-    {
-      "id": "key-maker",
-      "title": "Key Maker",
-      "repo": "Kaksaveksaka/arrow-escape-TBH",
-      "updatedAt": "2026-12-10T14:11:03.899Z",
-      "wipUrl": "./key-maker/wip/",
-      "wipSha": "b26dc64",
-      "wipUpdatedAt": "2026-12-10T14:11:03.899Z",
-      "url": "./key-maker/wip/",
-      "thumbnail": "./key-maker/wip/assets/favicon.svg"
     },
     {
       "id": "depot-dash",
@@ -91,5 +91,5 @@
       "wipUpdatedAt": "2026-12-07T19:50:29.440Z"
     }
   ],
-  "updatedAt": "2026-12-10T14:57:12.724Z"
+  "updatedAt": "2026-12-11T01:07:49.359Z"
 }

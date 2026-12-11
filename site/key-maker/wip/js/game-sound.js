@@ -99,6 +99,10 @@ export class KeySound {
       case 'preview': this.tone(240, 590, now, .12, .08, 'triangle'); break;
       case 'confirm': this.tone(330, 550, now, .14, .075, 'triangle'); break;
       case 'print': this.tone(150, 185, now, .085, .055, 'triangle'); this.grit(now, .09, .085, 890); break;
+      case 'pin': this.grit(now, .028, .065, 2400 + height * 160); this.tone(760 + height * 45, 540 + height * 35, now, .032, .028); break;
+      case 'align': this.tone(520, 780, now, .075, .055, 'triangle'); break;
+      case 'turn': this.grit(now, .14, .09, 1120); this.tone(240, 390, now, .13, .048, 'triangle'); break;
+      case 'jam': this.grit(now, .065, .18, 720); this.tone(175, 115, now, .08, .085, 'triangle'); break;
       case 'insert':
       case 'open': this.playSample(cue, now); break;
       case 'snap': this.grit(now, .16, .35, 3100); this.tone(205, 75, now, .19, .12, 'triangle'); break;

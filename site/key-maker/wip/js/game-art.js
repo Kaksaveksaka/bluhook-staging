@@ -6,14 +6,98 @@ const lockColors = [
   ['#ffdd9d', '#ffb06e', '#d48251'], ['#b6e9ff', '#7bcbe9', '#479ac3'],
 ];
 
+// All bows join the blade at bottom shoulder (64, 73) and close to top shoulder (64, 40).
+const KEY_BOWS = [
+  {
+    id: 'classic',
+    label: 'Classic',
+    minLevel: 1,
+    outerTail: 'L59 81 Q54 86 47 86 L24 86 Q12 86 10 74 L7 59 Q6.5 56.5 7 54 L10 39 Q12 27 24 27 L47 27 Q54 27 59 32 L64 40',
+    hole: 'M22 45 L41 45 Q45 45 45 49 L45 64 Q45 68 41 68 L22 68 Q18 68 18 64 L18 49 Q18 45 22 45 Z',
+    glint: 'M16 40 Q17 34 25 33 L45 33',
+  },
+  {
+    id: 'round',
+    label: 'Medallion',
+    minLevel: 6,
+    outerTail: 'C59 78 49 86 35 86 C19 86 7 73 7 56.5 C7 40 19 27 35 27 C49 27 59 35 64 40',
+    hole: 'M20 56.5 C20 51 24 47 29.5 47 C35 47 39 51 39 56.5 C39 62 35 66 29.5 66 C24 66 20 62 20 56.5 Z',
+    glint: 'M15 44 C19 36 27 33 36 33',
+  },
+  {
+    id: 'hex',
+    label: 'Hex',
+    minLevel: 13,
+    outerTail: 'L56 82 Q53 86 48 86 L24 86 Q19 86 17 81 L8 61 Q6.5 56.5 8 52 L17 32 Q19 27 24 27 L48 27 Q53 27 56 31 L64 40',
+    hole: 'M27 44 L37 44 Q41 44 41 48 L41 65 Q41 69 37 69 L27 69 Q23 69 23 65 L23 48 Q23 44 27 44 Z',
+    glint: 'M15 46 L21 35 Q23 33 27 33 L46 33',
+  },
+  {
+    id: 'diamond',
+    label: 'Diamond',
+    minLevel: 25,
+    outerTail: 'L41 85 Q36 88 31 85 L10 61 Q6.5 56.5 10 52 L31 28 Q36 25 41 28 L64 40',
+    hole: 'M35 44 L47 56.5 L35 69 L23 56.5 Z',
+    glint: 'M16 51 L31 35 Q35 32 40 34',
+  },
+  {
+    id: 'clover',
+    label: 'Clover',
+    minLevel: 40,
+    outerTail: 'L56 76 C53 84 46 87 38 87 C29 87 24 81 24 73 C14 73 7 66 7 56.5 C7 47 14 40 24 40 C24 32 29 26 38 26 C46 26 53 29 56 37 L64 40',
+    hole: 'M25.5 56.5 C25.5 51.8 29.3 48 34 48 C38.7 48 42.5 51.8 42.5 56.5 C42.5 61.2 38.7 65 34 65 C29.3 65 25.5 61.2 25.5 56.5 Z',
+    glint: 'M14 48 C18 44 22 44 26 44 M29 34 C32 31 36 31 41 31',
+  },
+  {
+    id: 'shield',
+    label: 'Shield',
+    minLevel: 60,
+    outerTail: 'L56 81 Q54 86 48 86 L34 86 Q19 85 8 59 Q6.5 56.5 8 54 Q19 28 34 27 L48 27 Q54 27 56 32 L64 40',
+    hole: 'M44 46 L44 67 Q44 70 40 69 L25 59 Q22 56.5 25 54 L40 44 Q44 43 44 46 Z',
+    glint: 'M16 47 Q23 34 36 33 L48 33',
+  },
+  {
+    id: 'octagon',
+    label: 'Vault',
+    minLevel: 80,
+    outerTail: 'L58 76 L49 86 L23 86 L8 71 L8 42 L23 27 L49 27 L58 37 L64 40',
+    hole: 'M23.5 56.5 C23.5 51.2 27.8 47 33 47 C38.2 47 42.5 51.2 42.5 56.5 C42.5 61.8 38.2 66 33 66 C27.8 66 23.5 61.8 23.5 56.5 Z',
+    glint: 'M14 45 L25 33 L45 33',
+  },
+  {
+    id: 'crown',
+    label: 'Crown',
+    minLevel: 100,
+    outerTail: 'L56 80 Q53 86 46 86 L18 86 Q10 86 12 79 L19 68 L8 59 Q5.5 56.5 8 54 L19 45 L12 34 Q10 27 18 27 L46 27 Q53 27 56 33 L64 40',
+    hole: 'M28 56.5 C28 51 32 47 37 47 C42 47 46 51 46 56.5 C46 62 42 66 37 66 C32 66 28 62 28 56.5 Z',
+    glint: 'M18 33 L45 33',
+  },
+];
+
+const bowById = new Map(KEY_BOWS.map(bow => [bow.id, bow]));
+const getKeyBow = id => bowById.get(id) ?? KEY_BOWS[0];
+
 const keyColorIndex = (number, index) => (number - 1 + index) % keyColors.length;
+
+function keyBowStyle(number = 1, index = 0) {
+  let unlockedCount = 1;
+  for (let i = 1; i < KEY_BOWS.length; i++) {
+    if (number >= KEY_BOWS[i].minLevel) unlockedCount = i + 1;
+  }
+  const milestone = KEY_BOWS.findIndex(bow => bow.minLevel === number);
+  const base = milestone >= 0
+    ? milestone
+    : (unlockedCount - 1 + Math.floor(Math.max(0, number - 1) / 3)) % unlockedCount;
+  return KEY_BOWS[(base + index) % unlockedCount].id;
+}
 
 function artIcon(name, className = '') {
   return `<svg class="${className}" aria-hidden="true"><use href="#i-${name}"/></svg>`;
 }
 
-function artKey(pattern, {index = 0, lcd = false, selected = -1, id = 'blank', split = false} = {}) {
-  const [top, side] = keyColors[index];
+function artKey(pattern, {index = 0, bow = 'classic', lcd = false, selected = -1, id = 'blank', split = false} = {}) {
+  const [top, side] = keyColors[index % keyColors.length];
+  const bowSpec = getKeyBow(bow);
   const pitch = Math.min(35, 126 / pattern.length);
   const left = 145 - pitch * pattern.length / 2;
   const centers = pattern.map((_, i) => left + pitch * (i + .5));
@@ -24,7 +108,7 @@ function artKey(pattern, {index = 0, lcd = false, selected = -1, id = 'blank', s
     const floor = 38 + depth * 5.8;
     return `H${x - edge}L${x - 4} ${floor}H${x + 4}L${x + edge} 38`;
   }).join('');
-  const outline = `M62 40H72L78 38${cuts}H207L228 59 217 73H66L55 85H26Q14 85 12 73L7 48Q5 34 17 30L44 25Q54 23 58 33Z M22 45l19-5q3-.6 4 3l2.6 11q.7 3-2.7 4L27 62q-3 .8-4-2l-3-11q-.8-3 2-4Z`;
+  const outline = `M64 40H72L78 38${cuts}H207L228 59 217 73H64 ${bowSpec.outerTail} Z ${bowSpec.hole}`;
   if (lcd) {
     const cursor = centers[selected];
     return `<svg class="lcd-key" viewBox="0 0 240 91" aria-hidden="true">
@@ -32,13 +116,13 @@ function artKey(pattern, {index = 0, lcd = false, selected = -1, id = 'blank', s
       ${pattern.map((depth, i) => `<text x="${centers[i]}" y="22" text-anchor="middle" class="${i === selected ? 'selected-number' : ''}">${depth}</text>`).join('')}
       <path class="lcd-cursor" d="M${cursor} 1v7m-3-3 3 3 3-3"/>
       <path class="lcd-profile" d="${outline}" fill-rule="evenodd"/>
-      <path class="lcd-groove" d="M72 66h142"/>
+      <path class="lcd-groove" d="M72 65h142"/>
     </svg>`;
   }
   const key = `<path d="${outline}" transform="translate(0 4)" fill="${side}"/><path d="${outline}" fill="url(#key-fill-${id})"/>
-    <path d="M69 68h148" stroke="${side}" stroke-width="4" fill="none" opacity=".76"/>
-    <path d="M16 41q1-3 6-4l21-5M69 65h144" stroke="#fff9ed" stroke-width="2.7" opacity=".74" fill="none"/>`;
-  return `<svg class="plastic-key" viewBox="0 0 240 102" aria-hidden="true">
+    <path d="M69 67h146" stroke="${side}" stroke-width="3.6" fill="none" opacity=".76"/>
+    <path d="${bowSpec.glint} M69 64h142" stroke="#fff9ed" stroke-width="2.6" opacity=".76" fill="none"/>`;
+  return `<svg class="plastic-key" data-bow="${bowSpec.id}" viewBox="0 0 240 102" aria-hidden="true">
     <defs><linearGradient id="key-fill-${id}" x2="0" y2="1"><stop stop-color="${top}"/><stop offset="1" stop-color="${side}"/></linearGradient>
       ${split ? `<clipPath id="key-rear-${id}"><path d="M0 0H122L115 52l10 9-12 41H0Z"/></clipPath><clipPath id="key-tip-${id}"><path d="M122 0h118v102H113l12-41-10-9Z"/></clipPath>` : ''}
     </defs><g fill-rule="evenodd" stroke="#22157d" stroke-width="3.4" stroke-linejoin="round" stroke-linecap="round">
@@ -46,48 +130,62 @@ function artKey(pattern, {index = 0, lcd = false, selected = -1, id = 'blank', s
     </g></svg>`;
 }
 
-const keyEntryX = 118;
-const keyEntryY = 136;
-
-function artLock(count, {index = 0, number = 1, open = false, id = 'lock', testKey = ''} = {}) {
+function artLock(count, {index = 0, number = 1, open = false, id = 'lock'} = {}) {
   const [top, face, edge] = lockColors[(number - 1) % lockColors.length];
-  return `<svg class="work-lock${open ? ' opened' : ''}" viewBox="${id === 'hero' ? '101 -8 207 220' : '0 -4 320 218'}" aria-hidden="true">
+  const shackleY = open ? -26 : 0;
+  const boltX = open ? -16 : 0;
+  return `<svg class="work-lock${open ? ' opened' : ''}" viewBox="${id === 'hero' ? '101 -10 207 222' : '0 -6 320 220'}" aria-hidden="true">
     <defs>
       <linearGradient id="lock-face-${id}" x2="0" y2="1"><stop stop-color="${top}"/><stop offset="1" stop-color="${face}"/></linearGradient>
-      <linearGradient id="lock-steel-${id}" x2="0" y2="1"><stop stop-color="#f5f0ff"/><stop offset=".4" stop-color="#d7cfee"/><stop offset="1" stop-color="#a79bc8"/></linearGradient>
-      <clipPath id="lock-window-${id}"><rect x="126" y="104" width="154" height="59" rx="9"/></clipPath>
+      <linearGradient id="lock-steel-${id}" x2="0" y2="1"><stop stop-color="#faf8ff"/><stop offset=".42" stop-color="#dad2f0"/><stop offset="1" stop-color="#9e91c4"/></linearGradient>
+      <linearGradient id="lock-brass-${id}" x2="0" y2="1"><stop stop-color="#ffe587"/><stop offset="1" stop-color="#ef9d35"/></linearGradient>
+      <clipPath id="lock-window-${id}"><rect x="128" y="102" width="152" height="63" rx="10"/></clipPath>
     </defs>
-    <ellipse cx="203" cy="204" rx="90" ry="5.5" fill="#302379" opacity=".14"/>
-    <path d="M162 82V77h20v5m43 0v-5h20v5" fill="#3d315f" stroke="#211841" stroke-width="2.2" stroke-linejoin="round"/>
-    <g class="lock-shackle" fill="none" stroke-linecap="round">
-      <path d="M172 109V52a31.5 31.5 0 0 1 63 0v31" stroke="#25204a" stroke-width="17"/>
-      <path d="M172 109V52a31.5 31.5 0 0 1 63 0v31" stroke="url(#lock-steel-${id})" stroke-width="11.5"/>
-      <path d="M169 70V53a34.5 34.5 0 0 1 32-35" stroke="#fffdf7" stroke-width="2" opacity=".82"/>
+    <ellipse cx="204" cy="205" rx="92" ry="6" fill="#251877" opacity=".15"/>
+    <g class="lock-shackle" transform="translate(0 ${shackleY})" fill="none" stroke-linecap="round">
+      <path d="M169 108V52a34 34 0 0 1 68 0v32" stroke="#22157d" stroke-width="19" stroke-linejoin="round"/>
+      <path d="M169 108V52a34 34 0 0 1 68 0v32" stroke="url(#lock-steel-${id})" stroke-width="12.5" stroke-linejoin="round"/>
+      <path d="M165 69V53a38 38 0 0 1 35-38" stroke="#fffdf7" stroke-width="2.2" opacity=".88"/>
+      <rect x="226" y="71" width="7" height="10" rx="2.5" fill="#22157d"/>
     </g>
-    <rect x="112" y="87" width="182" height="111" rx="19" fill="${edge}" stroke="#25204a" stroke-width="3.2"/>
-    <rect x="112" y="83" width="182" height="108" rx="19" fill="url(#lock-face-${id})" stroke="#25204a" stroke-width="3.2"/>
-    <path d="M134 90h138q9 0 13 7" fill="none" stroke="#fffdf7" stroke-width="2.3" stroke-linecap="round" opacity=".66"/>
-    <rect x="126" y="104" width="154" height="59" rx="9" fill="#302b4e" stroke="#25204a" stroke-width="3"/>
-    <path d="M130 119v-4q0-7 7-7h131" fill="none" stroke="#ffffff" stroke-opacity=".17" stroke-width="2" stroke-linecap="round"/>
-    <path d="M130 145h83v-22h-83Z" fill="#211b36"/>
-    <path d="M128 147h109m-109 4h107" fill="none" stroke="#b2aacd" stroke-width="1.35" opacity=".43"/>
+    <path d="M158 84v-6h22v6m46 0v-6h22v6" fill="#473a6f" stroke="#22157d" stroke-width="2.4" stroke-linejoin="round"/>
+    <rect x="112" y="88" width="184" height="113" rx="22" fill="${edge}" stroke="#22157d" stroke-width="3.4"/>
+    <rect x="112" y="82" width="184" height="110" rx="22" fill="url(#lock-face-${id})" stroke="#22157d" stroke-width="3.4"/>
+    <path d="M134 89h140q9 0 13 7" fill="none" stroke="#fffdf7" stroke-width="2.5" stroke-linecap="round" opacity=".72"/>
+    <circle cx="125" cy="95" r="2.6" fill="#fffdf7" stroke="#22157d" stroke-width="1.6"/>
+    <circle cx="283" cy="95" r="2.6" fill="#fffdf7" stroke="#22157d" stroke-width="1.6"/>
+    <circle cx="125" cy="179" r="2.6" fill="${edge}" stroke="#22157d" stroke-width="1.6"/>
+    <circle cx="283" cy="179" r="2.6" fill="${edge}" stroke="#22157d" stroke-width="1.6"/>
+    <rect x="128" y="102" width="152" height="63" rx="10" fill="#2b2449" stroke="#22157d" stroke-width="3.2"/>
     <g clip-path="url(#lock-window-${id})">
-      <path d="M216 149v-31h32v31h15" fill="none" stroke="#6f648c" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
-      <path class="lock-bolt" d="M230 105h14v32l-5 6h-9l-5-6v-25Z" fill="#cabcde" stroke="#211b36" stroke-width="2.2" stroke-linejoin="round"/>
-      <path class="lock-bolt" d="M231 114v17" fill="none" stroke="#f9edff" stroke-width="2.2" stroke-linecap="round" opacity=".68"/>
-      <path d="M253 134h13" fill="none" stroke="#a99fbd" stroke-width="2" stroke-linecap="round"/>
+      <rect x="128" y="102" width="152" height="63" fill="#261f42"/>
+      <rect x="128" y="114" width="90" height="22" fill="#463b72" stroke="#22157d" stroke-width="1.8"/>
+      <rect x="128" y="121" width="90" height="8" fill="#1b1530"/>
+      <line x1="128" y1="136" x2="218" y2="136" stroke="#85e8bd" stroke-width="1.4" stroke-dasharray="3 3" opacity=".6"/>
+      ${[145, 169, 193].map((px, pi) => {
+        const drop = [11, 6, 13][pi];
+        return `<rect x="${px - 5}" y="136" width="10" height="28" rx="3" fill="#1b1530"/>
+          <path d="M${px - 3} 162l6-3-6-3 6-3-6-3" fill="none" stroke="#9b8fc2" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+          <rect x="${px - 3.6}" y="${127 + drop}" width="7.2" height="10" rx="2" fill="#d3cbe8" stroke="#22157d" stroke-width="1.4"/>
+          <rect x="${px - 3.6}" y="${125}" width="7.2" height="${drop + 2}" rx="2" fill="url(#lock-brass-${id})" stroke="#22157d" stroke-width="1.4"/>`;
+      }).join('')}
+      <circle cx="225" cy="125" r="8" fill="#8275ab" stroke="#22157d" stroke-width="2"/>
+      <g transform="translate(${boltX} 0)">
+        <path d="M227 118h30q5 0 5 7t-5 7h-30Z" fill="#dfd7f5" stroke="#22157d" stroke-width="2.2" stroke-linejoin="round"/>
+        <path d="M231 122h23" stroke="#fffdf7" stroke-width="2" stroke-linecap="round" opacity=".75"/>
+      </g>
+      <path d="M242 100h16l-22 68h-16Z" fill="#fffdf7" opacity=".08"/>
     </g>
-    <path d="M107 128l8-6h20v28h-20l-8-6Z" fill="#211b36" stroke="#25204a" stroke-width="2.5" stroke-linejoin="round"/>
-    ${testKey}
-    <path class="entry-rim" d="M107 128l8-6h19m-27 22 8 6h19" fill="none" stroke="#a89bbf" stroke-width="2.6" stroke-linecap="round"/>
-    <path d="M251 107h13l-17 21h-13Z" fill="#fffdf7" opacity=".09"/>
+    <rect x="128" y="102" width="152" height="63" rx="10" fill="none" stroke="#22157d" stroke-width="3.2"/>
+    <path d="M106 121l9-5h15v28h-15l-9-5Z" fill="#dad2f0" stroke="#22157d" stroke-width="2.8" stroke-linejoin="round"/>
+    <rect x="112" y="121" width="11" height="18" rx="2" fill="#22157d"/>
     ${Array.from({length: count}, (_, i) => {
-      const x = 203 + (i - (count - 1) / 2) * 19;
+      const x = 204 + (i - (count - 1) / 2) * 19;
       const done = i < index || open;
       const color = keyColors[keyColorIndex(number, i)][0];
-      return `<g transform="translate(${x} 177)">
-        <circle r="6.2" fill="${done || i === index ? color : '#fffdf7'}" fill-opacity="${done || i === index ? '1' : '.52'}" stroke="#39305d" stroke-width="1.55"/>
-        ${done ? '<path d="m-2.8 0 1.9 2 3.9-4" fill="none" stroke="#25204a" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>' : ''}
+      return `<g transform="translate(${x} 179)">
+        <circle r="6.4" fill="${done || i === index ? color : '#fffdf7'}" fill-opacity="${done || i === index ? '1' : '.55'}" stroke="#22157d" stroke-width="1.7"/>
+        ${done ? '<path d="m-2.8 0 1.9 2 3.9-4" fill="none" stroke="#22157d" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>' : ''}
       </g>`;
     }).join('')}
   </svg>`;
@@ -95,35 +193,22 @@ function artLock(count, {index = 0, number = 1, open = false, id = 'lock', testK
 
 function artHero() {
   return `<div class="home-lock">${artLock(1, {open: true, id: 'hero'})}</div>
-    <div class="home-key">${artKey([1, 3, 2], {id: 'hero'})}</div>
+    <div class="home-key">${artKey([1, 3, 2], {id: 'hero', bow: 'classic'})}</div>
     <svg viewBox="0 0 300 228" class="hero-glints" aria-hidden="true"><path d="M243 33q3 19 19 22-17 2-19 21-2-19-19-21 17-3 19-22Z" fill="#ffcd54"/><path d="M58 46q1 11 11 13-10 1-11 12-1-11-11-12 10-2 11-13Z" fill="#8c71eb"/><path d="m264 123 5-11m5 18 11-5" fill="none" stroke="#ff8aa3" stroke-width="4" stroke-linecap="round"/></svg>`;
 }
 
-function artPrinter(pattern, index) {
+function artPrinter(pattern, index, bow = 'classic') {
   return `<div class="printer" aria-hidden="true">
     <div class="printer-shell"><div class="printer-bay">
       <div class="printer-rail"></div><div class="printer-nozzle"></div>
-      <div class="printer-key">${artKey(pattern, {index, id: 'print'})}</div><div class="printer-tray"></div>
+      <div class="printer-key">${artKey(pattern, {index, bow, id: 'print'})}</div><div class="printer-tray"></div>
     </div><div class="printer-console"><span class="printer-led"></span><div class="printer-meter"><i></i></div><span class="printer-dial"></span></div></div>
   </div>`;
 }
 
 function artTest(round) {
-  const {phase, count, index, blank, matches, level} = round;
-  const unlocked = phase === 'success';
-  const last = index === count - 1;
-  const state = unlocked ? ' just-unlocked' : phase === 'validate' ? (matches ? (last ? ' testing-final' : ' testing-match') : ' testing-snap') : '';
-  // Keep the blade visible through the slot and the cutaway while the case covers it elsewhere.
-  const testKey = phase === 'validate' || unlocked ? `<defs><clipPath id="test-key-entry"><path d="M-300-145H-11V-11H8V-28H156V26H8V11H-11V145H-300Z"/></clipPath></defs>
-    <g class="test-key" transform="translate(${keyEntryX} ${keyEntryY})">
-      <g clip-path="url(#test-key-entry)"><g class="test-pivot"><g class="test-slide">
-        <svg x="-120.84" y="-31.27" width="127.2" height="54.06" viewBox="0 0 240 102" overflow="visible">${artKey(blank, {index: keyColorIndex(level.number, index), id: 'test', split: !matches})}</svg>
-      </g></g></g>
-      ${!matches ? '<path class="snap-flash" d="M-21-14l3 8 8 3-8 3-3 8-3-8-8-3 8-3Z" fill="#fff3a3"/>' : ''}
-    </g>` : '';
-  return `<div class="lock-scene${state}">${artLock(count, {index, number: level.number, open: unlocked, testKey})}
-    ${unlocked ? '<div class="unlock-glints" aria-hidden="true"><i></i><i></i><i></i><i></i></div>' : ''}
-  </div>`;
+  const {phase, count, level} = round;
+  return `<div class="lock-scene" data-lock-phase="${phase}" data-key-bow="${keyBowStyle(level.number, round.index)}">${artLock(count, {index: round.index, number: level.number, open: phase === 'success'})}</div>`;
 }
 
-export {artIcon, artKey, artHero, artPrinter, artTest, keyColorIndex, keyColors};
+export {KEY_BOWS, artIcon, artKey, artHero, artPrinter, artTest, getKeyBow, keyBowStyle, keyColorIndex, keyColors, lockColors};
