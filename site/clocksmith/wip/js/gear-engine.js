@@ -47,7 +47,7 @@ export function compileClock(level) {
 const occupiedTypes = ({ level }, placement) => level.shafts.map((shaft, i) => shaft.fixed || level.tray[placement[i]] || null);
 const contactAt = (clock, i, j, a, b) => clock.pairs[i][j].get(a).get(b);
 
-export function evaluateClock(clock, placement, { ignoreDirection = false } = {}) {
+export function evaluateClock(clock, placement, { ignoreDirection = false, geometryOnly = false } = {}) {
   const { level } = clock;
   const types = occupiedTypes(clock, placement);
   const links = types.map(() => []);
@@ -99,10 +99,13 @@ export function evaluateClock(clock, placement, { ignoreDirection = false } = {}
     matches: !direction || motion[shaft]?.direction === direction
   }));
   const filled = level.shafts.every((shaft, i) => shaft.optional || types[i]);
+  const stopped = level.shafts.every((shaft, i) => !shaft.stop || !motion[i]?.powered);
+  const inBudget = !level.gearLimit || placement.filter(item => item != null).length <= level.gearLimit;
   const reason = collisions.length ? 'collision' : jammed ? 'jam' : !filled ? 'missing' :
     outputs.some(output => !output.powered) ? 'gap' :
+    !geometryOnly && !inBudget ? 'budget' : !geometryOnly && !stopped ? 'stop' :
     !ignoreDirection && outputs.some(output => !output.matches) ? 'direction' : null;
-  return { solved: !reason, reason, motion, links, outputs, collisions };
+  return { solved: !reason, reason, motion, links, outputs, collisions, stopped, inBudget };
 }
 
 export function placementProblem(clock, placement, shaftIndex, item) {
@@ -178,6 +181,10 @@ export function solveClock(level) {
   const used = new Set();
   const starts = new Set();
   const directions = new Set();
+  const routes = new Set();
+  const wrongRoutes = new Set();
+  const forbiddenRoutes = new Set();
+  const overBudgetRoutes = new Set();
   let solutions = 0;
   let minPlaced = Infinity;
   let solution = null;
@@ -186,10 +193,16 @@ export function solveClock(level) {
   function visit(depth) {
     if (depth === shafts.length) {
       leaves++;
-      const result = evaluateClock(clock, placement, { ignoreDirection: true });
+      const result = evaluateClock(clock, placement, { ignoreDirection: true, geometryOnly: true });
       if (!result.solved) return;
+      const route = shafts.filter(({ index }) => result.motion[index]?.powered).map(({ index }) => index).join(',');
       directions.add(result.outputs.map(output => result.motion[output.shaft].direction).join(','));
-      if (result.outputs.some(output => !output.matches)) return;
+      const correctDirection = result.outputs.every(output => output.matches);
+      if (!result.stopped && result.inBudget && correctDirection) forbiddenRoutes.add(route);
+      if (!result.inBudget && result.stopped && correctDirection) overBudgetRoutes.add(route);
+      if (!correctDirection && result.inBudget && result.stopped) wrongRoutes.add(route);
+      if (!result.stopped || !result.inBudget || !correctDirection) return;
+      routes.add(route);
       solutions++;
       for (const { index } of shafts) {
         if (placement[index] !== null) starts.add(index + ':' + level.tray[placement[index]]);
@@ -218,5 +231,6 @@ export function solveClock(level) {
   }
 
   visit(0);
-  return { solutions, minPlaced, solution, leaves, directionVariants: directions.size, productivePairs: starts.size };
+  return { solutions, minPlaced, solution, leaves, directionVariants: directions.size, productivePairs: starts.size,
+    routes: routes.size, wrongRoutes: wrongRoutes.size, forbiddenRoutes: forbiddenRoutes.size, overBudgetRoutes: overBudgetRoutes.size };
 }

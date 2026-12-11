@@ -3,6 +3,8 @@
 .clock-layout .game-topbar,
 .clock-layout .home-topbar { left: 6%; right: 6%; top: max(3.5%, env(safe-area-inset-top)); }
 .clock-layout .game-topbar[hidden], .clock-layout [hidden], #clock-dialog [hidden] { display: none; }
+.clock-budget { display: block; text-align: center; margin-top: max(5px, 1.4cqw); }
+.clock-budget[data-error] { color: #a51f52; }
 .clock-layout .home-brand { top: 11%; }
 .clock-layout .home-actions { bottom: max(5%, env(safe-area-inset-bottom)); }
 .clock-home-art {
@@ -129,6 +131,7 @@
   pointer-events: none;
 }
 .clock-revealed .clock-bezel, #clock-home-art .clock-bezel { opacity: 1; transform: none; }
+.clock-revealed .clock-internals, #clock-home-art .clock-internals { visibility: hidden; }
 .clock-cinematic .clock-feedback { opacity: 0; }
 .clock-impact { animation: clock-seat .24s ease-out; transform-box: fill-box; transform-origin: center; }
 @keyframes clock-seat { 0% { scale: 1.15; } 67% { scale: .94; } 100% { scale: 1; } }

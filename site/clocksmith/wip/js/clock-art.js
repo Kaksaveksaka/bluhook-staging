@@ -50,14 +50,14 @@ export function trayArt(type) {
 }
 
 const caseShapes = {
-  watch: 'M131 20H229Q328 20 328 114V316Q328 409 237 409H123Q32 409 32 316V114Q32 20 131 20Z',
-  travel: 'M62 34H298Q330 34 330 65V355Q330 385 298 385H62Q30 385 30 355V65Q30 34 62 34Z',
-  alarm: 'M91 24H269Q333 24 333 89V345Q333 403 274 403H86Q27 403 27 345V89Q27 24 91 24Z',
-  pocket: 'M112 23H248Q328 23 328 105V326Q328 406 249 406H111Q32 406 32 326V105Q32 23 112 23Z',
-  wall: 'M105 18H255Q336 18 336 104V334Q336 410 255 410H105Q24 410 24 334V104Q24 18 105 18Z',
-  regulator: 'M104 16H264Q330 16 330 103V355Q330 391 292 407L70 409Q29 397 29 349V100Q29 16 104 16Z',
-  orbit: 'M111 17H256Q335 17 335 96V325Q335 409 254 409H108Q24 409 24 330V96Q24 28 111 17Z',
-  master: 'M96 19H236Q324 19 331 98L340 347Q341 410 263 410H101Q20 410 20 340V116Q20 78 60 57Z'
+  watch: 'M111 32H249Q313 32 313 99V326Q313 392 247 392H113Q47 392 47 326V99Q47 32 111 32Z',
+  travel: 'M50 48H310Q334 48 334 72V348Q334 372 310 372H50Q26 372 26 348V72Q26 48 50 48Z',
+  alarm: 'M180 48C267 48 337 111 337 212S269 377 180 377 23 313 23 212 93 48 180 48Z',
+  pocket: 'M180 51C281 51 330 129 330 215S275 389 180 389 30 306 30 215 79 51 180 51Z',
+  wall: 'M180 24C265 24 333 83 333 174V348Q333 393 288 393H72Q27 393 27 348V174C27 83 95 24 180 24Z',
+  regulator: 'M102 42H258L321 111V330L296 370H223L201 411H159L137 370H64L39 330V111Z',
+  orbit: 'M101 39H259L334 113V310L259 385H101L26 310V113Z',
+  master: 'M80 36H233Q284 36 299 87L321 146H338V318Q338 354 294 368L214 394H81Q22 394 22 337V117Q22 58 80 36Z'
 };
 const bezelColors = { watch:'#ff6c92', travel:'#74e2a4', alarm:'#ffb66d', pocket:'#ffe06d',
   wall:'#80d5f3', regulator:'#a695f4', orbit:'#b29af7', master:'#ffd364' };
@@ -94,9 +94,10 @@ function directionArt(direction, radius, good) {
 }
 
 function caseHardware(skin, color) {
-  if (skin === 'watch') return `<path d="M125 8V-17Q125-27 135-27H225Q235-27 235-17V8M125 405v29q0 10 10 10h90q10 0 10-10v-29" fill="${color}" stroke="${CLOCK_INK}" stroke-width="4"/>`;
-  if (skin === 'alarm') return `<path d="M34 77Q1 40 39 16Q66-3 96 31ZM326 77q33-37-5-61q-27-19-57 15Z M74 389l-15 22m227-22 15 22" fill="${color}" stroke="${CLOCK_INK}" stroke-width="5" stroke-linejoin="round"/>`;
-  if (skin === 'pocket') return `<rect x="161" y="1" width="38" height="26" rx="8" fill="${color}" stroke="${CLOCK_INK}" stroke-width="4"/><path d="M174 12h12" stroke="${CLOCK_INK}" stroke-width="2.5" stroke-linecap="round"/>`;
+  if (skin === 'watch') return `<rect x="127" y="1" width="106" height="423" rx="16" fill="${color}" stroke="${CLOCK_INK}" stroke-width="4"/><rect x="304" y="184" width="23" height="50" rx="8" fill="${color}" stroke="${CLOCK_INK}" stroke-width="4"/>`;
+  if (skin === 'alarm') return `<path d="M30 105Q2 70 43 34Q72 11 101 49ZM330 105q28-35-13-71q-29-23-58 15Z M92 356l-27 49m203-49 27 49" fill="${color}" stroke="${CLOCK_INK}" stroke-width="5" stroke-linejoin="round"/>`;
+  if (skin === 'pocket') return `<circle cx="180" cy="26" r="21" fill="none" stroke="${CLOCK_INK}" stroke-width="5"/><rect x="156" y="40" width="48" height="22" rx="8" fill="${color}" stroke="${CLOCK_INK}" stroke-width="4"/>`;
+  if (skin === 'travel') return `<path d="M42 344H318L345 394H15Z" fill="${color}" stroke="${CLOCK_INK}" stroke-width="4" stroke-linejoin="round"/>`;
   if (skin === 'regulator') return `<path d="M72 368h216v25q0 14-16 14H88q-16 0-16-14Z" fill="${color}" stroke="${CLOCK_INK}" stroke-width="3"/>`;
   return '';
 }
@@ -110,15 +111,17 @@ function clockFrame(level, projection) {
   const pinY = level.outside ? top + 42 : 76;
   const ringY = level.outside ? (top + 409) / 2 : 212;
   const ringRadius = level.outside ? (409 - top) / 2 - 23 : 156;
-  const pillars = [[54,pinY],[306,pinY],[54,350],[306,350]].map(([x,y]) =>
+  const pins = ['alarm','pocket','orbit'].includes(level.skin) ? [[180,pinY-7],[180,361]] : [[80,pinY],[280,pinY],[80,350],[280,350]];
+  const pillars = pins.map(([x,y]) =>
     `<circle cx="${x}" cy="${y}" r="4" class="clock-case-pin"/><path d="M${x-1.6} ${y+1.6}l3.2-3.2" stroke="#a69780" stroke-width="1.25" stroke-linecap="round"/>`).join('');
-  const face = `<g class="clock-bezel">${caseHardware(level.skin,color)}
-    <path d="${profile}" fill="none" stroke="${CLOCK_INK}" stroke-width="13"/>
-    <path d="${profile}" fill="none" stroke="${color}" stroke-width="8"/>
-    <ellipse cx="180" cy="${level.outside ? 263 : 211}" rx="144" ry="${level.outside ? 129 : 174}" fill="none" stroke="#fff9ee" stroke-width="1.9" opacity=".92"/>
+  const hardware = caseHardware(level.skin,color);
+  const face = `<g class="clock-bezel">${hardware}
+    <path d="${profile}" fill="${color}" stroke="${CLOCK_INK}" stroke-width="5" stroke-linejoin="round"/>
+    <path d="${profile}" transform="translate(180 ${ringY}) scale(.91) translate(-180 ${-ringY})" fill="#fff9ee" stroke="${CLOCK_INK}" stroke-width="2.8" stroke-linejoin="round"/>
+    ${dialFace(ringY)}
   </g>`;
   return {
-    plate: `<path class="clock-case-edge" transform="translate(0 7)" d="${profile}"/>
+    plate: `${hardware}<path class="clock-case-edge" transform="translate(0 7)" d="${profile}"/>
       <path class="clock-case" d="${profile}"/>
       <ellipse class="clock-plate-line" cx="180" cy="${ringY}" rx="127" ry="${ringRadius}"/>${pillars}`,
     face
@@ -129,16 +132,12 @@ function smallHand(radius, good) {
   return `<path data-clock-hand d="M0 2.5V${-radius * .51}" stroke="${good ? '#1a7c62' : CLOCK_INK}" stroke-width="${Math.max(1.55,radius*.105)}" stroke-linecap="round"/>`;
 }
 
-function dialFace() {
-  const marks = Array.from({ length: 12 }, (_, i) => `<path transform="rotate(${i*30})" d="M0 -53v${i%3 === 0 ? 8 : 4}" stroke="${CLOCK_INK}" stroke-width="${i%3 === 0 ? 2.1 : 1.25}" stroke-linecap="round"/>`).join('');
-  return `<g transform="translate(180 202)">
-    <circle r="64" fill="#fffaf0" fill-opacity=".92" stroke="${CLOCK_INK}" stroke-width="3.4"/>
-    <circle r="58" fill="none" stroke="#e3cfb3" stroke-width="1"/>
-    ${marks}
-    <path d="M0 4v-29" transform="rotate(54)" fill="none" stroke="${CLOCK_INK}" stroke-width="4" stroke-linecap="round"/>
-    <path data-dial-minute d="M0 5v-39" transform="rotate(-34)" fill="none" stroke="${CLOCK_INK}" stroke-width="3" stroke-linecap="round"/>
-    <path data-dial-second d="M0 10v-45" transform="rotate(110)" fill="none" stroke="#eb477f" stroke-width="1.7" stroke-linecap="round"/>
-    <circle r="5" fill="#ffcd59" stroke="${CLOCK_INK}" stroke-width="2"/>
+function dialFace(y) {
+  return `<g transform="translate(180 ${y})">
+    <path d="M0 7V-62" transform="rotate(54)" fill="none" stroke="${CLOCK_INK}" stroke-width="9" stroke-linecap="round"/>
+    <path data-dial-minute d="M0 10V-93" transform="rotate(-34)" fill="none" stroke="${CLOCK_INK}" stroke-width="6.2" stroke-linecap="round"/>
+    <path data-dial-second d="M0 21V-108" transform="rotate(110)" fill="none" stroke="#eb477f" stroke-width="2.6" stroke-linecap="round"/>
+    <circle r="9" fill="#ffcd59" stroke="${CLOCK_INK}" stroke-width="3"/>
   </g>`;
 }
 
@@ -166,7 +165,7 @@ export class ClockArt {
       const xy = `translate(${shaft.x} ${shaft.y})`;
       const objective = level.outputs.find(output => output.shaft === i);
       if (type) {
-        const color = shaft.source ? CLOCK_MINT : objective ? '#ffe06d' : undefined;
+        const color = shaft.stop ? '#f67b91' : shaft.source ? CLOCK_MINT : objective ? '#ffe06d' : undefined;
         gears.push(`<g transform="${xy}"><g class="${i === seated ? 'clock-impact' : ''}">
           <g data-rotor="${i}">${gearArt(type, color)}</g>
         </g></g>`);
@@ -179,11 +178,16 @@ export class ClockArt {
           data-peg="${i}" transform="${xy}" tabindex="0" role="button" aria-label="${label}">
           <circle class="shaft-hit" r="${Math.max(radius, 15)}" fill="transparent"/>
           ${type ? '' : '<circle class="shaft-ring" r="10"/><circle class="shaft-pivot" r="4"/>'}
+          ${shaft.plane && !type ? '<circle r="13.5" fill="none" stroke="#3c9caa" stroke-width="1.15"/>' : ''}
         </g>`);
       }
       if (shaft.source) marks.push(`<g transform="${xy}" pointer-events="none">
         <circle r="8.2" fill="${CLOCK_PAPER}" stroke="${CLOCK_INK}" stroke-width="1.5"/>
         <path d="m1-5-4.5 6H0l-.9 4.6L4-.5H.8Z" fill="${CLOCK_INK}"/>
+      </g>`);
+      if (shaft.stop) marks.push(`<g transform="${xy}" pointer-events="none" role="img" aria-label="Keep this red gear still">
+        <circle r="8" fill="${result.motion[i]?.powered ? '#a51f52' : '#d43a63'}" stroke="${CLOCK_INK}" stroke-width="1.35"/>
+        <rect x="-3" y="-3" width="6" height="6" rx="1" fill="white"/>
       </g>`);
       if (objective) {
         const output = result.outputs.find(entry => entry.shaft === i);
@@ -195,11 +199,10 @@ export class ClockArt {
       }
     });
     this.svg.innerHTML = `<g class="clock-world">${frame.plate}
-      <g data-gears transform="translate(${projection.x} ${projection.y}) scale(${projection.scale})">
+      <g class="clock-internals" data-gears transform="translate(${projection.x} ${projection.y}) scale(${projection.scale})">
         ${gears.join('')}${marks.join('')}${sockets.join('')}<g data-ghost class="clock-ghost" visibility="hidden"></g>
       </g>
       ${frame.face}
-      <g class="clock-bezel">${dialFace()}</g>
     </g>`;
     this.group = this.svg.querySelector('[data-gears]');
     this.ghost = this.svg.querySelector('[data-ghost]');
