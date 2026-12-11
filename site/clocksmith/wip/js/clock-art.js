@@ -132,6 +132,21 @@ function smallHand(radius, good) {
   return `<path data-clock-hand d="M0 2.5V${-radius * .51}" stroke="${good ? '#1a7c62' : CLOCK_INK}" stroke-width="${Math.max(1.55,radius*.105)}" stroke-linecap="round"/>`;
 }
 
+function drawClockBelts(level, motion) {
+  return (level.belts ?? []).map(([a, b]) => {
+    const from = level.shafts[a], to = level.shafts[b];
+    const line = Math.hypot(to.x - from.x, to.y - from.y);
+    const nx = (from.y - to.y) / line, ny = (to.x - from.x) / line;
+    const start = gearRadius(from.fixed) * .72 || 12;
+    const end = gearRadius(to.fixed) * .72 || 12;
+    const belt = [-1, 1].map(side => `M${from.x + nx*start*side} ${from.y + ny*start*side}L${to.x + nx*end*side} ${to.y + ny*end*side}`).join('');
+    return `<g role="img" aria-label="Belt carries the same direction between two shafts" pointer-events="none">
+      <path d="${belt}" fill="none" stroke="#fff9ed" stroke-width="5.6"/>
+      <path d="${belt}" fill="none" stroke="${motion[a]?.powered ? '#258e71' : '#6655a1'}" stroke-width="2.25" stroke-dasharray="4 2"/>
+    </g>`;
+  }).join('');
+}
+
 function dialFace(y) {
   return `<g transform="translate(180 ${y})">
     <path d="M0 7V-62" transform="rotate(54)" fill="none" stroke="${CLOCK_INK}" stroke-width="9" stroke-linecap="round"/>
@@ -200,7 +215,7 @@ export class ClockArt {
     });
     this.svg.innerHTML = `<g class="clock-world">${frame.plate}
       <g class="clock-internals" data-gears transform="translate(${projection.x} ${projection.y}) scale(${projection.scale})">
-        ${gears.join('')}${marks.join('')}${sockets.join('')}<g data-ghost class="clock-ghost" visibility="hidden"></g>
+        ${drawClockBelts(level, result.motion)}${gears.join('')}${marks.join('')}${sockets.join('')}<g data-ghost class="clock-ghost" visibility="hidden"></g>
       </g>
       ${frame.face}
     </g>`;

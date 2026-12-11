@@ -7,6 +7,7 @@ import { CLOCK_LEVELS } from './campaign.js';
 import { GearRound, placementProblem } from './gear-engine.js';
 import { ClockArt, clockIcon, trayArt } from './clock-art.js';
 import { ClockAudio } from './clock-audio.js';
+import { ClockCamera } from './clock-camera.js';
 
 const clockFind = id => document.getElementById(id);
 const clockLayout = clockFind('clock-game');
@@ -34,10 +35,13 @@ let clockTickAt = null;
 let clockMessageTimer = 0;
 let clockFeedbackTimer = 0;
 let clockFailed = 0;
-let clockRuns = 0;
+let clockMoves = 0;
 let clockStartedAt = 0;
 let clockAttempt = 0;
 let clockSuspended = false;
+const clockView = new ClockCamera(clockBoard,
+  () => Boolean(clockRound && !clockRound.locked && !clockDialog.open && clockBoard.hasAttribute('data-zoomable')),
+  cancelClockDrag);
 
 const clockPlatform = createPlatformRuntime({
   config: PLATFORM_CONFIG,
@@ -102,7 +106,12 @@ function clockExplain(text = '', error = false, duration = 0) {
 const clockLessons = {
   1: 'Drag the gear onto the empty shaft.',
   2: 'Find the gear that meets both rims.',
-  8: 'Build a route that turns the hand with the arrow.',
+  5: 'Split the drive to power both hands.',
+  6: 'Choose the route that turns the hand with the arrow.',
+  7: 'A belt carries the turn without reversing it.',
+  8: 'Power the hand and keep the red gear still.',
+  9: 'Repair both drives on this clock.',
+  27: 'Pinch or scroll to zoom. Drag empty space to move.',
   21: 'Power both marked outputs.',
   78: 'Both drives need a working route.',
   93: 'A stacked gear carries motion between two layers.'
@@ -134,8 +143,6 @@ function redrawClock(seated = -1) {
   clockFind('clock-levels').style.setProperty('--progress', (100 * targets / level.outputs.length) + '%');
   clockFind('clock-undo').disabled = clockRound.locked || clockRound.history.length === 0;
   clockFind('clock-reset').disabled = clockRound.locked || clockRound.history.length === 0;
-  clockFind('clock-run').hidden = level.auto;
-  clockFind('clock-run').disabled = clockRound.locked;
   clockTray.inert = clockRound.locked;
   clockFind('clock-tools').inert = clockRound.locked;
   for (const button of clockTray.querySelectorAll('button')) {
@@ -163,7 +170,7 @@ function beginClock(levelNumber) {
   clockArt = new ClockArt(clockBoard, level);
   clockWin = null;
   clockSelected = null;
-  clockFailed = clockRuns = 0;
+  clockFailed = clockMoves = 0;
   clockStartedAt = performance.now();
   clockAttempt++;
   clockLayout.classList.remove('home-mode', 'clock-cinematic', 'clock-revealed');
@@ -171,6 +178,9 @@ function beginClock(levelNumber) {
   clockFind('home-screen').hidden = true;
   clockFind('clock-header').hidden = clockFind('clock-play').hidden = false;
   clockFind('clock-header').inert = false;
+  const large = level.scale === 'large' || level.shafts.length >= 14;
+  clockView.configure(large);
+  clockFind('clock-fit').hidden = !large;
   clockFind('clock-skip').hidden = true;
   clockStage.removeAttribute('data-jam');
   clockFind('level-number').textContent = 'LEVEL ' + clockLabel(level.id);
@@ -254,38 +264,29 @@ function placeClockItem(peg, item) {
   clockAudio.cue('seat');
   clockHaptic('medium');
   clockRecord('gear_place', { shaft: peg, size: level.tray[item] });
-  clockExplain();
-  const result = redrawClock(peg);
-  if (level.auto && result.solved) runClock(true);
+  clockMoves++;
+  checkClockRepair(redrawClock(peg));
 }
 
-function runClock(automatic = false) {
+function checkClockRepair(result) {
   if (!clockRound || clockRound.locked || clockDialog.open) return;
-  clockRuns++;
-  const result = clockRound.evaluate();
-  clockRecord('run_test', { automatic, run: clockRuns });
   if (!result.solved) {
-    clockFailed++;
-    clockAudio.cue(result.reason === 'jam' ? 'collision' : 'gap');
-    clockRecord('level_fail', { reason: result.reason, run: clockRuns });
-    clockPlatform.analytics.trackProgression('Fail', clockRound.level.id);
-    clockExplain(result.reason === 'missing' ? 'Fill the required empty shafts.' : clockFailures[result.reason], true, 2200);
-    clockStage.removeAttribute('data-jam');
-    if (result.reason === 'jam') {
-      void clockStage.getBoundingClientRect();
-      clockStage.setAttribute('data-jam', '');
-    }
+    const warning = ['direction','budget','stop','jam'].includes(result.reason);
+    if (warning) clockRecord('repair_blocked', { reason: result.reason });
+    clockExplain(warning ? clockFailures[result.reason] : '', warning, warning ? 2200 : 0);
+    clockStage.toggleAttribute('data-jam', result.reason === 'jam');
     return;
   }
   const level = clockRound.level;
   clockRound.locked = true;
   cancelClockDrag();
+  clockView.fit();
   redrawClock();
   const stars = clockFailed === 0 ? 3 : clockFailed < 3 ? 2 : 1;
   clockProgress.completed[level.id] = Math.max(stars, clockProgress.completed[level.id] || 0);
   clockProgress.level = Math.min(level.id + 1, CLOCK_LEVELS.length);
   clockStore();
-  clockRecord('level_complete', { runs: clockRuns, errors: clockFailed, elapsedMs: Math.round(performance.now() - clockStartedAt), stars });
+  clockRecord('level_complete', { moves: clockMoves, errors: clockFailed, elapsedMs: Math.round(performance.now() - clockStartedAt), stars });
   clockAds.noteWin(level.id);
   clockPlatform.analytics.trackProgression('Complete', level.id, { score: stars });
   clockPlatform.adapter.levelComplete(level.id);
@@ -410,7 +411,7 @@ function showClockResult(stars) {
   const number = clockRound.level.id;
   const last = number === CLOCK_LEVELS.length;
   openClockDialog('win', `<div class="modal-center"><h2 id="clock-dialog-title" class="modal-heading win">Clock Fixed!</h2>
-    ${clockStarsMarkup(stars)}<p class="modal-caption">Level ${clockLabel(number)} · ${clockRuns} ${clockRuns === 1 ? 'run' : 'runs'}</p>
+    ${clockStarsMarkup(stars)}<p class="modal-caption">Level ${clockLabel(number)} · ${clockMoves} ${clockMoves === 1 ? 'move' : 'moves'}</p>
     <div class="modal-stack"><button class="modal-green" id="clock-advance" type="button" autofocus>${clockIcon('arrow')}
       ${last ? 'Explore Levels' : 'Next Level'}${clockBadgeMarkup(CLOCK_LEVELS[number])}</button>
       <div class="modal-btn-row">
@@ -454,7 +455,8 @@ function showClockSettings() {
     <li>Connect the green drive to every marked output. The rims should touch.</li>
     <li>Every mesh reverses rotation. Choose a route that matches the direction arrows.</li>
     <li>Use the dotted shafts to choose a route within the gear limit.</li>
-    <li>Keep red gears still. Tap Run to test the repair.</li></ol>`);
+    <li>Keep red gears still. A correct repair starts automatically.</li>
+    <li>On large clocks, pinch or scroll to zoom, drag empty space to move, and tap Fit for the full clock.</li></ol>`);
   clockFind('clock-log-export').onclick = () => {
     const url = URL.createObjectURL(new Blob([JSON.stringify(clockLog.export(), null, 2)], { type: 'application/json' }));
     const link = document.createElement('a');
@@ -487,7 +489,7 @@ function cancelClockDrag() {
 }
 
 clockLayout.addEventListener('pointerdown', event => {
-  if (!clockRound || clockRound.locked || clockDialog.open || clockDrag || (event.pointerType === 'mouse' && event.button !== 0)) return;
+  if (!clockRound || clockRound.locked || clockDialog.open || clockDrag || clockView.pinching || (event.pointerType === 'mouse' && event.button !== 0)) return;
   const trayButton = event.target.closest('[data-item]:not(:disabled)');
   const peg = event.target.closest('[data-peg]');
   const item = trayButton ? Number(trayButton.dataset.item) : peg ? clockRound.placement[Number(peg.dataset.peg)] : null;
@@ -525,7 +527,8 @@ function dropClockGear(event) {
       clockSelected = null;
       clockRecord('gear_remove', { shaft: peg });
       clockAudio.cue('undo');
-      redrawClock();
+      clockMoves++;
+      checkClockRepair(redrawClock());
     }
     return;
   }
@@ -581,19 +584,21 @@ clockFind('home-levels').onclick = clockFind('clock-levels').onclick = () => sho
 clockFind('home-settings').onclick = clockFind('clock-settings').onclick = showClockSettings;
 clockFind('game-sound').onclick = clockFind('home-sound').onclick = toggleClockSound;
 bindClockControl('clock-skip', skipClockRepair);
-bindClockControl('clock-run', () => { clockAudio.warm(); runClock(); });
+bindClockControl('clock-fit', () => clockView.fit());
 bindClockControl('clock-undo', () => {
   if (clockRound?.undo()) {
     clockSelected = null;
     clockRecord('undo');
     clockAudio.cue('undo');
     clockExplain();
-    redrawClock();
+    clockMoves++;
+    checkClockRepair(redrawClock());
   }
 });
 bindClockControl('clock-reset', () => {
   if (!clockRound || clockRound.locked) return;
   clockRound.reset();
+  clockStage.removeAttribute('data-jam');
   clockSelected = null;
   clockRecord('reset');
   clockExplain();

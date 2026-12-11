@@ -59,11 +59,17 @@ export function evaluateClock(clock, placement, { ignoreDirection = false, geome
       const { collision, ratio } = contactAt(clock, i, j, a, types[j]);
       if (collision) collisions.push([i, j]);
       if (ratio) {
-        links[i].push([j, ratio]);
-        links[j].push([i, 1 / ratio]);
+        links[i].push([j, ratio, -1]);
+        links[j].push([i, 1 / ratio, -1]);
       }
     }
   });
+  for (const [from, to] of level.belts ?? []) {
+    if (!types[from] || !types[to]) continue;
+    const ratio = gearStages(types[from])[0].teeth / gearStages(types[to])[0].teeth;
+    links[from].push([to, ratio, 1]);
+    links[to].push([from, 1 / ratio, 1]);
+  }
 
   const motion = Array(types.length).fill(null);
   let jammed = false;
@@ -72,8 +78,8 @@ export function evaluateClock(clock, placement, { ignoreDirection = false, geome
     motion[root] = { direction, speed: 1, powered };
     for (let slot = 0; slot < queue.length; slot++) {
       const from = queue[slot];
-      for (const [to, ratio] of links[from]) {
-        const nextDirection = -motion[from].direction;
+      for (const [to, ratio, directionChange] of links[from]) {
+        const nextDirection = directionChange * motion[from].direction;
         if (motion[to]) {
           if (motion[to].direction !== nextDirection) jammed = true;
           continue;
@@ -177,6 +183,7 @@ export function solveClock(level) {
   const clock = compileClock(level);
   const occupied = occupiedTypes(clock, []);
   const shafts = level.shafts.map((shaft, index) => ({ shaft, index })).filter(entry => !entry.shaft.fixed);
+  shafts.sort((a, b) => Number(Boolean(a.shaft.optional)) - Number(Boolean(b.shaft.optional)));
   const placement = level.shafts.map(() => null);
   const used = new Set();
   const starts = new Set();
