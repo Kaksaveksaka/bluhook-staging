@@ -64,11 +64,12 @@ export function evaluateClock(clock, placement, { ignoreDirection = false, geome
       }
     }
   });
-  for (const [from, to] of level.belts ?? []) {
+  for (const [from, to, crossed] of level.belts ?? []) {
     if (!types[from] || !types[to]) continue;
     const ratio = gearStages(types[from])[0].teeth / gearStages(types[to])[0].teeth;
-    links[from].push([to, ratio, 1]);
-    links[to].push([from, 1 / ratio, 1]);
+    const flip = crossed ? -1 : 1;
+    links[from].push([to, ratio, flip]);
+    links[to].push([from, 1 / ratio, flip]);
   }
 
   const motion = Array(types.length).fill(null);
@@ -99,19 +100,22 @@ export function evaluateClock(clock, placement, { ignoreDirection = false, geome
     if (type && !motion[i]) propagate(i, 1, false);
   });
 
-  const outputs = level.outputs.map(({ shaft, direction }) => ({
-    shaft,
-    powered: motion[shaft]?.powered === true,
-    matches: !direction || motion[shaft]?.direction === direction
-  }));
+  const outputs = level.outputs.map(({ shaft, direction, pace }) => {
+    const state = motion[shaft];
+    const directionMatches = !direction || state?.direction === direction;
+    const paceMatches = !pace || (pace === 'fast' ? state?.speed > 1.1 : state?.speed < .9);
+    return { shaft, powered: state?.powered === true, matches: directionMatches && paceMatches, directionMatches, paceMatches };
+  });
   const filled = level.shafts.every((shaft, i) => shaft.optional || types[i]);
   const stopped = level.shafts.every((shaft, i) => !shaft.stop || !motion[i]?.powered);
+  const clutchesMatch = level.shafts.every((shaft, i) => !shaft.clutch || !motion[i]?.powered || motion[i].direction === shaft.clutch);
   const inBudget = !level.gearLimit || placement.filter(item => item != null).length <= level.gearLimit;
-  const reason = collisions.length ? 'collision' : jammed ? 'jam' : !filled ? 'missing' :
+  const reason = collisions.length ? 'collision' : jammed ? 'jam' : !geometryOnly && !clutchesMatch ? 'clutch' : !filled ? 'missing' :
     outputs.some(output => !output.powered) ? 'gap' :
     !geometryOnly && !inBudget ? 'budget' : !geometryOnly && !stopped ? 'stop' :
-    !ignoreDirection && outputs.some(output => !output.matches) ? 'direction' : null;
-  return { solved: !reason, reason, motion, links, outputs, collisions, stopped, inBudget };
+    !ignoreDirection && outputs.some(output => !output.directionMatches) ? 'direction' :
+    !geometryOnly && outputs.some(output => !output.paceMatches) ? 'pace' : null;
+  return { solved: !reason, reason, motion, links, outputs, collisions, stopped, inBudget, clutchesMatch };
 }
 
 export function placementProblem(clock, placement, shaftIndex, item) {
@@ -126,6 +130,8 @@ export function placementProblem(clock, placement, shaftIndex, item) {
   if (occupied.some((other, j) => other && j !== shaftIndex && contactAt(clock, shaftIndex, j, type, other).collision)) {
     return 'collision';
   }
+
+  if (level.belts?.some(([from,to]) => shaftIndex === from || shaftIndex === to)) return null;
 
   const options = new Set(level.tray.filter((_, i) => i !== item));
   const touches = occupied.some((other, j) => {
@@ -192,6 +198,8 @@ export function solveClock(level) {
   const wrongRoutes = new Set();
   const forbiddenRoutes = new Set();
   const overBudgetRoutes = new Set();
+  const clutchRoutes = new Set();
+  const paceRepairs = new Set();
   let solutions = 0;
   let minPlaced = Infinity;
   let solution = null;
@@ -204,11 +212,16 @@ export function solveClock(level) {
       if (!result.solved) return;
       const route = shafts.filter(({ index }) => result.motion[index]?.powered).map(({ index }) => index).join(',');
       directions.add(result.outputs.map(output => result.motion[output.shaft].direction).join(','));
-      const correctDirection = result.outputs.every(output => output.matches);
-      if (!result.stopped && result.inBudget && correctDirection) forbiddenRoutes.add(route);
-      if (!result.inBudget && result.stopped && correctDirection) overBudgetRoutes.add(route);
-      if (!correctDirection && result.inBudget && result.stopped) wrongRoutes.add(route);
-      if (!result.stopped || !result.inBudget || !correctDirection) return;
+      const correctDirection = result.outputs.every(output => output.directionMatches);
+      const correctPace = result.outputs.every(output => output.paceMatches);
+      if (!result.stopped && result.inBudget && correctDirection && correctPace && result.clutchesMatch) forbiddenRoutes.add(route);
+      if (!result.inBudget && result.stopped && correctDirection && correctPace && result.clutchesMatch) overBudgetRoutes.add(route);
+      if (!correctDirection && result.inBudget && result.stopped && correctPace && result.clutchesMatch) wrongRoutes.add(route);
+      if (!result.clutchesMatch && result.inBudget && result.stopped && correctDirection && correctPace) clutchRoutes.add(route);
+      if (!correctPace && result.inBudget && result.stopped && correctDirection && result.clutchesMatch) {
+        paceRepairs.add(placement.map(item => level.tray[item] ?? '').join(','));
+      }
+      if (!result.stopped || !result.inBudget || !correctDirection || !correctPace || !result.clutchesMatch) return;
       routes.add(route);
       solutions++;
       for (const { index } of shafts) {
@@ -239,5 +252,6 @@ export function solveClock(level) {
 
   visit(0);
   return { solutions, minPlaced, solution, leaves, directionVariants: directions.size, productivePairs: starts.size,
-    routes: routes.size, wrongRoutes: wrongRoutes.size, forbiddenRoutes: forbiddenRoutes.size, overBudgetRoutes: overBudgetRoutes.size };
+    routes: routes.size, wrongRoutes: wrongRoutes.size, forbiddenRoutes: forbiddenRoutes.size, overBudgetRoutes: overBudgetRoutes.size,
+    clutchRoutes: clutchRoutes.size, paceRepairs: paceRepairs.size };
 }

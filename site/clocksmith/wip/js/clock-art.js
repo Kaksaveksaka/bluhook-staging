@@ -65,8 +65,8 @@ const bezelColors = { watch:'#ff6c92', travel:'#74e2a4', alarm:'#ffb66d', pocket
 function projection(level) {
   const trayRadius = Math.max(12, ...level.tray.map(gearRadius));
   const bounds = level.shafts.reduce(({ left, top, right, bottom }, shaft, index) => {
-    const isOutput = level.outputs.some(output => output.shaft === index);
-    const radius = (shaft.fixed ? gearRadius(shaft.fixed) : trayRadius) + (isOutput ? 10 : 4);
+    const output = level.outputs.find(output => output.shaft === index);
+    const radius = (shaft.fixed ? gearRadius(shaft.fixed) : trayRadius) + (output?.pace ? 24 : output ? 10 : 4);
     return { left: Math.min(left, shaft.x - radius), top: Math.min(top, shaft.y - radius),
       right: Math.max(right, shaft.x + radius), bottom: Math.max(bottom, shaft.y + radius) };
   }, { left: Infinity, right: -Infinity, top: Infinity, bottom: -Infinity });
@@ -132,17 +132,21 @@ function smallHand(radius, good) {
   return `<path data-clock-hand d="M0 2.5V${-radius * .51}" stroke="${good ? '#1a7c62' : CLOCK_INK}" stroke-width="${Math.max(1.55,radius*.105)}" stroke-linecap="round"/>`;
 }
 
-function drawClockBelts(level, motion) {
-  return (level.belts ?? []).map(([a, b]) => {
+function drawClockBelts(level, motion, placement) {
+  return (level.belts ?? []).map(([a, b, crossed]) => {
     const from = level.shafts[a], to = level.shafts[b];
     const line = Math.hypot(to.x - from.x, to.y - from.y);
     const nx = (from.y - to.y) / line, ny = (to.x - from.x) / line;
-    const start = gearRadius(from.fixed) * .72 || 12;
-    const end = gearRadius(to.fixed) * .72 || 12;
-    const belt = [-1, 1].map(side => `M${from.x + nx*start*side} ${from.y + ny*start*side}L${to.x + nx*end*side} ${to.y + ny*end*side}`).join('');
-    return `<g role="img" aria-label="Belt carries the same direction between two shafts" pointer-events="none">
-      <path d="${belt}" fill="none" stroke="#fff9ed" stroke-width="5.6"/>
-      <path d="${belt}" fill="none" stroke="${motion[a]?.powered ? '#258e71' : '#6655a1'}" stroke-width="2.25" stroke-dasharray="4 2"/>
+    const start = gearRadius(from.fixed ?? level.tray[placement[a]]) * .72 || 12;
+    const end = gearRadius(to.fixed ?? level.tray[placement[b]]) * .72 || 12;
+    const belt = [-1, 1].map(side => {
+      const far = crossed ? -side : side;
+      return `M${from.x + nx*start*side} ${from.y + ny*start*side}L${to.x + nx*end*far} ${to.y + ny*end*far}`;
+    }).join('');
+    const powered = motion[a]?.powered && motion[b]?.powered;
+    return `<g role="img" aria-label="${crossed ? 'Crossed belt reverses direction' : 'Straight belt keeps the same direction'}" pointer-events="none">
+      <path d="${belt}" fill="none" stroke="#fff9ed" stroke-width="6"/>
+      <path class="${powered ? 'clock-belt-moving' : ''}" d="${belt}" fill="none" stroke="${crossed ? '#a0398a' : powered ? '#258e71' : '#6655a1'}" stroke-width="3.1" stroke-dasharray="5 2"/>
     </g>`;
   }).join('');
 }
@@ -204,18 +208,29 @@ export class ClockArt {
         <circle r="8" fill="${result.motion[i]?.powered ? '#a51f52' : '#d43a63'}" stroke="${CLOCK_INK}" stroke-width="1.35"/>
         <rect x="-3" y="-3" width="6" height="6" rx="1" fill="white"/>
       </g>`);
+      if (shaft.clutch) {
+        const turning = result.motion[i];
+        const good = turning?.powered && turning.direction === shaft.clutch;
+        const direction = shaft.clutch === 1 ? 'clockwise' : 'counterclockwise';
+        marks.push(`<g transform="${xy}" pointer-events="none" role="img" aria-label="One-way clutch turns ${direction} only">${directionArt(shaft.clutch, radius, good)}
+          <path d="M-7-7H7V7H-7Z" fill="#fff9ed" stroke="#261285" stroke-width="1.35"/>
+          <path d="M-4 3H3L1-4Z" fill="#69369b"/>
+        </g>`);
+      }
       if (objective) {
         const output = result.outputs.find(entry => entry.shaft === i);
-        const good = output?.powered && output.matches && !['jam','collision'].includes(result.reason);
-        marks.push(`<g transform="${xy}" pointer-events="none">${directionArt(objective.direction, radius, good)}
+        const good = output?.powered && output.matches && !['jam','collision','clutch'].includes(result.reason);
+        const pace = objective.pace ? `<text y="${radius + 17}" text-anchor="middle" fill="${good ? '#178b67' : '#51268b'}" font-size="9" font-weight="800">${objective.pace.toUpperCase()}</text>` : '';
+        marks.push(`<g transform="${xy}" pointer-events="none" role="img" aria-label="${objective.pace ? objective.pace + ' clock hand' : 'Clock output'}">${directionArt(objective.direction, radius, good)}
           <circle r="7.5" fill="${good ? CLOCK_MINT : CLOCK_PAPER}" stroke="${CLOCK_INK}" stroke-width="1.25"/>
           ${smallHand(radius, good)}
+          ${pace}
         </g>`);
       }
     });
     this.svg.innerHTML = `<g class="clock-world">${frame.plate}
       <g class="clock-internals" data-gears transform="translate(${projection.x} ${projection.y}) scale(${projection.scale})">
-        ${drawClockBelts(level, result.motion)}${gears.join('')}${marks.join('')}${sockets.join('')}<g data-ghost class="clock-ghost" visibility="hidden"></g>
+        ${drawClockBelts(level, result.motion, placement)}${gears.join('')}${marks.join('')}${sockets.join('')}<g data-ghost class="clock-ghost" visibility="hidden"></g>
       </g>
       ${frame.face}
     </g>`;
@@ -270,7 +285,7 @@ export class ClockArt {
   }
 
   spin(dt, intensity, reveal) {
-    const jammed = ['jam','collision'].includes(this.peek.reason);
+    const jammed = ['jam','collision','clutch'].includes(this.peek.reason);
     this.rotors.forEach(node => {
       const index = Number(node.dataset.rotor);
       const motion = this.peek.motion[index];

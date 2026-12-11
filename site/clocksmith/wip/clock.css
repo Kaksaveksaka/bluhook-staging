@@ -135,6 +135,8 @@
 .clock-revealed .clock-bezel, #clock-home-art .clock-bezel { opacity: 1; transform: none; }
 .clock-revealed .clock-internals, #clock-home-art .clock-internals { visibility: hidden; }
 .clock-cinematic .clock-feedback { opacity: 0; }
+.clock-belt-moving { animation: clock-belt-travel .42s linear infinite; }
+@keyframes clock-belt-travel { to { stroke-dashoffset: -7; } }
 .clock-impact { animation: clock-seat .24s ease-out; transform-box: fill-box; transform-origin: center; }
 @keyframes clock-seat { 0% { scale: 1.15; } 67% { scale: .94; } 100% { scale: 1; } }
 .clock-stage[data-jam] .clock-world { animation: clock-jam .36s ease-in-out; }
@@ -178,5 +180,5 @@
 }
 @media (prefers-reduced-motion: reduce) {
   .clock-world, .clock-bezel { transition-duration: .01ms !important; }
-  .clock-impact, .clock-stage[data-jam] .clock-world { animation: none; }
+  .clock-impact, .clock-stage[data-jam] .clock-world, .clock-belt-moving { animation: none; }
 }

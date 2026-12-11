@@ -111,8 +111,12 @@ const clockLessons = {
   7: 'A belt carries the turn without reversing it.',
   8: 'Power the hand and keep the red gear still.',
   9: 'Repair both drives on this clock.',
+  10: 'A stacked gear carries the turn between two layers.',
+  12: 'Follow the pulley belt to repair the second plate.',
+  14: 'A crossed belt reverses the turn.',
+  18: 'Turn the one-way clutch with its arrow.',
+  23: 'Fit a pulley that makes the marked hand turn faster.',
   27: 'Pinch or scroll to zoom. Drag empty space to move.',
-  21: 'Power both marked outputs.',
   78: 'Both drives need a working route.',
   93: 'A stacked gear carries motion between two layers.'
 };
@@ -125,6 +129,8 @@ const clockFailures = {
   direction: 'A hand is turning the wrong way.',
   stop: 'Keep the red gear still. Try another route.',
   budget: 'Too many gears. Find a shorter route.',
+  clutch: 'The one-way clutch is turning against its arrow.',
+  pace: 'The hand is turning at the wrong speed. Try a different pulley.',
   jam: 'The gears jam. Try a different route.'
 };
 
@@ -271,10 +277,10 @@ function placeClockItem(peg, item) {
 function checkClockRepair(result) {
   if (!clockRound || clockRound.locked || clockDialog.open) return;
   if (!result.solved) {
-    const warning = ['direction','budget','stop','jam'].includes(result.reason);
+    const warning = ['direction','budget','stop','jam','clutch','pace'].includes(result.reason);
     if (warning) clockRecord('repair_blocked', { reason: result.reason });
     clockExplain(warning ? clockFailures[result.reason] : '', warning, warning ? 2200 : 0);
-    clockStage.toggleAttribute('data-jam', result.reason === 'jam');
+    clockStage.toggleAttribute('data-jam', result.reason === 'jam' || result.reason === 'clutch');
     return;
   }
   const level = clockRound.level;
@@ -455,7 +461,8 @@ function showClockSettings() {
     <li>Connect the green drive to every marked output. The rims should touch.</li>
     <li>Every mesh reverses rotation. Choose a route that matches the direction arrows.</li>
     <li>Use the dotted shafts to choose a route within the gear limit.</li>
-    <li>Keep red gears still. A correct repair starts automatically.</li>
+    <li>Keep red gears still and follow the arrow on one-way clutches.</li>
+    <li>Straight belts keep the same direction. Crossed belts reverse it. A smaller pulley turns faster.</li>
     <li>On large clocks, pinch or scroll to zoom, drag empty space to move, and tap Fit for the full clock.</li></ol>`);
   clockFind('clock-log-export').onclick = () => {
     const url = URL.createObjectURL(new Blob([JSON.stringify(clockLog.export(), null, 2)], { type: 'application/json' }));
