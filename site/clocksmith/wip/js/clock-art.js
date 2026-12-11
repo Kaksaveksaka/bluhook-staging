@@ -62,20 +62,60 @@ const caseShapes = {
 const bezelColors = { watch:'#ff6c92', travel:'#74e2a4', alarm:'#ffb66d', pocket:'#ffe06d',
   wall:'#80d5f3', regulator:'#a695f4', orbit:'#b29af7', master:'#ffd364' };
 
-function projection(level) {
+const caseCenter = [180, 212];
+const caseScale = [1.045, 1.025];
+const caseStretch = `translate(${caseCenter.join(' ')}) scale(${caseScale.join(' ')}) translate(-180 -212)`;
+const caseSampleAngles = Array.from({ length: 32 }, (_, i) => {
+  const angle = i * clockTAU / 32;
+  return [Math.cos(angle), Math.sin(angle)];
+});
+const casePaths = new Map();
+let caseGeometryContext;
+
+export function clockGearEnvelopes(level) {
   const trayRadius = Math.max(12, ...level.tray.map(gearRadius));
-  const bounds = level.shafts.reduce(({ left, top, right, bottom }, shaft, index) => {
+  return level.shafts.map((shaft, index) => {
     const output = level.outputs.find(output => output.shaft === index);
-    const radius = (shaft.fixed ? gearRadius(shaft.fixed) : trayRadius) + (output?.pace ? 24 : output ? 10 : 4);
-    return { left: Math.min(left, shaft.x - radius), top: Math.min(top, shaft.y - radius),
-      right: Math.max(right, shaft.x + radius), bottom: Math.max(bottom, shaft.y + radius) };
-  }, { left: Infinity, right: -Infinity, top: Infinity, bottom: -Infinity });
-  const width = level.outside ? 336 : 254;
-  const scale = Math.min(width / (bounds.right - bounds.left), 330 / (bounds.bottom - bounds.top), 2.15);
+    const radius = shaft.fixed ? gearRadius(shaft.fixed) : trayRadius;
+    // Include the teeth, the offset underneath the gear, and nearby objective marks.
+    const detail = output?.pace ? 24 : output || shaft.clutch ? 11 : 0;
+    return { x: shaft.x, y: shaft.y, radius: Math.max(radius * 1.22 + 1, radius + detail) };
+  });
+}
+
+export function clockCaseLayout(level) {
+  const profile = caseShapes[level.skin] ?? caseShapes.watch;
+  if (!casePaths.has(profile)) casePaths.set(profile, new Path2D(profile));
+  const path = casePaths.get(profile);
+  caseGeometryContext ??= document.createElement('canvas').getContext('2d');
+  const envelopes = clockGearEnvelopes(level);
+  const left = Math.min(...envelopes.map(gear => gear.x - gear.radius));
+  const right = Math.max(...envelopes.map(gear => gear.x + gear.radius));
+  const top = Math.min(...envelopes.map(gear => gear.y - gear.radius));
+  const bottom = Math.max(...envelopes.map(gear => gear.y + gear.radius));
+  const centerX = (left + right) / 2;
+  const centerY = (top + bottom) / 2;
+  const [cx, cy] = caseCenter;
+  const [sx, sy] = caseScale;
+  const maxScale = Math.min(332 / (right - left), 368 / (bottom - top), 2.15);
+  const fits = scale => envelopes.every(gear => caseSampleAngles.every(([dx, dy]) => {
+    const rim = gear.radius * scale + 4;
+    const x = cx + ((gear.x - centerX) * scale + dx * rim) / sx;
+    const y = cy + ((gear.y - centerY) * scale + dy * rim) / sy;
+    return caseGeometryContext.isPointInPath(path, x, y);
+  }));
+  let scale = maxScale;
+  if (!fits(scale)) {
+    let low = 0, high = maxScale;
+    for (let i = 0; i < 12; i++) {
+      const probe = (low + high) / 2;
+      if (fits(probe)) low = probe;
+      else high = probe;
+    }
+    scale = low;
+  }
   return {
-    x: 180 - scale * (bounds.left + bounds.right) / 2,
-    y: 211 - scale * (bounds.top + bounds.bottom) / 2,
-    scale
+    profile, x: cx - scale * centerX, y: cy - scale * centerY, scale
   };
 }
 
@@ -102,28 +142,22 @@ function caseHardware(skin, color) {
   return '';
 }
 
-function clockFrame(level, projection) {
-  const drive = level.shafts.find(shaft => shaft.source);
-  const top = Math.min(132, Math.max(48, projection.y + drive.y * projection.scale + 10));
-  const outsideProfile = `M93 ${top}H267Q331 ${top} 331 ${top+52}V340Q331 409 269 409H91Q29 409 29 340V${top+52}Q29 ${top} 93 ${top}Z`;
-  const profile = level.outside ? outsideProfile : caseShapes[level.skin] ?? caseShapes.watch;
+function clockFrame(level, profile) {
   const color = bezelColors[level.skin] ?? bezelColors.watch;
-  const pinY = level.outside ? top + 42 : 76;
-  const ringY = level.outside ? (top + 409) / 2 : 212;
-  const ringRadius = level.outside ? (409 - top) / 2 - 23 : 156;
-  const pins = ['alarm','pocket','orbit'].includes(level.skin) ? [[180,pinY-7],[180,361]] : [[80,pinY],[280,pinY],[80,350],[280,350]];
+  const ringY = caseCenter[1];
+  const pins = ['alarm','pocket','orbit','regulator'].includes(level.skin) ? [[180,69],[180,353]] : [[90,88],[265,88],[90,340],[265,340]];
   const pillars = pins.map(([x,y]) =>
     `<circle cx="${x}" cy="${y}" r="4" class="clock-case-pin"/><path d="M${x-1.6} ${y+1.6}l3.2-3.2" stroke="#a69780" stroke-width="1.25" stroke-linecap="round"/>`).join('');
   const hardware = caseHardware(level.skin,color);
-  const face = `<g class="clock-bezel">${hardware}
+  const face = `<g class="clock-bezel">${hardware}<g transform="${caseStretch}">
     <path d="${profile}" fill="${color}" stroke="${CLOCK_INK}" stroke-width="5" stroke-linejoin="round"/>
     <path d="${profile}" transform="translate(180 ${ringY}) scale(.91) translate(-180 ${-ringY})" fill="#fff9ee" stroke="${CLOCK_INK}" stroke-width="2.8" stroke-linejoin="round"/>
-    ${dialFace(ringY)}
+    </g>${dialFace(ringY)}
   </g>`;
   return {
-    plate: `${hardware}<path class="clock-case-edge" transform="translate(0 7)" d="${profile}"/>
+    plate: `${hardware}<g transform="${caseStretch}"><path class="clock-case-edge" transform="translate(0 7)" d="${profile}"/>
       <path class="clock-case" d="${profile}"/>
-      <ellipse class="clock-plate-line" cx="180" cy="${ringY}" rx="127" ry="${ringRadius}"/>${pillars}`,
+      </g><ellipse class="clock-plate-line" cx="180" cy="${ringY}" rx="115" ry="140"/>${pillars}`,
     face
   };
 }
@@ -165,14 +199,14 @@ export class ClockArt {
     this.svg = svg;
     this.level = level;
     this.interactive = interactive;
-    this.projection = projection(level);
+    this.projection = clockCaseLayout(level);
     this.angles = level.shafts.map(() => 0);
     this.dialElapsed = 0;
   }
 
   render(placement, result, selected = null, seated = -1) {
     const { level, projection } = this;
-    const frame = clockFrame(level, projection);
+    const frame = clockFrame(level, projection.profile);
     const gears = [];
     const sockets = [];
     const marks = [];
@@ -242,7 +276,7 @@ export class ClockArt {
     this.second = this.svg.querySelector('[data-dial-second]');
     this.peek = result;
     this.maxSpeed = Math.max(1, ...result.motion.filter(state => state?.powered).map(state => state.speed));
-    this.spin(0, 0, false);
+    this.spin(0, 0);
   }
 
   atClient(x, y) {
@@ -284,7 +318,7 @@ export class ClockArt {
     this.ghost?.setAttribute('visibility', 'hidden');
   }
 
-  spin(dt, intensity, reveal) {
+  spin(dt, intensity) {
     const jammed = ['jam','collision','clutch'].includes(this.peek.reason);
     this.rotors.forEach(node => {
       const index = Number(node.dataset.rotor);
@@ -296,11 +330,11 @@ export class ClockArt {
       const shaft = this.level.outputs[i].shaft;
       hand.setAttribute('transform', `rotate(${this.angles[shaft]})`);
     });
-    if (reveal) {
-      this.dialElapsed += dt;
-      const direction = this.peek.motion[this.level.outputs[0].shaft]?.direction || 1;
-      this.minute.setAttribute('transform', `rotate(${-34 + this.dialElapsed * 9 * direction})`);
-      this.second.setAttribute('transform', `rotate(${110 + Math.floor(this.dialElapsed * 5) * 6 * direction})`);
-    }
+  }
+
+  tickDial(dt) {
+    this.dialElapsed += dt;
+    this.minute.setAttribute('transform', `rotate(${-34 + this.dialElapsed * .35})`);
+    this.second.setAttribute('transform', `rotate(${110 + Math.floor(this.dialElapsed * 2) * 6})`);
   }
 }

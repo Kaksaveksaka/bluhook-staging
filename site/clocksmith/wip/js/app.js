@@ -223,6 +223,7 @@ function homeClock() {
   const label = next.id + ', ' + next.difficulty;
   clockFind('home-play').innerHTML = clockIcon('play') + '<span>Play</span>' + clockBadgeMarkup(next);
   clockFind('home-play').setAttribute('aria-label', 'Play level ' + label);
+  syncClockMotion();
 }
 
 function chooseClockItem(item, source) {
@@ -331,13 +332,19 @@ function stopClockMotion() {
 
 function syncClockMotion() {
   stopClockMotion();
-  if (!clockArt || clockSuspended || document.hidden || clockDialog.open || clockReduced.matches) return;
+  if (clockSuspended || document.hidden || clockReduced.matches ||
+      (clockDialog.open && clockDialog.dataset.view !== 'win')) return;
   clockFrameId = requestAnimationFrame(animateClock);
 }
 
 function animateClock(timestamp) {
   const dt = clockTickAt === null ? 0 : Math.min(.06, (timestamp - clockTickAt) / 1000);
   clockTickAt = timestamp;
+  if (!clockArt || clockWin?.phase === 'done') {
+    (clockArt ?? homeClockArt).tickDial(dt);
+    clockFrameId = requestAnimationFrame(animateClock);
+    return;
+  }
   if (clockWin && clockWin.phase !== 'done') {
     clockWin.elapsed += dt;
     if (clockWin.phase === 'drive' && clockWin.elapsed >= 1.18) {
@@ -350,7 +357,8 @@ function animateClock(timestamp) {
       return;
     }
   }
-  clockArt.spin(dt, clockWin ? 1.9 : .48, clockWin?.phase === 'face');
+  if (clockWin?.phase === 'face') clockArt.tickDial(dt);
+  else clockArt.spin(dt, clockWin ? 1.9 : .48);
   clockFrameId = requestAnimationFrame(animateClock);
 }
 
@@ -372,7 +380,7 @@ function openClockDialog(view, content) {
   clockFind('clock-close').hidden = view === 'win';
   clockFind('clock-dialog-content').innerHTML = content;
   if (!clockDialog.open) clockDialog.showModal();
-  stopClockMotion();
+  syncClockMotion();
 }
 
 function closeClockDialog() {
@@ -630,7 +638,8 @@ clockReduced.addEventListener('change', () => {
 
 const featured = new GearRound(CLOCK_LEVELS[0]);
 featured.place(1, 0);
-new ClockArt(clockFind('clock-home-art'), featured.level, false).render(featured.placement, featured.evaluate());
+const homeClockArt = new ClockArt(clockFind('clock-home-art'), featured.level, false);
+homeClockArt.render(featured.placement, featured.evaluate());
 syncClockSound();
 homeClock();
 void clockPlatform.start().then(() => {
