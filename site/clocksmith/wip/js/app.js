@@ -5,7 +5,7 @@ import { PlaytestLog } from './telemetry.js';
 import { loadProgress, saveProgress } from './storage.js';
 import { CLOCK_LEVELS } from './campaign.js';
 import { GearRound, placementProblem } from './gear-engine.js';
-import { ClockArt, clockIcon, clockPaceWarning, trayArt } from './clock-art.js';
+import { ClockArt, clockIcon, clockMatchGoal, clockPaceWarning, trayArt } from './clock-art.js';
 import { ClockAudio } from './clock-audio.js';
 import { ClockCamera } from './clock-camera.js';
 
@@ -98,7 +98,7 @@ function toggleClockSound() {
 
 function clockExplain(text = '', error = false, duration = 0) {
   clearTimeout(clockMessageTimer);
-  clockFeedback.textContent = text;
+  clockFeedback.textContent = text || (clockRound ? clockMatchGoal(clockRound.level) : '');
   clockFeedback.toggleAttribute('data-error', error);
   if (duration) clockMessageTimer = setTimeout(() => {
     const pace = clockRound ? clockPaceWarning(clockRound.level, clockArt?.peek) : '';
@@ -122,8 +122,6 @@ const clockLessons = {
   20: 'Mesh a gear inside the ring. Both gears turn in the same direction.',
   23: 'Fit a pulley that makes the marked hand turn faster.',
   27: 'Pinch or scroll to zoom. Drag empty space to move.',
-  28: 'Match the speed of both hands marked A or MATCH A.',
-  36: 'Choose a stack and pulleys that match two hands and slow the third.',
   42: 'Use the larger rim to mesh with the ring and the smaller rim to turn the hand.'
 };
 
@@ -478,7 +476,7 @@ function showClockSettings() {
     <li>Use the dotted shafts to choose a route within the gear limit.</li>
     <li>Keep gears with a stop square still. A one-way clutch has a circular arrow and must turn in that direction.</li>
     <li>Straight belts keep the same direction. Crossed belts reverse it. A smaller pulley turns faster.</li>
-    <li>When a hand says MATCH, use its letter to find the hand it should match in speed.</li>
+    <li>MATCH SPEED must spin at the same speed as the companion hand named below the clock.</li>
     <li>A stacked gear has a smaller rim above its larger rim. Either rim can mesh, and both turn together.</li>
     <li>On large clocks, pinch or scroll to zoom, drag empty space to move, and tap Fit for the full clock.</li></ol>`);
   clockFind('clock-log-export').onclick = () => {

@@ -173,21 +173,31 @@ function smallHand(shaft, radius, good) {
 }
 
 function outputPaceLabel(level, output) {
-  const references = [...new Set(level.outputs.filter(target => target.pace === 'match').map(target => target.syncWith))];
-  const index = references.indexOf(output.pace === 'match' ? output.syncWith : output.shaft);
-  const letter = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'[index];
-  return [output.pace?.toUpperCase(), letter].filter(Boolean).join(' ');
+  if (output.pace === 'match') return 'MATCH SPEED';
+  if (output.pace) return output.pace.toUpperCase();
+  return level.outputs.some(target => target.syncWith === output.shaft) ? 'PARTNER' : '';
+}
+
+export function clockMatchGoal(level) {
+  const match = level.outputs.find(target => target.pace === 'match');
+  if (!match) return '';
+  if (level.id === 74) return 'Make the top and right hands spin at the same speed.';
+  const reference = level.outputs.find(target => target.shaft === match.syncWith);
+  const label = reference ? outputPaceLabel(level, reference) : 'its partner';
+  return `MATCH SPEED and ${label} must spin equally fast.`;
 }
 
 export function clockPaceWarning(level, result) {
   if (result?.reason !== 'pace') return '';
   const output = level.outputs[result.outputs.findIndex(target => !target.paceMatches)];
   const label = outputPaceLabel(level, output);
-  if (output.pace !== 'match') return `${label} needs to turn ${output.pace === 'fast' ? 'faster' : 'slower'}.`;
+  if (output.pace !== 'match') return `The ${label} hand needs to spin ${output.pace === 'fast' ? 'faster' : 'slower'}.`;
+  const partnerMotion = result.motion[output.syncWith];
+  if (!partnerMotion?.powered) return 'Power both hands to compare their speeds.';
+  const difference = result.motion[output.shaft].speed < partnerMotion.speed ? 'slower' : 'faster';
+  if (level.id === 74) return `The top hand spins ${difference} than the right hand.`;
   const reference = level.outputs.find(target => target.shaft === output.syncWith);
-  if (!reference || !result.motion[reference.shaft]?.powered) return `Power both hands marked ${label.slice(-1)}.`;
-  const slower = result.motion[output.shaft].speed < result.motion[reference.shaft].speed;
-  return `${label} turns ${slower ? 'slower' : 'faster'} than ${outputPaceLabel(level, reference)}.`;
+  return `${label} spins ${difference} than ${reference ? outputPaceLabel(level, reference) : 'its partner'}.`;
 }
 
 function drawClockBelts(level, motion, placement) {
