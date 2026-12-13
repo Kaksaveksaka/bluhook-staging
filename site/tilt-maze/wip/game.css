@@ -224,6 +224,21 @@
   justify-items: center;
   pointer-events: none;
 }
+.maze-recenter {
+  position: absolute;
+  z-index: 2;
+  bottom: -13px;
+  left: 50%;
+  transform: translateX(-50%);
+  min-height: 38px;
+  padding: 5px 13px;
+  border: 2px solid var(--ui-ink);
+  border-radius: 999px;
+  background: var(--yellow);
+  box-shadow: 0 2px var(--ui-ink), 0 4px var(--shadow-lilac);
+  font: 800 13px/1.2 var(--display);
+  white-space: nowrap;
+}
 .maze-cue {
   margin: 0 auto;
   max-width: 31ch;

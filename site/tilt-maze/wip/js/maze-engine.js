@@ -124,6 +124,14 @@ function hitsWall(maze, x, y, gateOpen) {
   return hit;
 }
 
+export function isMarblePinned(maze, ball, tilt) {
+  if (ball.won || ball.falling || Math.hypot(ball.vx, ball.vy) > .25) return false;
+  const {x, y, gateOpen} = ball;
+  const reach = .04;
+  return (Math.abs(tilt.x) >= .10 && hitsWall(maze, x + Math.sign(tilt.x) * reach, y, gateOpen) === '#') ||
+    (Math.abs(tilt.y) >= .10 && hitsWall(maze, x, y + Math.sign(tilt.y) * reach, gateOpen) === '#');
+}
+
 const enters = (ball, point, radius) => Math.hypot(ball.x - point.x, ball.y - point.y) < radius;
 
 export function stepMaze(maze, ball, tilt) {

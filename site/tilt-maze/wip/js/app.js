@@ -1,6 +1,6 @@
 import { MAZE_LEVELS } from './campaign.js';
 import { WORLDS } from './maze-generator.js';
-import { createMarble, MAX_HEALTH, MAZE_STEP, stepMaze } from './maze-engine.js';
+import { createMarble, isMarblePinned, MAX_HEALTH, MAZE_STEP, stepMaze } from './maze-engine.js';
 import { paintMaze } from './maze-view.js';
 import { connectControllerGyro, connectPhoneTilt, detectGamepadInfo, isMobileDevice, pointTilt, readGamepadActions, readGamepadTilt, tiltVector } from './maze-input.js';
 import { loadProgress, saveProgress } from './storage.js';
@@ -30,11 +30,14 @@ let gamepadInfo = detectGamepadInfo();
 let prevPadActions = {confirm: false, cancel: false, recenter: false, restart: false};
 const cue = byId('maze-cue');
 const rotateTip = byId('maze-rotate-tip');
+const recenterPrompt = byId('maze-recenter');
 const portrait = matchMedia('(orientation: portrait)');
 const landscapeTipKey = `${progressKey}-landscape-tip`;
 let cueTimer;
 let rotateTimer;
 let exitContact = false;
+let pinnedFor = 0;
+let lastRecenter = -Infinity;
 let sawLandscapeTip = false;
 try { sawLandscapeTip = localStorage.getItem(landscapeTipKey) === '1'; } catch {}
 let audio;
@@ -146,6 +149,8 @@ function clearInput() {
   heldTilt = neutralTilt;
   keys.clear();
   remainder = 0;
+  pinnedFor = 0;
+  recenterPrompt.hidden = true;
   showTilt(neutralTilt);
 }
 
@@ -258,6 +263,7 @@ async function toggleMotion() {
   if (connecting) return;
   motionNotice = '';
   if (motionControl) {
+    clearInput();
     motionControl.stop();
     motionControl = undefined;
   } else {
@@ -270,6 +276,7 @@ async function toggleMotion() {
         ? await connectPhoneTilt()
         : await connectControllerGyro(() => {
             motionControl = undefined;
+            clearInput();
             motionNotice = 'Controller disconnected.';
             updateSettings();
           });
@@ -285,16 +292,21 @@ async function toggleMotion() {
   updateSettings();
 }
 
+function recenterMotion() {
+  if (!motionControl) return;
+  motionControl.center();
+  lastRecenter = performance.now();
+  clearInput();
+  motionNotice = mobileDevice ? 'Tilt centered.' : 'Gyro centered.';
+  updateSettings();
+}
+
 function showSettings() {
   motionNotice = '';
   openView('settings');
   byId('sound-switch').onclick = toggleSound;
   byId('tilt-switch').onclick = toggleMotion;
-  byId('center-tilt').onclick = () => {
-    motionControl?.center();
-    motionNotice = mobileDevice ? 'Tilt centered.' : 'Gyro centered.';
-    updateSettings();
-  };
+  byId('center-tilt').onclick = recenterMotion;
   byId('settings-levels').onclick = () => showLevels();
   byId('settings-home').hidden = atHome;
   byId('settings-restart').hidden = atHome;
@@ -385,7 +397,7 @@ function showWin() {
 
 function active() { return !atHome && !modal.open && !document.hidden && !marble.won; }
 
-function currentTilt() {
+function currentTilt(padTilt) {
   if (pointerId !== undefined) return heldTilt;
   if (keys.size) {
     let x = 0, y = 0;
@@ -395,7 +407,6 @@ function currentTilt() {
     }
     return tiltVector(x, y);
   }
-  const padTilt = readGamepadTilt();
   if (padTilt.x || padTilt.y) return padTilt;
   return motionControl?.read() ?? neutralTilt;
 }
@@ -419,9 +430,7 @@ function pollGamepadEvents() {
     if (modal.open && modal.dataset.view !== 'win') modal.close();
   }
   if (!prevPadActions.recenter && padActions.recenter && motionControl) {
-    motionControl.center();
-    motionNotice = mobileDevice ? 'Tilt centered.' : 'Gyro centered.';
-    updateSettings();
+    recenterMotion();
   }
   if (!prevPadActions.restart && padActions.restart && active()) {
     play(levelIndex);
@@ -435,8 +444,16 @@ function frame(now) {
   previousFrame = now;
   pollGamepadEvents();
   if (!active()) return;
-  const tilt = currentTilt();
+  const padTilt = readGamepadTilt();
+  const tilt = currentTilt(padTilt);
   showTilt(tilt);
+  const usingMotion = motionControl && pointerId === undefined && !keys.size && !padTilt.x && !padTilt.y;
+  const pinned = usingMotion && now - lastRecenter >= 8000 && isMarblePinned(level.maze, marble, tilt);
+  pinnedFor = pinned ? Math.min(2.5, pinnedFor + elapsed) : Math.max(0, pinnedFor - 5 * elapsed);
+  if (pinnedFor >= 2.5 && cue.hidden) {
+    dismissRotateTip();
+    recenterPrompt.hidden = false;
+  } else if (!pinnedFor || !usingMotion || !cue.hidden) recenterPrompt.hidden = true;
   const tile = level.maze.rows[Math.floor(marble.y)]?.[Math.floor(marble.x)] ?? '.';
   const onConveyor = '><^v'.includes(tile);
   if (!level.maze.hasDynamic && !marble.falling && !marble.invulnerable && !marble.portalCooldown && !onConveyor && !tilt.x && !tilt.y && Math.abs(marble.vx) + Math.abs(marble.vy) < .006) return;
@@ -504,6 +521,11 @@ portrait.addEventListener('change', () => {
   dismissRotateTip();
 });
 rotateTip.onclick = dismissRotateTip;
+recenterPrompt.onclick = () => {
+  recenterMotion();
+  board.focus({preventScroll: true});
+  showCue('Tilt centered.', 1400);
+};
 modal.addEventListener('cancel', event => { if (modal.dataset.view === 'win') event.preventDefault(); });
 modal.addEventListener('close', () => {
   if (atHome || modal.open) return;
