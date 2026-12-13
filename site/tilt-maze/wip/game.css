@@ -56,6 +56,27 @@
 .maze-checkpoint.visited { fill: #f6ecd9; stroke: #beac99; }
 .maze-shadow { fill: #2e1b70; opacity: .2; }
 .maze-marble { stroke: #261189; stroke-width: .054; }
+.maze-marble.maze-hit { stroke: #e76b16; stroke-width: .095; }
+.maze-block { stroke: #352384; }
+.maze-block rect { stroke-width: .055; }
+.maze-block path { stroke-width: .075; stroke-linecap: round; stroke-linejoin: round; fill: none; }
+.maze-block-R rect { fill: #ff5b81; }
+.maze-block-A rect { fill: #ffb35c; }
+.maze-block-G rect, .maze-switch-ring { fill: #c6a8ff; }
+.maze-block-G.open { opacity: .20; }
+.maze-switch-ring { stroke: #352384; stroke-width: .065; }
+.maze-switch.pressed .maze-switch-ring { fill: #8be7b2; }
+.maze-ice { fill: #aee8fa; }
+.maze-belt { fill: #bce9d3; }
+.maze-floor-mark { stroke: #37608a; stroke-width: .067; stroke-linecap: round; stroke-linejoin: round; fill: none; }
+.maze-health { display: flex; justify-content: center; gap: .8cqw; margin-top: 1.7cqw; }
+.maze-health svg { width: 4.8cqw; height: 4.8cqw; fill: #ff5281; stroke: #201388; stroke-width: 1.8; }
+.maze-health svg.lost { fill: #e3dbed; }
+.tilt-game .home-actions { gap: 2.7cqw; }
+.tilt-game .home-tilt { min-height: 9cqw; font-size: max(14px, 4.2cqw); padding: 6px; }
+.tilt-game .home-tilt svg { width: 4.8cqw; height: 4.8cqw; }
+.tilt-game .home-tilt[aria-pressed="true"] { background: #d9f8e7; }
+.home-motion-note { margin: 0; text-align: center; font-size: 12px; }
 .maze-cue {
   margin: 0 auto;
   align-self: center;
@@ -65,7 +86,7 @@
 }
 .maze-home-art {
   position: absolute;
-  inset: 33% 6% 23%;
+  inset: 32% 6% 29%;
   container-type: size;
   display: grid;
   place-items: center;

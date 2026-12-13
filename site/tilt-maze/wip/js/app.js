@@ -1,5 +1,5 @@
 import { MAZE_LEVELS } from './campaign.js';
-import { createMarble, MAZE_STEP, stepMaze } from './maze-engine.js';
+import { createMarble, MAX_HEALTH, MAZE_STEP, stepMaze } from './maze-engine.js';
 import { paintMaze } from './maze-view.js';
 import { connectPhoneTilt, pointTilt, tiltVector } from './maze-input.js';
 import { loadProgress, saveProgress } from './storage.js';
@@ -9,6 +9,8 @@ const progressKey = 'bluhook-tilt-maze-v1';
 const progress = loadProgress(undefined, progressKey);
 const board = byId('maze-input');
 const modal = byId('maze-modal');
+const health = byId('maze-health');
+health.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21S2 15 2 8.8C2 3.4 8.4 2 12 7c3.6-5 10-3.6 10 1.8C22 15 12 21 12 21Z"/></svg>'.repeat(MAX_HEALTH);
 const neutralTilt = {x: 0, y: 0};
 const keys = new Set();
 const keyDirections = {ArrowLeft: [-1,0], a: [-1,0], ArrowRight: [1,0], d: [1,0], ArrowUp: [0,-1], w: [0,-1], ArrowDown: [0,1], s: [0,1]};
@@ -36,7 +38,7 @@ function soundReady() {
 
 function cueSound(event) {
   if (!progress.sound || audio?.state !== 'running') return;
-  const notes = {checkpoint: [520, 740], fall: [250, 145], win: [520, 660, 875]}[event];
+  const notes = {checkpoint: [520, 740], switch: [455, 690], damage: [205], crash: [260, 125], fall: [250, 145], win: [520, 660, 875]}[event];
   if (!notes) return;
   notes.forEach((frequency, index) => {
     const time = audio.currentTime + index * .075;
@@ -59,10 +61,18 @@ function difficultyBadge(element, difficulty) {
   if (!element.hidden) element.dataset.difficulty = difficulty.toLowerCase().replace(' ', '-');
 }
 
-function updateCue() {
+function updateCue(event) {
   const checkpointNeeded = level.maze.checkpoint && !marble.stamped;
-  byId('maze-cue').textContent = checkpointNeeded ? 'Roll over the yellow checkpoint to open the exit.' :
-    started || marble.stamped ? '' : levelIndex === 0 && phone ? 'Tilt your phone toward the green exit.' : level.cue;
+  const feedback = {damage: `${marble.health} ${marble.health === 1 ? 'heart' : 'hearts'} left`, crash: 'Marble reset', switch: 'Gate open'};
+  byId('maze-cue').textContent = feedback[event] || (!started && level.cue ?
+    (levelIndex === 0 && phone ? 'Tilt your phone toward the green exit.' : level.cue) :
+    checkpointNeeded ? 'Roll over the yellow checkpoint to open the exit.' : '');
+}
+
+function updateHealth() {
+  health.hidden = !level.maze.armored;
+  health.setAttribute('aria-label', `${marble.health} of ${MAX_HEALTH} hearts`);
+  Array.from(health.children).forEach((heart, index) => heart.classList.toggle('lost', index >= marble.health));
 }
 
 function showTilt(tilt) {
@@ -99,6 +109,7 @@ function loadMaze(index) {
   byId('level-pill').style.setProperty('--progress', '0%');
   difficultyBadge(byId('play-tier'), level.difficulty);
   updateCue();
+  updateHealth();
   progress.level = index + 1;
   saveProgress(progress, undefined, progressKey);
 }
@@ -128,6 +139,13 @@ function updateSettings() {
     button.setAttribute('aria-pressed', String(progress.sound));
     button.querySelector('use').setAttribute('href', progress.sound ? '#i-sound-hud' : '#i-muted');
   }
+  const homeTilt = byId('home-tilt');
+  homeTilt.disabled = connecting;
+  homeTilt.setAttribute('aria-pressed', String(Boolean(phone)));
+  homeTilt.querySelector('span').textContent = phone ? 'Phone Tilt On' : 'Enable Phone Tilt';
+  const homeNotice = byId('home-motion-note');
+  homeNotice.textContent = motionNotice;
+  homeNotice.hidden = !motionNotice;
   if (modal.dataset.view !== 'settings' || !modal.open) return;
   byId('sound-switch').setAttribute('aria-checked', String(progress.sound));
   byId('tilt-switch').setAttribute('aria-checked', String(Boolean(phone)));
@@ -261,7 +279,9 @@ function frame(now) {
     started = true;
     updateCue();
   }
-  if (!marble.falling && !tilt.x && !tilt.y && Math.abs(marble.vx) + Math.abs(marble.vy) < .006) return;
+  const tile = level.maze.rows[Math.floor(marble.y)][Math.floor(marble.x)];
+  const onConveyor = '><^v'.includes(tile);
+  if (!marble.falling && !marble.invulnerable && !onConveyor && !tilt.x && !tilt.y && Math.abs(marble.vx) + Math.abs(marble.vy) < .006) return;
 
   remainder += elapsed;
   while (remainder >= MAZE_STEP) {
@@ -269,7 +289,13 @@ function frame(now) {
     const event = stepMaze(level.maze, marble, tilt);
     if (event === 'respawn') {
       clearInput();
+      updateHealth();
+      updateCue();
       break;
+    }
+    if (event === 'damage' || event === 'crash' || event === 'switch') {
+      updateHealth();
+      updateCue(event);
     }
     if (event === 'checkpoint') {
       byId('level-pill').style.setProperty('--progress', '50%');
@@ -323,6 +349,7 @@ for (const id of ['sound', 'home-sound']) byId(id).onclick = toggleSound;
 for (const id of ['settings', 'home-settings']) byId(id).onclick = showSettings;
 for (const id of ['level-pill', 'home-levels']) byId(id).onclick = showLevels;
 byId('home-play').onclick = () => { soundReady(); setHome(false); };
+byId('home-tilt').onclick = togglePhone;
 
 const homeMaze = MAZE_LEVELS[3].maze;
 paintMaze(byId('home-maze'), homeMaze).draw(createMarble(homeMaze));
