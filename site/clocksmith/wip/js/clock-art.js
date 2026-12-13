@@ -172,6 +172,24 @@ function smallHand(shaft, radius, good) {
   return `<path data-clock-hand="${shaft}" d="M0 2.5V${-radius * .51}" stroke="${good ? '#1a7c62' : CLOCK_INK}" stroke-width="${Math.max(1.55,radius*.105)}" stroke-linecap="round"/>`;
 }
 
+function outputPaceLabel(level, output) {
+  const references = [...new Set(level.outputs.filter(target => target.pace === 'match').map(target => target.syncWith))];
+  const index = references.indexOf(output.pace === 'match' ? output.syncWith : output.shaft);
+  const letter = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'[index];
+  return [output.pace?.toUpperCase(), letter].filter(Boolean).join(' ');
+}
+
+export function clockPaceWarning(level, result) {
+  if (result?.reason !== 'pace') return '';
+  const output = level.outputs[result.outputs.findIndex(target => !target.paceMatches)];
+  const label = outputPaceLabel(level, output);
+  if (output.pace !== 'match') return `${label} needs to turn ${output.pace === 'fast' ? 'faster' : 'slower'}.`;
+  const reference = level.outputs.find(target => target.shaft === output.syncWith);
+  if (!reference || !result.motion[reference.shaft]?.powered) return `Power both hands marked ${label.slice(-1)}.`;
+  const slower = result.motion[output.shaft].speed < result.motion[reference.shaft].speed;
+  return `${label} turns ${slower ? 'slower' : 'faster'} than ${outputPaceLabel(level, reference)}.`;
+}
+
 function drawClockBelts(level, motion, placement) {
   const belts = [[], []];
   for (const [a, b, crossed, rims] of level.belts ?? []) {
@@ -220,6 +238,7 @@ export class ClockArt {
     const bases = [];
     const singles = [];
     const tops = [];
+    const shaftMarkers = [];
     const sockets = [];
     const marks = [];
     this.selected = selected;
@@ -242,10 +261,12 @@ export class ClockArt {
       if (!shaft.fixed && this.interactive) {
         const label = (type ? type.replaceAll('/', ' / ') + ' gear on shaft ' : shaft.optional ? 'Optional shaft ' : 'Empty shaft ') + (i+1);
         const chosen = item != null && item === selected;
-        sockets.push(`<g class="clock-socket${shaft.optional ? ' optional' : ''}${chosen ? ' can-seat' : ''}"
+        if (!type) shaftMarkers.push(`<g class="clock-shaft${shaft.optional ? ' optional' : ''}" transform="${xy}">
+          <circle class="shaft-ring" r="10"/><circle class="shaft-pivot" r="4"/>
+        </g>`);
+        sockets.push(`<g class="clock-socket${chosen ? ' can-seat' : ''}"
           data-peg="${i}" transform="${xy}" tabindex="0" role="button" aria-label="${label}">
           <circle class="shaft-hit" r="${Math.max(radius, 15)}" fill="transparent"/>
-          ${type ? '' : '<circle class="shaft-ring" r="10"/><circle class="shaft-pivot" r="4"/>'}
         </g>`);
       }
       if (shaft.source) marks.push(`<g transform="${xy}${type === 'R' ? ` translate(0 ${-radius - 3})` : ''}" pointer-events="none"
@@ -273,14 +294,13 @@ export class ClockArt {
       }
       if (objective) {
         const output = result.outputs.find(entry => entry.shaft === i);
-        const good = output?.powered && output.matches && !['jam','collision','clutch'].includes(result.reason);
-        const matches = level.outputs.filter(target => target.pace === 'match');
-        const reference = matches.findIndex(target => target.syncWith === i);
-        const letter = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
-        const paceLabel = objective.pace === 'match' ? 'MATCH ' + letter[matches.indexOf(objective)] :
-          [objective.pace?.toUpperCase(), reference >= 0 ? letter[reference] : undefined].filter(Boolean).join(' ');
-        const pace = paceLabel ? `<text y="${radius + 17}" text-anchor="middle" fill="${good ? '#178b67' : '#51268b'}" font-size="9" font-weight="800">${paceLabel}</text>` : '';
-        marks.push(`<g transform="${xy}" pointer-events="none" role="img" aria-label="${paceLabel || 'Clock output'}">${directionArt(objective.direction, radius, good)}
+        const turning = output?.powered && !['jam','collision','clutch'].includes(result.reason);
+        const directionGood = turning && output.directionMatches;
+        const good = directionGood && output.paceMatches;
+        const paceLabel = outputPaceLabel(level, objective);
+        const paceColor = turning ? (output.paceMatches ? '#178b67' : '#9c1b4d') : '#51268b';
+        const pace = paceLabel ? `<text y="${radius + 17}" text-anchor="middle" fill="${paceColor}" font-size="9" font-weight="800">${paceLabel}</text>` : '';
+        marks.push(`<g transform="${xy}" pointer-events="none" role="img" aria-label="${paceLabel || 'Clock output'}">${directionArt(objective.direction, radius, directionGood)}
           <circle r="7.5" fill="${good ? CLOCK_MINT : CLOCK_PAPER}" stroke="${CLOCK_INK}" stroke-width="1.25"/>
           ${smallHand(i, radius, good)}
           ${pace}
@@ -290,6 +310,7 @@ export class ClockArt {
     const [outerBelts, innerBelts] = drawClockBelts(level, result.motion, placement);
     this.svg.innerHTML = `<g class="clock-world">${frame.plate}
       <g class="clock-internals" data-gears transform="translate(${projection.x} ${projection.y}) scale(${projection.scale})">
+        <g aria-hidden="true" pointer-events="none">${shaftMarkers.join('')}</g>
         ${outerBelts}${bases.join('')}${innerBelts}${singles.join('')}${tops.join('')}${marks.join('')}${sockets.join('')}<g data-ghost class="clock-ghost" visibility="hidden"></g>
       </g>
       ${frame.face}

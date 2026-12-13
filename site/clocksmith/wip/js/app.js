@@ -5,7 +5,7 @@ import { PlaytestLog } from './telemetry.js';
 import { loadProgress, saveProgress } from './storage.js';
 import { CLOCK_LEVELS } from './campaign.js';
 import { GearRound, placementProblem } from './gear-engine.js';
-import { ClockArt, clockIcon, trayArt } from './clock-art.js';
+import { ClockArt, clockIcon, clockPaceWarning, trayArt } from './clock-art.js';
 import { ClockAudio } from './clock-audio.js';
 import { ClockCamera } from './clock-camera.js';
 
@@ -100,7 +100,10 @@ function clockExplain(text = '', error = false, duration = 0) {
   clearTimeout(clockMessageTimer);
   clockFeedback.textContent = text;
   clockFeedback.toggleAttribute('data-error', error);
-  if (duration) clockMessageTimer = setTimeout(() => clockExplain(), duration);
+  if (duration) clockMessageTimer = setTimeout(() => {
+    const pace = clockRound ? clockPaceWarning(clockRound.level, clockArt?.peek) : '';
+    clockExplain(pace, Boolean(pace));
+  }, duration);
 }
 
 const clockLessons = {
@@ -133,7 +136,6 @@ const clockFailures = {
   stop: 'Keep the red gear still. Try another route.',
   budget: 'Too many gears. Find a shorter route.',
   clutch: 'The one-way clutch is turning against its arrow.',
-  pace: 'The hand is turning at the wrong speed. Try a different pulley.',
   jam: 'The gears jam. Try a different route.'
 };
 
@@ -239,6 +241,7 @@ function chooseClockItem(item, source) {
       clockAudio.cue('undo');
     }
     clockSelected = null;
+    if (peg >= 0) return checkClockRepair(redrawClock());
   } else {
     clockSelected = item;
     clockAudio.cue('pickup');
@@ -283,7 +286,8 @@ function checkClockRepair(result) {
   if (!result.solved) {
     const warning = ['direction','budget','stop','jam','clutch','pace'].includes(result.reason);
     if (warning) clockRecord('repair_blocked', { reason: result.reason });
-    clockExplain(warning ? clockFailures[result.reason] : '', warning, warning ? 2200 : 0);
+    if (result.reason === 'pace') clockExplain(clockPaceWarning(clockRound.level, result), true);
+    else clockExplain(warning ? clockFailures[result.reason] : '', warning, warning ? 2200 : 0);
     clockStage.toggleAttribute('data-jam', result.reason === 'jam' || result.reason === 'clutch');
     return;
   }

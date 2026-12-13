@@ -45,9 +45,9 @@
 .clock-plate-line { fill: none; stroke: #d4c5ad; stroke-width: 1.5; }
 .clock-case-pin { fill: #ece0c7; stroke: #b8a98e; stroke-width: 1.3; }
 .clock-socket { cursor: pointer; outline: none; }
-.clock-socket .shaft-ring { fill: #fff9ed; stroke: #8275a5; stroke-width: 1.5; }
-.clock-socket .shaft-pivot { fill: #e9dbbd; stroke: #68588d; stroke-width: 1.6; }
-.clock-socket.optional .shaft-ring { stroke: #9e8cad; stroke-dasharray: 1.5 3; }
+.clock-shaft .shaft-ring { fill: #fff9ed; stroke: #8275a5; stroke-width: 1.5; }
+.clock-shaft .shaft-pivot { fill: #e9dbbd; stroke: #68588d; stroke-width: 1.6; }
+.clock-shaft.optional .shaft-ring { stroke: #9e8cad; stroke-dasharray: 1.5 3; }
 .clock-socket:focus-visible .shaft-hit, .clock-socket.can-seat .shaft-hit {
   fill: #81e9b65c;
   stroke: #249e74;
