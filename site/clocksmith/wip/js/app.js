@@ -4,8 +4,8 @@ import { createPlatformRuntime } from './platform.js';
 import { PlaytestLog } from './telemetry.js';
 import { loadProgress, saveProgress } from './storage.js';
 import { CLOCK_LEVELS } from './campaign.js';
-import { FAST_PACE_MIN, GearRound, placementProblem } from './gear-engine.js';
-import { ClockArt, clockIcon, clockPaceWarning, clockSpeedComparison, trayArt } from './clock-art.js';
+import { GearRound, placementProblem } from './gear-engine.js';
+import { ClockArt, clockIcon, clockMatchGoal, clockPaceWarning, trayArt } from './clock-art.js';
 import { ClockAudio } from './clock-audio.js';
 import { ClockCamera } from './clock-camera.js';
 
@@ -14,7 +14,6 @@ const clockLayout = clockFind('clock-game');
 const clockDialog = clockFind('clock-dialog');
 const clockBoard = clockFind('clock-mechanism');
 const clockStage = clockFind('clock-stage');
-const clockSpeedGuide = clockFind('clock-speed-guide');
 const clockTray = clockFind('clock-tray');
 const clockFeedback = clockFind('clock-feedback');
 const clockAudio = new ClockAudio();
@@ -99,7 +98,7 @@ function toggleClockSound() {
 
 function clockExplain(text = '', error = false, duration = 0) {
   clearTimeout(clockMessageTimer);
-  clockFeedback.textContent = text;
+  clockFeedback.textContent = text || (clockRound ? clockMatchGoal(clockRound.level) : '');
   clockFeedback.toggleAttribute('data-error', error);
   if (duration) clockMessageTimer = setTimeout(() => {
     const pace = clockRound ? clockPaceWarning(clockRound.level, clockArt?.peek) : '';
@@ -138,38 +137,11 @@ const clockFailures = {
   jam: 'The gears jam. Try a different route.'
 };
 
-function redrawClockSpeed(result) {
-  const comparison = clockSpeedComparison(clockArt.speedPair, result);
-  clockStage.toggleAttribute('data-speed-match', Boolean(comparison));
-  clockSpeedGuide.hidden = !comparison;
-  if (!comparison) return;
-  const { readings, scale, matched } = comparison;
-  clockSpeedGuide.toggleAttribute('data-matched', matched);
-  clockSpeedGuide.innerHTML = `<div class="clock-speed-title">
-      ${clockIcon('speed-link')}<span>Match the speeds</span>
-      ${matched ? `<span class="clock-speed-done" role="img" aria-label="Speeds matched">${clockIcon('speed-check')}</span>` : ''}
-    </div>
-    ${readings.map(({ shaft, name, pace, speed }) => {
-      const fast = pace === 'fast';
-      const description = speed ? `${name} turns at ${Number(speed.toFixed(2))} times drive speed` : `${name} is still`;
-      return `<div class="clock-speed-row">
-        <span aria-hidden="true">${name}</span>
-        <span class="clock-speed-track" data-speed-shaft="${shaft}" role="meter" aria-label="${name} speed"
-          aria-valuemin="0" aria-valuemax="${scale}" aria-valuenow="${speed}" aria-valuetext="${description}">
-          <span class="clock-speed-fill" style="--fill:${100 * speed / scale}%"></span>
-          ${fast ? `<span class="clock-speed-target" style="--target:${100 * FAST_PACE_MIN / scale}%"></span>` : ''}
-        </span>
-        <span class="clock-speed-fast">${fast ? 'Fast' : ''}</span>
-      </div>`;
-    }).join('')}`;
-}
-
 function redrawClock(seated = -1) {
   const level = clockRound.level;
   const result = clockRound.evaluate();
   const focus = document.activeElement?.dataset.peg ?? null;
   clockArt.render(clockRound.placement, result, clockSelected, seated);
-  redrawClockSpeed(result);
   if (focus !== null && !clockRound.locked) clockBoard.querySelector('[data-peg="' + focus + '"]')?.focus({ preventScroll: true });
   const targets = result.outputs.filter(output => output.powered && output.matches).length;
   const budget = clockFind('clock-budget');
@@ -504,7 +476,7 @@ function showClockSettings() {
     <li>Use the dotted shafts to choose a route within the gear limit.</li>
     <li>Keep gears with a stop square still. A one-way clutch has a circular arrow and must turn in that direction.</li>
     <li>Straight belts keep the same direction. Crossed belts reverse it. A smaller pulley turns faster.</li>
-    <li>Hands with link icons should spin at the same speed. Compare their bars below the clock.</li>
+    <li>MATCH SPEED must spin at the same speed as the companion hand named below the clock.</li>
     <li>A stacked gear has a smaller rim above its larger rim. Either rim can mesh, and both turn together.</li>
     <li>On large clocks, pinch or scroll to zoom, drag empty space to move, and tap Fit for the full clock.</li></ol>`);
   clockFind('clock-log-export').onclick = () => {

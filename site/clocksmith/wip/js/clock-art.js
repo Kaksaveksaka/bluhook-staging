@@ -1,4 +1,4 @@
-import { FAST_PACE_MIN, gearStages, gearRadius, pulleyStage } from './gear-engine.js';
+import { gearStages, gearRadius, pulleyStage } from './gear-engine.js';
 
 const CLOCK_INK = '#261285';
 const CLOCK_PAPER = '#fff9ed';
@@ -178,58 +178,35 @@ function outputPaceLabel(level, output) {
   return level.outputs.some(target => target.syncWith === output.shaft) ? 'PARTNER' : '';
 }
 
-export function clockSpeedPair(level) {
+export function clockMatchGoal(level) {
   const match = level.outputs.find(target => target.pace === 'match');
-  const reference = match && level.outputs.find(target => target.shaft === match.syncWith);
-  if (!reference) return [];
-  const pair = [match, reference];
-  const first = level.shafts[match.shaft], second = level.shafts[reference.shaft];
-  if (Math.abs(first.x - second.x) > Math.abs(first.y - second.y)) {
-    pair.sort((a, b) => level.shafts[a.shaft].x - level.shafts[b.shaft].x);
-    return [{...pair[0], name:'Left hand'}, {...pair[1], name:'Right hand'}];
-  }
-  pair.sort((a, b) => level.shafts[a.shaft].y - level.shafts[b.shaft].y);
-  const lower = level.shafts[pair[1].shaft];
-  const otherHands = level.outputs.filter(target => target.shaft !== pair[1].shaft).map(target => level.shafts[target.shaft]);
-  const lowerName = otherHands.every(hand => lower.x - hand.x > 18) ? 'Right hand' :
-    otherHands.every(hand => hand.x - lower.x > 18) ? 'Left hand' : 'Lower hand';
-  return [{...pair[0], name:'Top hand'}, {...pair[1], name:lowerName}];
-}
-
-const clockMotionBlocked = result => ['jam', 'collision', 'clutch'].includes(result.reason);
-
-export function clockSpeedComparison(pair, result) {
-  if (!pair.length) return null;
-  const moving = !clockMotionBlocked(result);
-  const readings = pair.map(target => {
-    const motion = result.motion[target.shaft];
-    return { ...target, speed: moving && motion?.powered ? motion.speed : 0 };
-  });
-  const scale = Math.max(3, Math.ceil(Math.max(...readings.map(reading => reading.speed))));
-  return {
-    readings,
-    scale,
-    matched: readings.every(hand => hand.speed > 0 && result.outputs.find(output => output.shaft === hand.shaft)?.paceMatches)
-  };
+  if (!match) return '';
+  if (level.id === 74) return 'Make the top and right hands spin at the same speed.';
+  if (level.id === 76) return 'Match the top and right at a fast speed. Keep the bottom slow.';
+  const reference = level.outputs.find(target => target.shaft === match.syncWith);
+  const label = reference ? outputPaceLabel(level, reference) : 'its partner';
+  return `MATCH SPEED and ${label} must spin equally fast.`;
 }
 
 export function clockPaceWarning(level, result) {
   if (result?.reason !== 'pace') return '';
   const output = level.outputs[result.outputs.findIndex(target => !target.paceMatches)];
   const label = outputPaceLabel(level, output);
-  if (output.pace !== 'match') return `The ${label} hand needs to spin ${output.pace === 'fast' ? 'faster' : 'slower'}.`;
+  const namedHands = level.id === 74 || level.id === 76;
+  if (output.pace !== 'match') {
+    const fast = output.pace === 'fast';
+    const hand = namedHands ? (fast ? 'right' : 'bottom') : label;
+    return `The ${hand} hand must spin ${fast ? 'faster' : 'slower'} than the green drive.`;
+  }
   const partnerMotion = result.motion[output.syncWith];
   if (!partnerMotion?.powered) return 'Power both hands to compare their speeds.';
   const difference = result.motion[output.shaft].speed < partnerMotion.speed ? 'slower' : 'faster';
-  const pair = clockSpeedPair(level);
-  const hand = pair.find(target => target.shaft === output.shaft);
-  const partner = pair.find(target => target.shaft === output.syncWith);
-  if (hand && partner) return `The ${hand.name.toLowerCase()} spins ${difference} than the ${partner.name.toLowerCase()}.`;
+  if (namedHands) return `The top hand spins ${difference} than the right hand.`;
   const reference = level.outputs.find(target => target.shaft === output.syncWith);
   return `${label} spins ${difference} than ${reference ? outputPaceLabel(level, reference) : 'its partner'}.`;
 }
 
-function drawClockBelts(level, result, placement) {
+function drawClockBelts(level, motion, placement) {
   const belts = [[], []];
   for (const [a, b, crossed, rims] of level.belts ?? []) {
     const from = level.shafts[a], to = level.shafts[b];
@@ -243,11 +220,10 @@ function drawClockBelts(level, result, placement) {
       const far = crossed ? -side : side;
       return `M${from.x + nx*start*side} ${from.y + ny*start*side}L${to.x + nx*end*far} ${to.y + ny*end*far}`;
     }).join('');
-    const powered = first && second && !clockMotionBlocked(result) && result.motion[a]?.powered && result.motion[b]?.powered;
-    const color = powered ? (crossed ? '#913c88' : '#258e71') : '#afa3bf';
+    const powered = first && second && motion[a]?.powered && motion[b]?.powered;
     belts[Number(Boolean(rims?.includes(1)))].push(`<g role="img" aria-label="${crossed ? 'Crossed belt reverses direction' : 'Straight belt keeps the same direction'}" pointer-events="none">
-      <path d="${belt}" fill="none" stroke="#fff9ed" stroke-width="${powered ? 6 : 4}"/>
-      <path class="${powered ? 'clock-belt-moving' : ''}" d="${belt}" fill="none" stroke="${color}" stroke-width="${powered ? 3.1 : 2.1}" stroke-dasharray="5 2"/>
+      <path d="${belt}" fill="none" stroke="#fff9ed" stroke-width="6"/>
+      <path class="${powered ? 'clock-belt-moving' : ''}" d="${belt}" fill="none" stroke="${crossed ? '#a0398a' : powered ? '#258e71' : '#6655a1'}" stroke-width="3.1" stroke-dasharray="5 2"/>
     </g>`);
   }
   return belts.map(group => group.join(''));
@@ -268,7 +244,6 @@ export class ClockArt {
     this.level = level;
     this.interactive = interactive;
     this.projection = clockCaseLayout(level);
-    this.speedPair = clockSpeedPair(level);
     this.angles = level.shafts.map(() => 0);
     this.dialElapsed = 0;
   }
@@ -337,29 +312,20 @@ export class ClockArt {
       }
       if (objective) {
         const output = result.outputs.find(entry => entry.shaft === i);
-        const turning = output?.powered && !clockMotionBlocked(result);
+        const turning = output?.powered && !['jam','collision','clutch'].includes(result.reason);
         const directionGood = turning && output.directionMatches;
         const good = directionGood && output.paceMatches;
-        const linked = this.speedPair.find(target => target.shaft === i);
         const paceLabel = outputPaceLabel(level, objective);
         const paceColor = turning ? (output.paceMatches ? '#178b67' : '#9c1b4d') : '#51268b';
-        const pace = linked ? `<g data-speed-linked transform="translate(0 ${radius + 14})" color="#51268b">
-            <rect x="-10" y="-8" width="20" height="16" rx="7" fill="#f7edff" stroke="currentColor" stroke-width="1.35"/>
-            <use href="#i-speed-link" x="-9" y="-9" width="18" height="18"/>
-          </g>` : paceLabel ? `<g transform="translate(0 ${radius + 14})" color="${paceColor}">
-            <rect x="-23" y="-7" width="46" height="14" rx="6" fill="${good ? '#e1f7eb' : CLOCK_PAPER}" stroke="currentColor" stroke-width="1.1"/>
-            <text x="${good ? -5 : 0}" y="3" text-anchor="middle" fill="currentColor" font-size="8.5" font-weight="800">${paceLabel}</text>
-            ${good ? '<use href="#i-speed-check" x="7" y="-5" width="10" height="10"/>' : ''}
-          </g>` : '';
-        const label = linked ? linked.name + ', match speed' : paceLabel || 'Clock output';
-        marks.push(`<g transform="${xy}" pointer-events="none" role="img" aria-label="${label}">${directionArt(objective.direction, radius, directionGood)}
+        const pace = paceLabel ? `<text y="${radius + 17}" text-anchor="middle" fill="${paceColor}" font-size="9" font-weight="800">${paceLabel}</text>` : '';
+        marks.push(`<g transform="${xy}" pointer-events="none" role="img" aria-label="${paceLabel || 'Clock output'}">${directionArt(objective.direction, radius, directionGood)}
           <circle r="7.5" fill="${good ? CLOCK_MINT : CLOCK_PAPER}" stroke="${CLOCK_INK}" stroke-width="1.25"/>
           ${smallHand(i, radius, good)}
           ${pace}
         </g>`);
       }
     });
-    const [outerBelts, innerBelts] = drawClockBelts(level, result, placement);
+    const [outerBelts, innerBelts] = drawClockBelts(level, result.motion, placement);
     this.svg.innerHTML = `<g class="clock-world">${frame.plate}
       <g class="clock-internals" data-gears transform="translate(${projection.x} ${projection.y}) scale(${projection.scale})">
         <g aria-hidden="true" pointer-events="none">${shaftMarkers.join('')}</g>
