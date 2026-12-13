@@ -259,7 +259,9 @@ export class ClockArt {
       const xy = `translate(${shaft.x} ${shaft.y})`;
       const objective = level.outputs.find(output => output.shaft === i);
       if (type) {
-        const color = shaft.stop ? '#f67b91' : shaft.source ? CLOCK_MINT : objective ? '#ffe06d' : undefined;
+        const color = shaft.fixed
+          ? shaft.stop ? '#f67b91' : shaft.source ? CLOCK_MINT : objective ? '#ffe06d' : undefined
+          : undefined;
         const stages = gearStages(type);
         stages.forEach((stage, rim) => {
           const group = rim ? tops : stages.length === 1 && !stage.ring ? singles : bases;
