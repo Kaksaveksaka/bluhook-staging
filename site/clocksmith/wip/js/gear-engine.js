@@ -6,10 +6,10 @@ export const GEAR_SIZES = Object.freeze({
   XL: { radius: 36, teeth: 24, color: '#a491f4' }
 });
 
-export const gearStages = gear => gear ? gear.split('/').map(size => GEAR_SIZES[size]) : [];
+const ringGear = { radius: 66, teeth: 44, color: '#72d6ab', ring: true };
+export const gearStages = gear => gear ? gear.split('/').map(size => size === 'R' ? ringGear : GEAR_SIZES[size]) : [];
 export const gearRadius = gear => Math.max(...gearStages(gear).map(stage => stage.radius), 0);
-export const mountedGearStage = (gear, shaft, plane = shaft.plane ?? 0) => gearStages(gear)[plane - (shaft.plane ?? 0)];
-const fitsLayers = (level, shaft, gear) => (shaft.plane ?? 0) + gearStages(gear).length <= (level.layers ?? 3);
+export const pulleyStage = (gear, rim = 0) => gearStages(gear)[rim];
 
 export function gearContact(distance, a, b, meshTolerance = .35, collisionTolerance = .35) {
   const error = distance - a - b;
@@ -19,30 +19,44 @@ export function gearContact(distance, a, b, meshTolerance = .35, collisionTolera
 }
 
 function shaftContact(distance, first, second, meshTolerance, collisionTolerance) {
-  let ratio = 0;
-  for (let plane = 0; plane < Math.min(first.length, second.length); plane++) {
-    const a = first[plane];
-    const b = second[plane];
-    if (!a || !b) continue;
-    const state = gearContact(distance, a.radius, b.radius, meshTolerance, collisionTolerance);
-    if (state === 'collision') return { collision: true, ratio: 0 };
-    if (state === 'mesh') ratio ||= a.teeth / b.teeth;
+  const a = first[0], b = second[0];
+  if (a.ring && b.ring) {
+    return { collision: distance < a.radius + b.radius + 14, ratio: 0 };
   }
-  return { collision: false, ratio };
+  if (a.ring || b.ring) {
+    const ring = a.ring ? a : b;
+    const pinion = a.ring ? b : a;
+    const clearance = ring.radius - distance - pinion.radius;
+    if (Math.abs(clearance) <= meshTolerance) return { collision: false, ratio: a.teeth / b.teeth, flip: 1 };
+    return { collision: clearance < -collisionTolerance && distance - pinion.radius < ring.radius + 7, ratio: 0 };
+  }
+  // Two compound bases cannot pass through one another to reach the smaller rims.
+  if (first.length > 1 && second.length > 1) {
+    const contact = gearContact(distance, a.radius, b.radius, meshTolerance, collisionTolerance);
+    return { collision: contact === 'collision', ratio: contact === 'mesh' ? a.teeth / b.teeth : 0, flip: -1 };
+  }
+  let ratio = 0;
+  for (const a of first) {
+    for (const b of second) {
+      if (gearContact(distance, a.radius, b.radius, meshTolerance, collisionTolerance) !== 'mesh') continue;
+      const speed = a.teeth / b.teeth;
+      if (ratio && Math.abs(ratio - speed) > .001) return { collision: true, ratio: 0 };
+      ratio = speed;
+    }
+  }
+  const collision = !ratio && distance < first[0].radius + second[0].radius - collisionTolerance;
+  return { collision, ratio, flip: -1 };
 }
 
 export function compileClock(level) {
   const { shafts, meshTolerance = .35, collisionTolerance = .35 } = level;
   const types = new Set([...level.tray, ...shafts.map(shaft => shaft.fixed).filter(Boolean)]);
   const stages = new Map([...types].map(type => [type, gearStages(type)]));
-  const mounted = Array.from({length:level.layers ?? 3}, (_, plane) => new Map([...types].map(type => [type,
-    [...Array(plane).fill(null), ...stages.get(type)]])));
   const pairs = shafts.map((shaft, i) => shafts.map((other, j) => {
     if (i === j) return null;
     const distance = Math.hypot(shaft.x - other.x, shaft.y - other.y);
     return new Map([...types].map(first => [first, new Map([...types].map(second => [
-      second, shaftContact(distance, mounted[shaft.plane ?? 0].get(first),
-        mounted[other.plane ?? 0].get(second), meshTolerance, collisionTolerance)
+      second, shaftContact(distance, stages.get(first), stages.get(second), meshTolerance, collisionTolerance)
     ]))]));
   }));
   return { level, pairs };
@@ -60,18 +74,18 @@ export function evaluateClock(clock, placement, { ignoreDirection = false, geome
     if (!a) return;
     for (let j = i + 1; j < types.length; j++) {
       if (!types[j]) continue;
-      const { collision, ratio } = contactAt(clock, i, j, a, types[j]);
+      const { collision, ratio, flip } = contactAt(clock, i, j, a, types[j]);
       if (collision) collisions.push([i, j]);
       if (ratio) {
-        links[i].push([j, ratio, -1]);
-        links[j].push([i, 1 / ratio, -1]);
+        links[i].push([j, ratio, flip]);
+        links[j].push([i, 1 / ratio, flip]);
       }
     }
   });
-  for (const [from, to, crossed, planes] of level.belts ?? []) {
+  for (const [from, to, crossed, rims] of level.belts ?? []) {
     if (!types[from] || !types[to]) continue;
-    const drive = mountedGearStage(types[from], level.shafts[from], planes?.[0]);
-    const driven = mountedGearStage(types[to], level.shafts[to], planes?.[1]);
+    const drive = pulleyStage(types[from], rims?.[0]);
+    const driven = pulleyStage(types[to], rims?.[1]);
     if (!drive || !driven) continue;
     const ratio = drive.teeth / driven.teeth;
     const flip = crossed ? -1 : 1;
@@ -133,7 +147,6 @@ export function placementProblem(clock, placement, shaftIndex, item) {
   const shaft = level.shafts[shaftIndex];
   const type = level.tray[item];
   if (!shaft || shaft.fixed || !type || (shaft.sizes && !shaft.sizes.includes(type))) return 'incompatible';
-  if (!fitsLayers(level, shaft, type)) return 'layers';
 
   const occupied = occupiedTypes(clock, placement);
   const current = placement.indexOf(item);
@@ -142,15 +155,15 @@ export function placementProblem(clock, placement, shaftIndex, item) {
     return 'collision';
   }
 
-  if (level.belts?.some(([from,to,,planes]) => (shaftIndex === from && mountedGearStage(type, shaft, planes?.[0])) ||
-    (shaftIndex === to && mountedGearStage(type, shaft, planes?.[1])))) return null;
+  if (level.belts?.some(([from,to,,rims]) => (shaftIndex === from && pulleyStage(type, rims?.[0])) ||
+    (shaftIndex === to && pulleyStage(type, rims?.[1])))) return null;
 
   const options = new Set(level.tray.filter((_, i) => i !== item));
   const touches = occupied.some((other, j) => {
     if (j === shaftIndex) return false;
     if (other && contactAt(clock, shaftIndex, j, type, other).ratio) return true;
     const neighbour = level.shafts[j];
-    return !neighbour.fixed && [...options].some(candidate => fitsLayers(level, neighbour, candidate) && (!neighbour.sizes || neighbour.sizes.includes(candidate)) &&
+    return !neighbour.fixed && [...options].some(candidate => (!neighbour.sizes || neighbour.sizes.includes(candidate)) &&
       contactAt(clock, shaftIndex, j, type, candidate).ratio);
   });
   return touches ? null : 'gap';
@@ -197,8 +210,7 @@ export class GearRound {
   }
 }
 
-export function solveClock(level) {
-  const clock = compileClock(level);
+export function solveClock(level, clock = compileClock(level)) {
   const occupied = occupiedTypes(clock, []);
   const shafts = level.shafts.map((shaft, index) => ({ shaft, index })).filter(entry => !entry.shaft.fixed);
   shafts.sort((a, b) => Number(Boolean(a.shaft.optional)) - Number(Boolean(b.shaft.optional)));
@@ -250,7 +262,7 @@ export function solveClock(level) {
     if (shaft.optional) visit(depth + 1);
     const tried = new Set();
     level.tray.forEach((type, item) => {
-      if (used.has(item) || tried.has(type) || !fitsLayers(level, shaft, type) || (shaft.sizes && !shaft.sizes.includes(type))) return;
+      if (used.has(item) || tried.has(type) || (shaft.sizes && !shaft.sizes.includes(type))) return;
       tried.add(type);
       if (occupied.some((other, j) => other && j !== index && contactAt(clock, index, j, type, other).collision)) return;
       occupied[index] = type;
