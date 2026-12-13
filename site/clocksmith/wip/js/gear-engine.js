@@ -7,6 +7,7 @@ export const GEAR_SIZES = Object.freeze({
 });
 
 const ringGear = { radius: 66, teeth: 44, color: '#72d6ab', ring: true };
+export const FAST_PACE_MIN = 1.1;
 export const gearStages = gear => gear ? gear.split('/').map(size => size === 'R' ? ringGear : GEAR_SIZES[size]) : [];
 export const gearRadius = gear => Math.max(...gearStages(gear).map(stage => stage.radius), 0);
 export const pulleyStage = (gear, rim = 0) => gearStages(gear)[rim];
@@ -127,7 +128,7 @@ export function evaluateClock(clock, placement, { ignoreDirection = false, geome
     const reference = motion[syncWith];
     const paceMatches = pace === 'match' ? reference?.powered === true &&
       Math.abs(state?.speed - reference.speed) <= reference.speed * .035 :
-      !pace || (pace === 'fast' ? state?.speed > 1.1 : state?.speed < .9);
+      !pace || (pace === 'fast' ? state?.speed > FAST_PACE_MIN : state?.speed < .9);
     return { shaft, powered: state?.powered === true, matches: directionMatches && paceMatches, directionMatches, paceMatches };
   });
   const filled = level.shafts.every((shaft, i) => shaft.optional || types[i]);

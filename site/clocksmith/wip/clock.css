@@ -63,6 +63,33 @@
   font: 800 clamp(12px, 3.5cqw, 17px)/1.22 var(--display);
 }
 .clock-feedback[data-error] { color: #9c1b4d; }
+.clock-stage[data-speed-match] { grid-template-rows: minmax(0, 1fr) auto minmax(1.2em, auto); }
+.clock-stage[data-speed-match] #clock-mechanism { position: relative; grid-row: 1; height: 100%; min-height: 0; }
+.clock-stage[data-speed-match] .clock-feedback { position: static; grid-row: 3; align-self: center; width: 100%; font-size: clamp(11px, 3.1cqw, 15px); }
+.clock-speed-guide {
+  grid-row: 2;
+  width: min(95%, 380px);
+  display: grid;
+  gap: 5px;
+  padding: 6px 10px 8px;
+  border: 1.5px solid #b4a3cf;
+  border-radius: 12px;
+  background: #fff9ee;
+  color: var(--ui-ink);
+  font: 800 clamp(11px, 3.1cqw, 15px)/1.1 var(--display);
+}
+.clock-speed-title { min-height: 17px; display: flex; align-items: center; gap: 4px; color: #51268b; }
+.clock-speed-title svg { position: static; width: 17px; height: 17px; flex: none; }
+.clock-speed-done { margin-left: auto; display: grid; place-items: center; color: #136549; }
+.clock-speed-row { display: grid; grid-template-columns: 5.5em minmax(0, 1fr) 2.4em; align-items: center; gap: 6px; }
+.clock-speed-track { height: 10px; position: relative; isolation: isolate; border-radius: 9px; background: #e9dff1; }
+.clock-speed-fill { display: block; position: relative; z-index: 1; height: 100%; width: var(--fill); border-radius: inherit; background: #7757c5; }
+.clock-speed-target { position: absolute; inset: 0 0 0 var(--target); border-radius: 0 9px 9px 0; background: #ffe3ab; }
+.clock-speed-target::before { content: ''; position: absolute; z-index: 2; top: -2px; bottom: -2px; width: 2px; border-radius: 2px; background: #b87516; }
+.clock-speed-fast { color: #8a5110; }
+.clock-speed-guide[data-matched] { border-color: #69a98e; }
+.clock-speed-guide[data-matched] .clock-speed-fill { background: #268769; }
+.clock-revealed .clock-speed-guide { visibility: hidden; }
 .clock-ghost { opacity: .71; pointer-events: none; }
 .clock-ghost.invalid { opacity: .45; }
 .clock-skip { position: absolute; z-index: 3; bottom: 0; left: 50%; transform: translateX(-50%); }
