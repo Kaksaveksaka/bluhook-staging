@@ -45,7 +45,10 @@
         <div class="maze-input" id="maze-input" tabindex="0" role="group" aria-label="Maze board. Hold near an edge or use arrow keys to tilt.">
           <div class="maze-frame"><svg id="maze" aria-hidden="true"></svg></div>
         </div>
-        <p class="maze-cue" id="maze-cue" role="status"></p>
+        <div class="maze-feedback">
+          <p class="maze-cue" id="maze-cue" role="status" hidden></p>
+          <button class="maze-rotate-tip" id="maze-rotate-tip" type="button" aria-label="Dismiss landscape suggestion" hidden><svg aria-hidden="true"><use href="#i-phone"/></svg> Rotate for a wider view <span aria-hidden="true">×</span></button>
+        </div>
       </div>
     </div>
   </section>

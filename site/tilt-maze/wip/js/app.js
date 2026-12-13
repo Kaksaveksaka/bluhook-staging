@@ -28,7 +28,15 @@ let connecting = false;
 let motionNotice = '';
 let gamepadInfo = detectGamepadInfo();
 let prevPadActions = {confirm: false, cancel: false, recenter: false, restart: false};
-let started = false;
+const cue = byId('maze-cue');
+const rotateTip = byId('maze-rotate-tip');
+const portrait = matchMedia('(orientation: portrait)');
+const landscapeTipKey = `${progressKey}-landscape-tip`;
+let cueTimer;
+let rotateTimer;
+let exitContact = false;
+let sawLandscapeTip = false;
+try { sawLandscapeTip = localStorage.getItem(landscapeTipKey) === '1'; } catch {}
 let audio;
 let remainder = 0;
 let previousFrame;
@@ -70,32 +78,39 @@ function difficultyBadge(element, difficulty) {
   if (!element.hidden) element.dataset.difficulty = difficulty.toLowerCase().replace(' ', '-');
 }
 
-function updateCue(event) {
-  const checkpointNeeded = Boolean(level.maze.checkpoint && !marble.stamped);
-  const remainingKeys = marble.takenKeys.filter(taken => !taken).length;
-  const feedback = {
-    damage: `${marble.health} ${marble.health === 1 ? 'heart' : 'hearts'} left`,
-    heal: `${marble.health} of ${MAX_HEALTH} hearts`,
-    key: !remainingKeys && !checkpointNeeded ? 'Exit unlocked!' : `${remainingKeys} ${remainingKeys === 1 ? 'key' : 'keys'} left`,
-    crash: 'Marble reset',
-    switch: 'Gate open',
-    portal: 'Warped!',
-  };
-  let fallback = '';
-  if (!started && level.cue) {
-    if (levelIndex === 0 && motionControl) {
-      fallback = mobileDevice ? 'Tilt your phone toward the green exit.' : 'Tilt your controller toward the green exit.';
-    } else {
-      fallback = level.cue;
-    }
-  } else if (remainingKeys && checkpointNeeded) {
-    fallback = 'Collect crystal keys and the yellow star checkpoint.';
-  } else if (remainingKeys) {
-    fallback = 'Collect every blue crystal key to unlock the exit.';
-  } else if (checkpointNeeded) {
-    fallback = 'Roll over the yellow star checkpoint to open the exit.';
+function showCue(text = '', duration = 3000) {
+  clearTimeout(cueTimer);
+  cue.textContent = text;
+  cue.hidden = !text;
+  if (text) {
+    dismissRotateTip();
+    cueTimer = setTimeout(() => showCue(), duration);
   }
-  byId('maze-cue').textContent = feedback[event] || fallback;
+}
+
+function dismissRotateTip() {
+  clearTimeout(rotateTimer);
+  rotateTip.hidden = true;
+}
+
+function suggestLandscape() {
+  if (atHome || sawLandscapeTip || !mobileDevice || !portrait.matches || levelIndex < 5 || !cue.hidden || level.maze.width / level.maze.height < 1.4) return;
+  sawLandscapeTip = true;
+  try { localStorage.setItem(landscapeTipKey, '1'); } catch {}
+  rotateTip.hidden = false;
+  rotateTimer = setTimeout(dismissRotateTip, 6500);
+}
+
+function checkExitCue() {
+  const {exit, checkpoint} = level.maze;
+  const nearExit = !marble.falling && Math.hypot(marble.x - exit.x, marble.y - exit.y) < .44;
+  if (nearExit && !exitContact) {
+    const tasks = [];
+    if (marble.takenKeys.some(taken => !taken)) tasks.push('the remaining crystal keys');
+    if (checkpoint && !marble.stamped) tasks.push('the yellow checkpoint');
+    if (tasks.length) showCue(`Collect ${tasks.join(' and ')} first.`);
+  }
+  exitContact = nearExit;
 }
 
 function updateObjectives() {
@@ -138,7 +153,8 @@ function loadMaze(index) {
   levelIndex = index;
   level = MAZE_LEVELS[index];
   marble = createMarble(level.maze);
-  started = false;
+  exitContact = false;
+  dismissRotateTip();
   clearInput();
   const panel = byId('maze-play');
   panel.classList.toggle('tutorial-lane', index === 0);
@@ -150,7 +166,7 @@ function loadMaze(index) {
   byId('difficulty').textContent = level.difficulty;
   byId('level-pill').dataset.difficulty = level.difficulty.toLowerCase().replace(' ', '-');
   difficultyBadge(byId('play-tier'), level.difficulty);
-  updateCue();
+  showCue();
   updateObjectives();
   progress.level = index + 1;
   saveProgress(progress, undefined, progressKey);
@@ -164,6 +180,12 @@ function setHome(home) {
   byId('home-screen').hidden = !home;
   byId('maze-stage').hidden = home;
   (home ? byId('home-play') : board).focus({preventScroll: true});
+  if (home) dismissRotateTip();
+  else {
+    if (levelIndex === 0 && motionControl) showCue(mobileDevice ? 'Tilt your phone toward the green exit.' : 'Tilt your controller toward the green exit.', 5200);
+    else if (level.cue) showCue(level.cue, 5200);
+    suggestLandscape();
+  }
 }
 
 function openView(name) {
@@ -250,7 +272,6 @@ async function toggleMotion() {
             motionControl = undefined;
             motionNotice = 'Controller disconnected.';
             updateSettings();
-            updateCue();
           });
       motionNotice = '';
     } catch (error) {
@@ -262,7 +283,6 @@ async function toggleMotion() {
     }
   }
   updateSettings();
-  updateCue();
 }
 
 function showSettings() {
@@ -417,10 +437,6 @@ function frame(now) {
   if (!active()) return;
   const tilt = currentTilt();
   showTilt(tilt);
-  if (!started && (tilt.x || tilt.y)) {
-    started = true;
-    updateCue();
-  }
   const tile = level.maze.rows[Math.floor(marble.y)]?.[Math.floor(marble.x)] ?? '.';
   const onConveyor = '><^v'.includes(tile);
   if (!level.maze.hasDynamic && !marble.falling && !marble.invulnerable && !marble.portalCooldown && !onConveyor && !tilt.x && !tilt.y && Math.abs(marble.vx) + Math.abs(marble.vy) < .006) return;
@@ -432,17 +448,10 @@ function frame(now) {
     if (event === 'respawn') {
       clearInput();
       updateObjectives();
-      updateCue();
+      exitContact = false;
       break;
     }
-    if (event === 'damage' || event === 'heal' || event === 'crash' || event === 'switch' || event === 'portal' || event === 'key') {
-      updateObjectives();
-      updateCue(event);
-    }
-    if (event === 'checkpoint') {
-      updateObjectives();
-      updateCue();
-    }
+    if (event === 'damage' || event === 'heal' || event === 'crash' || event === 'key' || event === 'checkpoint') updateObjectives();
     cueSound(event);
     if (event === 'win') {
       showWin();
@@ -450,6 +459,7 @@ function frame(now) {
     }
   }
   scene.draw(marble);
+  if (!marble.won) checkExitCue();
 }
 
 board.addEventListener('pointerdown', event => {
@@ -489,6 +499,11 @@ window.addEventListener('gamepaddisconnected', () => {
   updateSettings();
 });
 document.addEventListener('visibilitychange', clearInput);
+portrait.addEventListener('change', () => {
+  clearInput();
+  dismissRotateTip();
+});
+rotateTip.onclick = dismissRotateTip;
 modal.addEventListener('cancel', event => { if (modal.dataset.view === 'win') event.preventDefault(); });
 modal.addEventListener('close', () => {
   if (atHome || modal.open) return;

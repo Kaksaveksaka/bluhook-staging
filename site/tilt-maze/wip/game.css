@@ -13,8 +13,7 @@
   width: min(99cqw, calc((94cqh - 3rem) * var(--cols) / var(--rows)));
   display: grid;
   justify-items: center;
-  grid-template-rows: auto 3.5rem;
-  gap: 10px;
+  position: relative;
 }
 .maze-play.tutorial-lane { width: min(84cqw, 300px); }
 .maze-input {
@@ -218,13 +217,32 @@
 .tilt-game .home-tilt svg { width: 5cqw; height: 5cqw; }
 .tilt-game .home-tilt[aria-pressed="true"] { background: #d9f8e7; }
 .home-motion-note { margin: 0; text-align: center; font-size: 12px; font-weight: 600; line-height: 1.3; }
+.maze-feedback {
+  position: absolute;
+  inset: calc(100% + 13px) 0 auto;
+  display: grid;
+  justify-items: center;
+  pointer-events: none;
+}
 .maze-cue {
   margin: 0 auto;
-  align-self: center;
   max-width: 31ch;
   text-align: center;
   font: 800 clamp(13px, 3.7cqw, 18px)/1.25 var(--display);
 }
+.maze-rotate-tip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  pointer-events: auto;
+  padding: 6px 10px;
+  border: 1px solid var(--ui-ink);
+  border-radius: 999px;
+  background: var(--surface);
+  font: 800 12px/1.25 var(--display);
+}
+.maze-rotate-tip svg { width: 16px; height: 16px; }
+.maze-rotate-tip span { margin-left: 4px; }
 .maze-home-art {
   position: absolute;
   inset: 32% 6% 29%;
@@ -280,13 +298,41 @@
 @media (prefers-reduced-motion: reduce) {
   .maze-input .maze-frame { transform: none; }
 }
-@media (orientation: landscape) and (max-height: 490px) {
-  :root { --frame: min(360px, 85vw); }
-  .tilt-game .home-brand { top: 3.8%; }
-  .tilt-game .home-logo { flex-direction: row; justify-content: center; gap: 3cqw; }
-  .tilt-game .home-logo span { font-size: 9.5cqw; }
-  .tilt-game .home-actions { gap: 2.7cqw; }
-  .tilt-game .home-actions button { min-height: 10cqw; font-size: 4.7cqw; }
-  .maze-home-art { inset: 24% 8% 26%; }
-  .maze-stage { inset-block: 16% 2%; }
+@media (orientation: landscape) {
+  :root { --frame: min(430px, 88vw, 94dvh); }
+  .tilt-game { width: min(100vw, 1180px); }
+  .tilt-game .game-topbar {
+    inset: max(18px, env(safe-area-inset-top)) auto max(18px, env(safe-area-inset-bottom)) max(18px, env(safe-area-inset-left));
+    width: clamp(106px, 20%, 210px);
+    height: auto;
+    display: grid;
+    align-content: center;
+    grid-template-columns: 1fr 1fr;
+    justify-items: center;
+    gap: 20px 6px;
+  }
+  .tilt-game .level-health { position: static; transform: none; width: 100%; grid-column: 1 / -1; grid-row: 1; gap: 5px; }
+  .tilt-game .pill-level { font-size: clamp(14px, 2.4cqw, 21px); -webkit-text-stroke: 1px var(--ui-ink); text-shadow: 0 1px var(--ui-ink); }
+  .tilt-game .pill-content { gap: 4px; }
+  .tilt-game .difficulty { font-size: 10px; }
+  .tilt-game .level-pill { min-height: 45px; padding: 6px 0; border-width: 2px; box-shadow: 0 2px var(--ui-ink), 0 4px var(--shadow-lilac); }
+  .tilt-game .maze-health svg { width: 18px; height: 18px; }
+  .tilt-game .maze-health, .tilt-game .maze-keys { margin-top: 2px; }
+  .tilt-game :is(.sound-button, .settings-button) { width: 40px; height: 40px; padding: 5px; border-width: 2px; border-radius: 12px; box-shadow: inset 0 2px #ff97b4, 0 3px #24108e, 0 5px var(--shadow-lilac); }
+  .tilt-game .game-topbar .icon-button { position: static; }
+  .maze-stage { inset: max(12px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) max(22px, env(safe-area-inset-bottom)) max(137px, calc(24% + env(safe-area-inset-left))); }
+  .maze-play { width: min(98cqw, calc((96cqh - 30px) * var(--cols) / var(--rows))); }
+  .maze-input { border-radius: 17px; }
+  .maze-frame svg { border-radius: 9px; }
+  .maze-cue { font-size: clamp(12px, 2.5cqh, 17px); }
+  .tilt-game .maze-rotate-tip { display: none; }
+  .tilt-game .home-topbar { inset: max(12px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) auto max(16px, env(safe-area-inset-left)); height: 40px; }
+  .tilt-game .home-brand { inset: 17% 7% auto 54%; }
+  .tilt-game .home-logo { flex-direction: row; justify-content: center; gap: 6px; }
+  .tilt-game .home-logo span { font-size: clamp(25px, 5.4cqw, 55px); -webkit-text-stroke-width: 2px; text-shadow: 0 2px #160b83, 0 4px #160b8326; }
+  .tilt-game .home-credit { font-size: 14px; margin-top: 4px; }
+  .tilt-game .home-actions { inset: auto 7% 10% auto; transform: none; width: 39%; gap: 8px; }
+  .tilt-game .home-actions button { min-height: clamp(36px, 12dvh, 56px); font-size: clamp(13px, 2.7cqw, 25px); }
+  .tilt-game .home-actions svg { width: 20px; height: 20px; }
+  .maze-home-art { inset: 13% 49% 9% 5%; }
 }

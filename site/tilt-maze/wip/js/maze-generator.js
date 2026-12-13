@@ -123,19 +123,22 @@ export function shortestRouteLength(maze) {
   return -1;
 }
 
+// Peaks come after practice with the newest obstacle, before the next lesson.
+const rolloutPeaks = new Map([
+  [10, 'R'], [15, 'A'], [20, '+'], [25, 'G'], [32, 'I'], [40, 'M'], [50, '><^v'],
+  [59, 'B'], [70, '*'], [79, 'P'], [89, 'Q'], [99, 'D'], [105, 'X'], [110, 'x'], [119, 'HV'], [125, 'W'],
+]);
+const rolloutSummits = new Set([70, 99, 125]);
+
 export function difficultyForLevel(n) {
   if (n === 500) return 'Extreme';
   if (n <= 5) return 'Easy';
+  if (n <= 125) return rolloutSummits.has(n) ? 'Very Hard' : rolloutPeaks.has(n) ? 'Hard' : 'Normal';
   const slot = (n - 1) % 10; // 0..9 sawtooth cycle
-  const base = n <= 35 ? 0 : n <= 125 ? 1 : n <= 260 ? 2 : n <= 400 ? 3 : 4;
-  let score = base;
-  if (slot === 0 || slot === 5) score = Math.max(0, base - 1); // breather
-  else if (slot === 4) score = Math.min(4, base + 1); // mid peak
-  else if (slot === 9) score = Math.min(4, base + 1 + (n >= 300 ? 1 : 0)); // boss peak
-  else if (slot >= 7) score = Math.min(4, base + (n >= 160 ? 1 : 0));
-  if (n <= 18 && score > 1) score = 1;
-  if (n >= 450 && slot === 9) score = 4;
-  return ['Easy', 'Normal', 'Hard', 'Very Hard', 'Extreme'][Math.min(4, score)];
+  if (slot === 0 || slot === 5) return 'Normal';
+  if (slot === 9) return n >= 300 ? 'Extreme' : 'Very Hard';
+  if (slot === 4 || (slot === 8 && n >= 260)) return 'Very Hard';
+  return n >= 180 || slot === 3 || slot === 8 ? 'Hard' : 'Normal';
 }
 
 const COMBO_THEMES = [
@@ -741,6 +744,10 @@ function applyOverlays(grid, opts, rng) {
 }
 
 export function generateLevelMap(levelNumber) {
+  const focus = rolloutPeaks.get(levelNumber);
+  const recovery = !focus && rolloutPeaks.has(levelNumber - 1);
+  const targetLength = Math.min(44, 16 + Math.floor(levelNumber / 3));
+  let preferred;
   for (let attempt = 0; attempt < 32; attempt++) {
     const rng = mulberry32((levelNumber * 2654435761) ^ ((attempt + 1) * 2246822519));
     const opts = recipeForLevel(levelNumber, rng);
@@ -749,8 +756,18 @@ export function generateLevelMap(levelNumber) {
     const rows = grid.map(r => r.join(''));
     if (!isGridValid(grid, opts)) continue;
     const maze = readMaze(rows);
-    if (shortestRouteLength(maze) >= Math.min(8, opts.width - 2)) return rows;
+    const length = shortestRouteLength(maze);
+    if (length < Math.min(8, opts.width - 2)) continue;
+    if (!focus && !recovery) return rows;
+    // A summit should use the mechanic the preceding levels taught.
+    const focused = !focus || rows.some(row => [...row].some(tile => focus.includes(tile)));
+    const fit = recovery ? length : Math.abs(length - targetLength);
+    if (!preferred || (focused && !preferred.focused) || (focused === preferred.focused && fit < preferred.fit)) {
+      preferred = {rows, fit, focused};
+    }
+    if (attempt >= (focus ? 15 : 7) && preferred.focused) return preferred.rows;
   }
+  if (preferred) return preferred.rows;
   // Deterministic guaranteed serpentine fallback
   const w = 11, h = 7;
   const grid = makeGrid(w, h, '#');

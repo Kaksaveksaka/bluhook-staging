@@ -11,7 +11,7 @@ const handcrafted = new Map([
   [7, ['Normal', '', '#########/#S..O.R.#/#.##R##.#/#..C....#/#.###.#.#/#R....OE#/#########']],
   [8, ['Normal', '', '###########/#S...#...E#/#.#.O#O.#.#/#...C.....#/#.R.###.R.#/#.........#/###########']],
   [9, ['Normal', '', '###########/#S..R..#..#/#.#.#..#O.#/#....C....#/#.##R##.#.#/#..O.....E#/###########']],
-  [10, ['Hard', 'First Summit: dodge spikes and holes to reach the exit.', '###########/#S...R...C#/#.##.#.##.#/#..O...O..#/#.##.#.##.#/#....R...E#/###########']],
+  [10, ['Hard', '', '###########/#S...R...C#/#.##.#.##.#/#..O...O..#/#.##.#.##.#/#....R...E#/###########']],
   [11, ['Normal', 'Orange shock walls cost a heart. You have three.', '#########/#S.....A#/####A#..#/#A......#/#..#A####/#A.....E#/#########']],
   [16, ['Normal', 'Collect pink heart gems to recover lost health.', '###########/#S.....A..#/##AAAA.#..#/#..+...#A.#/###.AAA#..#/#A.......E#/###########']],
   [21, ['Normal', 'Press the purple switch pad to retract the gate.', '#########/#S..#..E#/#.#.##G##/#.#....##/#.###.#.#/#T....R.#/#########']],
@@ -21,13 +21,13 @@ const handcrafted = new Map([
   [51, ['Normal', 'Arcade bumpers bounce your marble away on contact.', '###########/#S...B....#/#..B...B..#/#....B....#/#.B..#..B.#/#....#...E#/###########']],
   [61, ['Normal', 'Collect every crystal key gem to unlock the exit.', '###########/#S..*....E#/#.###.###.#/#...#.#...#/###.#.#.###/#..C...*..#/###########']],
   [71, ['Normal', 'Swirling portals warp your marble to the matching pad.', '###########/#S...#...E#/#.##.#.##.#/#..P.#.P..#/#.##.#.##.#/#....#....#/###########']],
-  [81, ['Hard', 'Each portal color links its own pair of pads.', '###########/#S..#Q...T#/#.O.#.###.#/#..P#..P..#/#####.###.#/#Q..#.#.R.#/#.B.#######/#...G..E..#/###########']],
+  [81, ['Normal', 'Each portal color links its own pair of pads.', '###########/#S..#Q...T#/#.O.#.###.#/#..P#..P..#/#####.###.#/#Q..#.#.R.#/#.B.#######/#...G..E..#/###########']],
   [91, ['Normal', 'Cracked tiles crumble right behind you. Keep moving!', '###########/#S..DDD...#/#########.#/#C..DDD...#/#.#########/#...DDD..E#/###########']],
   [101, ['Normal', 'Laser pulse traps flash amber before firing. Wait in alcoves.', '###########/#S..X..X..#/###.##.##.#/#...##..#.#/###.##.##.#/#E..X..X..#/###########']],
   [106, ['Normal', 'Alternating pulse traps fire on opposite beats.', '###########/#S.X.x.X..#/#########.#/#C.x.X.x..#/#.#########/#..X.x.X.E#/###########']],
   [111, ['Normal', 'Spinning saw blades patrol their tracks. Duck into alcoves.', '###########/#S.#...#..#/#...H.....#/##.#.#.#.##/#.....H...#/#..#...#.E#/###########']],
   [121, ['Normal', 'Gravity wells pull your marble inward. Steer wide around them.', '###########/#S........#/#..W...W..#/#....#....#/#..C.#.W..#/#........E#/###########']],
-  [500, ['Extreme', 'The Grand Citadel. Master every hazard to claim victory!', '###############/#S.II.M.X.DD.P#/###############/#P.B..+..H...A#/#A.>>.#T..#Q.*#/###############/#Q.x..X..C...V#/#############.#/#E.*<<.G.DD...#/#R.B.W.#.#O...#/###############']],
+  [500, ['Extreme', '', '###############/#S.II.M.X.DD.P#/###############/#P.B..+..H...A#/#A.>>.#T..#Q.*#/###############/#Q.x..X..C...V#/#############.#/#E.*<<.G.DD...#/#R.B.W.#.#O...#/###############']],
 ]);
 
 export const MAZE_LEVELS = Array.from({length: TOTAL_LEVELS}, (_, index) => {

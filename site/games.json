@@ -1,6 +1,17 @@
 {
   "games": [
     {
+      "id": "tilt-maze",
+      "title": "Tilt Maze",
+      "repo": "Kaksaveksaka/arrow-escape-TBH",
+      "updatedAt": "2026-12-13T17:48:32.935Z",
+      "wipUrl": "./tilt-maze/wip/",
+      "wipSha": "889980d",
+      "wipUpdatedAt": "2026-12-13T17:48:32.935Z",
+      "url": "./tilt-maze/wip/",
+      "thumbnail": "./tilt-maze/wip/assets/favicon.svg"
+    },
+    {
       "id": "clocksmith",
       "title": "Clocksmith",
       "repo": "Kaksaveksaka/arrow-escape-TBH",
@@ -10,17 +21,6 @@
       "wipUpdatedAt": "2026-12-13T17:34:37.998Z",
       "url": "./clocksmith/wip/",
       "thumbnail": "./clocksmith/wip/assets/favicon.svg"
-    },
-    {
-      "id": "tilt-maze",
-      "title": "Tilt Maze",
-      "repo": "Kaksaveksaka/arrow-escape-TBH",
-      "updatedAt": "2026-12-13T17:23:42.315Z",
-      "wipUrl": "./tilt-maze/wip/",
-      "wipSha": "a976160",
-      "wipUpdatedAt": "2026-12-13T17:23:42.315Z",
-      "url": "./tilt-maze/wip/",
-      "thumbnail": "./tilt-maze/wip/assets/favicon.svg"
     },
     {
       "id": "key-maker",
@@ -113,5 +113,5 @@
       "wipUpdatedAt": "2026-12-07T19:50:29.440Z"
     }
   ],
-  "updatedAt": "2026-12-13T17:34:37.998Z"
+  "updatedAt": "2026-12-13T17:48:32.935Z"
 }
