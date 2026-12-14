@@ -133,7 +133,7 @@ export function isMarblePinned(maze, ball, tilt) {
 
 const enters = (ball, point, radius) => Math.hypot(ball.x - point.x, ball.y - point.y) < radius;
 
-export function stepMaze(maze, ball, tilt) {
+export function stepMaze(maze, ball, tilt, emitSound) {
   if (ball.won) return;
 
   ball.clock += MAZE_STEP;
@@ -145,6 +145,7 @@ export function stepMaze(maze, ball, tilt) {
   for (let i = 0; i < ball.crumble.length; i++) {
     if (ball.crumble[i] > 0 && ball.crumble[i] < CRUMBLE_TIME) {
       ball.crumble[i] = Math.min(CRUMBLE_TIME, ball.crumble[i] + MAZE_STEP);
+      if (ball.crumble[i] === CRUMBLE_TIME && !ball.falling) emitSound?.('glassBreak');
     }
   }
 
@@ -197,10 +198,12 @@ export function stepMaze(maze, ball, tilt) {
 
   const x = ball.x + ball.vx * MAZE_STEP;
   const horizontal = hitsWall(maze, x, ball.y, ball.gateOpen);
+  const hitSide = (horizontal === '#' || horizontal === 'G') && Math.abs(ball.vx) >= 2.4;
   if (horizontal) ball.vx *= horizontal === 'A' ? -.45 : -.12;
   else ball.x = x;
   const y = ball.y + ball.vy * MAZE_STEP;
   const vertical = hitsWall(maze, ball.x, y, ball.gateOpen);
+  const hitEnd = (vertical === '#' || vertical === 'G') && Math.abs(ball.vy) >= 2.4;
   if (vertical) ball.vy *= vertical === 'A' ? -.45 : -.12;
   else ball.y = y;
 
@@ -249,17 +252,28 @@ export function stepMaze(maze, ball, tilt) {
   }
   if (maze.patrols.some(patrol => enters(ball, patrolPosition(patrol, ball.clock), BALL_RADIUS + PATROL_RADIUS - .04))) {
     ball.falling = .42;
+    emitSound?.('saw');
     return 'crash';
   }
   if (maze.pulses.some(pulse => pulseState(ball.clock, pulse.offset) === 'active' && enters(ball, pulse, .36))) {
     ball.falling = .42;
+    emitSound?.('laser');
     return 'crash';
   }
-  if (maze.holes.some(hole => enters(ball, hole, .34)) ||
-      maze.wells.some(well => enters(ball, well, WELL_CAPTURE_RADIUS)) ||
+  const caughtByWell = maze.wells.some(well => enters(ball, well, WELL_CAPTURE_RADIUS));
+  if (maze.holes.some(hole => enters(ball, hole, .34)) || caughtByWell ||
       maze.cracked.some((tilePos, i) => ball.crumble[i] >= CRUMBLE_TIME && enters(ball, tilePos, .34))) {
     ball.falling = .42;
+    if (caughtByWell) emitSound?.('well');
     return 'fall';
+  }
+
+  if (hitSide || hitEnd) emitSound?.('wall');
+  const nextTile = maze.rows[Math.floor(ball.y)]?.[Math.floor(ball.x)] ?? '.';
+  if (nextTile !== tile) {
+    if (nextTile === 'M') emitSound?.('mud');
+    else if (nextTile === 'I') emitSound?.('ice');
+    else if (belts[nextTile] && !belts[tile]) emitSound?.('belt');
   }
 
   let crackedHit = false;

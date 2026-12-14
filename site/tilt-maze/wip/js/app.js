@@ -4,10 +4,14 @@ import { createMarble, isMarblePinned, MAX_HEALTH, MAZE_STEP, stepMaze } from '.
 import { paintMaze } from './maze-view.js';
 import { connectControllerGyro, connectPhoneTilt, detectGamepadInfo, isMobileDevice, pointTilt, readGamepadActions, readGamepadTilt, tiltVector } from './maze-input.js';
 import { loadProgress, saveProgress } from './storage.js';
+import { createMazeAudio } from './maze-audio.js';
 
 const byId = id => document.getElementById(id);
 const progressKey = 'bluhook-tilt-maze-v1';
 const progress = loadProgress(undefined, progressKey);
+const mazeAudio = createMazeAudio();
+mazeAudio.setEnabled(progress.sound);
+const soundReady = mazeAudio.unlock;
 const board = byId('maze-input');
 const joystick = byId('maze-joystick');
 const modal = byId('maze-modal');
@@ -35,6 +39,7 @@ const rotateTip = byId('maze-rotate-tip');
 const recenterPrompt = byId('maze-recenter');
 const portrait = matchMedia('(orientation: portrait)');
 const landscapeTipKey = `${progressKey}-landscape-tip`;
+const joystickKey = `${progressKey}-joystick`;
 let cueTimer;
 let rotateTimer;
 let exitContact = false;
@@ -42,40 +47,10 @@ let pinnedFor = 0;
 let lastRecenter = -Infinity;
 let sawLandscapeTip = false;
 try { sawLandscapeTip = localStorage.getItem(landscapeTipKey) === '1'; } catch {}
-let audio;
+let joystickEnabled = true;
+try { joystickEnabled = localStorage.getItem(joystickKey) !== 'off'; } catch {}
 let remainder = 0;
 let previousFrame;
-
-function soundReady() {
-  if (!progress.sound) return;
-  const AudioCtx = window.AudioContext || window.webkitAudioContext;
-  if (!AudioCtx) return;
-  audio ??= new AudioCtx();
-  if (audio.state === 'suspended') audio.resume().catch(() => {});
-}
-
-function cueSound(event) {
-  if (!progress.sound || audio?.state !== 'running') return;
-  const notes = {
-    checkpoint: [520, 740], switch: [455, 690], damage: [205], heal: [587, 784],
-    key: [660, 880, 1046], bumper: [340, 560], portal: [420, 630, 840],
-    crack: [190, 150], crash: [260, 125], fall: [250, 145], win: [520, 660, 875],
-  }[event];
-  if (!notes) return;
-  notes.forEach((frequency, index) => {
-    const time = audio.currentTime + index * .075;
-    const tone = audio.createOscillator();
-    const gain = audio.createGain();
-    tone.frequency.value = frequency;
-    tone.type = 'sine';
-    gain.gain.setValueAtTime(.001, time);
-    gain.gain.exponentialRampToValueAtTime(.09, time + .014);
-    gain.gain.exponentialRampToValueAtTime(.001, time + .16);
-    tone.connect(gain).connect(audio.destination);
-    tone.start(time);
-    tone.stop(time + .17);
-  });
-}
 
 function difficultyBadge(element, difficulty) {
   element.hidden = !['Hard', 'Very Hard', 'Extreme'].includes(difficulty);
@@ -164,7 +139,7 @@ function releaseSteering() {
 }
 
 function updateJoystick() {
-  const visible = mobileDevice && !atHome && !motionControl;
+  const visible = mobileDevice && joystickEnabled && !atHome && !motionControl;
   joystick.hidden = !visible;
   byId('game').classList.toggle('has-joystick', visible);
 }
@@ -250,6 +225,8 @@ function updateSettings() {
 
   if (modal.dataset.view !== 'settings' || !modal.open) return;
   byId('sound-switch').setAttribute('aria-checked', String(progress.sound));
+  byId('joystick-setting').hidden = !mobileDevice;
+  byId('joystick-switch').setAttribute('aria-checked', String(joystickEnabled));
   byId('tilt-switch').setAttribute('aria-checked', String(Boolean(motionControl)));
   byId('tilt-switch').disabled = connecting;
   byId('tilt-label').querySelector('use').setAttribute('href', mobileDevice ? '#i-phone' : '#i-controller');
@@ -271,6 +248,7 @@ function updateSettings() {
 
 function toggleSound() {
   progress.sound = !progress.sound;
+  mazeAudio.setEnabled(progress.sound);
   soundReady();
   updateSettings();
   saveProgress(progress, undefined, progressKey);
@@ -322,6 +300,11 @@ function showSettings() {
   motionNotice = '';
   openView('settings');
   byId('sound-switch').onclick = toggleSound;
+  byId('joystick-switch').onclick = () => {
+    joystickEnabled = !joystickEnabled;
+    try { localStorage.setItem(joystickKey, joystickEnabled ? 'on' : 'off'); } catch {}
+    updateSettings();
+  };
   byId('tilt-switch').onclick = toggleMotion;
   byId('center-tilt').onclick = recenterMotion;
   byId('settings-levels').onclick = () => showLevels();
@@ -478,7 +461,7 @@ function frame(now) {
   remainder += elapsed;
   while (remainder >= MAZE_STEP) {
     remainder -= MAZE_STEP;
-    const event = stepMaze(level.maze, marble, tilt);
+    const event = stepMaze(level.maze, marble, tilt, mazeAudio.play);
     if (event === 'respawn') {
       clearInput();
       updateObjectives();
@@ -486,7 +469,7 @@ function frame(now) {
       break;
     }
     if (event === 'damage' || event === 'heal' || event === 'crash' || event === 'key' || event === 'checkpoint') updateObjectives();
-    cueSound(event);
+    mazeAudio.play(event === 'crash' && marble.health === 0 ? 'lastHeart' : event);
     if (event === 'win') {
       showWin();
       break;
