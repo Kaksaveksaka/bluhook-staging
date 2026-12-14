@@ -257,7 +257,7 @@ function showTarget() {
 function showBook(page, focusPage = false) {
   openView('levels');
   const content = find('modal-content');
-  content.innerHTML = renderCampaignPicker({page, unlocked: fabricUnlocked(), current: currentLevel + 1, level(number) {
+  content.innerHTML = renderCampaignPicker({page, total: CAMPAIGN.length, unlocked: fabricUnlocked(), current: currentLevel + 1, level(number) {
     const score = progress.completed[number];
     return {difficulty: tierLabels[CAMPAIGN[number - 1].tier], completed: Boolean(score),
       detail: score ? ', '+score+' of 3 stars' : '', result: score ? '<span class="score-stars" aria-hidden="true">'+starIcons(score)+'</span>' : ''};
