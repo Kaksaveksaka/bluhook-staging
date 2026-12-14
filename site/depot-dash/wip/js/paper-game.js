@@ -1,5 +1,5 @@
 // AUTO-SYNCED from packages/core/paper-game.js — edit the source in packages/ and run "npm run sync".
-import { initGameShell, addGameThemeSetting, renderCampaignPicker, bindCampaignPicker } from './game-shell.js';
+import { gameHapticsSupported, settingsControlIcon, initGameShell, addGameThemeSetting, renderCampaignPicker, bindCampaignPicker } from './game-shell.js';
 import {BoardRenderer,el} from './renderer.js';
 import {createGameAdController} from './ads.js';
 import {AttributionService} from './attribution.js';
@@ -130,7 +130,6 @@ export function startPaperGame({id,levels,State,View,rules,campaignRevision=1,pr
   const homePlay=$('home-play');
   const starRow=count=>`<span class="score-stars" role="img" aria-label="${count} of 3 stars">${[1,2,3].map(n=>
     `<svg viewBox="0 0 24 24" aria-hidden="true" class="${n<=count?'earned':''}"><path d="m12 2.5 3.1 6.1 6.9 1-5 4.9 1.2 6.9-6.2-3.2-6.2 3.2 1.2-6.9-5-4.9 6.9-1Z"/></svg>`).join('')}</span>`;
-  const vibrationSupported=()=>Boolean(navigator.vibrate||globalThis.Capacitor?.isNativePlatform?.());
   const fit=()=>{board.cancelDrag();board.fit();};
   const toolbar=layout.querySelector('.game-toolbar'),fitButton=$('fit-button');
   const moveScore=document.createElement('span');
@@ -236,7 +235,7 @@ export function startPaperGame({id,levels,State,View,rules,campaignRevision=1,pr
     const vibrationButton=$('home-vibrate-button');
     vibrationButton.setAttribute('aria-pressed',String(progress.vibration));
     vibrationButton.innerHTML=icon(progress.vibration?'vibrate-hud':'vibrate-off-hud');
-    vibrationButton.hidden=!vibrationSupported();
+    vibrationButton.hidden=!gameHapticsSupported();
     $('setting-sound')?.setAttribute('aria-checked',String(progress.sound));
     $('setting-vibration')?.setAttribute('aria-checked',String(progress.vibration));
     $('board-finish').hidden=!state.won||finishing||modal.open;
@@ -286,7 +285,7 @@ export function startPaperGame({id,levels,State,View,rules,campaignRevision=1,pr
   }
   function didMove(kind){
     log.record('move',{attempt:attemptId,level:number,kind,moves:state.moves});
-    if(progress.vibration&&!reduced())platform.adapter.haptic('subtle').then(handled=>{if(!handled)navigator.vibrate?.(7);}).catch(()=>{});
+    if(progress.vibration&&gameHapticsSupported()&&!reduced())platform.adapter.haptic('subtle').then(handled=>{if(!handled)navigator.vibrate?.(7);}).catch(()=>{});
     if(state.won){
       finishing=true;
       board.onWin?.();
@@ -341,11 +340,11 @@ export function startPaperGame({id,levels,State,View,rules,campaignRevision=1,pr
     open(`<h2 id="modal-title" class="modal-heading">SETTINGS</h2>
     <div class="settings-toggles">
       <div class="setting-row">
-        <span class="setting-label">${icon('sound')}<span>Sound</span></span>
+        <span class="setting-label">${settingsControlIcon('sound')}<span>Sound</span></span>
         <button id="setting-sound" class="switch" role="switch" aria-label="Sound effects" aria-checked="${progress.sound}"></button>
       </div>
-      <div class="setting-row" ${vibrationSupported()?'':'hidden'}>
-        <span class="setting-label">${icon('vibrate')}<span>Vibration</span></span>
+      <div class="setting-row" ${gameHapticsSupported()?'':'hidden'}>
+        <span class="setting-label">${settingsControlIcon('vibration')}<span>Vibration</span></span>
         <button id="setting-vibration" class="switch" role="switch" aria-label="Vibration" aria-checked="${progress.vibration}"></button>
       </div>
     </div>
