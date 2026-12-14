@@ -224,6 +224,7 @@ export function solveClock(level, clock = compileClock(level)) {
   const overBudgetRoutes = new Set();
   const clutchRoutes = new Set();
   const paceRepairs = new Set();
+  const poweredChoices = shafts.map(() => new Set());
   let solutions = 0;
   let minPlaced = Infinity;
   let solution = null;
@@ -238,6 +239,12 @@ export function solveClock(level, clock = compileClock(level)) {
       directions.add(result.outputs.map(output => result.motion[output.shaft].direction).join(','));
       const correctDirection = result.outputs.every(output => output.directionMatches);
       const correctPace = result.outputs.every(output => output.paceMatches);
+      if (result.inBudget) {
+        shafts.forEach(({ index }, slot) => {
+          const type = result.motion[index]?.powered ? level.tray[placement[index]] : null;
+          poweredChoices[slot].add(type);
+        });
+      }
       if (!result.stopped && result.inBudget && correctDirection && correctPace && result.clutchesMatch) forbiddenRoutes.add(route);
       if (!result.inBudget && result.stopped && correctDirection && correctPace && result.clutchesMatch) overBudgetRoutes.add(route);
       if (!correctDirection && result.inBudget && result.stopped && correctPace && result.clutchesMatch) wrongRoutes.add(route);
@@ -277,5 +284,6 @@ export function solveClock(level, clock = compileClock(level)) {
   visit(0);
   return { solutions, minPlaced, solution, leaves, directionVariants: directions.size, productivePairs: starts.size,
     routes: routes.size, wrongRoutes: wrongRoutes.size, forbiddenRoutes: forbiddenRoutes.size, overBudgetRoutes: overBudgetRoutes.size,
-    clutchRoutes: clutchRoutes.size, paceRepairs: paceRepairs.size };
+    clutchRoutes: clutchRoutes.size, paceRepairs: paceRepairs.size,
+    decisionShafts: poweredChoices.filter(choices => choices.size > 1).length };
 }
