@@ -33,6 +33,8 @@ export function loadProgress(storage, storageKey=STORAGE_KEY) {
     }
     return {...defaults(),completed,
       level:Number.isInteger(saved.level)&&saved.level>0&&saved.level<=999999?saved.level:1,
+      ...(Number.isInteger(saved.unlocked)&&saved.unlocked>0&&saved.unlocked<=999999?{unlocked:saved.unlocked}:{}),
+      ...(Number.isInteger(saved.rewardedThrough)&&saved.rewardedThrough>0&&saved.rewardedThrough<=999999?{rewardedThrough:saved.rewardedThrough}:{}),
       board:sanitizeBoard(saved.board),
       sound:typeof saved.sound==='boolean'?saved.sound:true,
       vibration:typeof saved.vibration==='boolean'?saved.vibration:true,

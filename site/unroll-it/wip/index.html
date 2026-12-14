@@ -10,6 +10,7 @@
   <link rel="stylesheet" href="paper-board.css">
   <link rel="stylesheet" href="fabric.css">
   <link rel="stylesheet" href="game.css">
+  <link rel="stylesheet" href="game-shell.css">
 </head>
 <body>
 <svg class="icon-library" aria-hidden="true" xmlns="http://www.w3.org/2000/svg"><defs>
@@ -28,7 +29,6 @@
   </symbol>
   <symbol id="i-close" viewBox="0 0 24 24"><path d="m5.5 5.5 13 13M18.5 5.5l-13 13" stroke-width="3.4"/></symbol>
   <symbol id="i-flame" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M12.9 2.1c.2 2.4-1.1 4.2-2.5 5.6-.7.7-1.3 1.4-1.5 2.4-.5-.9-.6-2-.3-3.1-2.5 1.8-4 4.6-4 7.4a7.4 7.4 0 1 0 14.8 0c0-4.7-2.8-9.1-6.5-12.3ZM12 19.6a3.1 3.1 0 0 1-3.1-3.1c0-1.6 1.1-2.8 2.2-3.7.4 1.1 1.1 1.7 1.8 2.2.9.6 1.6 1.4 1.6 2.5a2.3 2.3 0 0 1-2.5 2.1Z"/></symbol>
-  <symbol id="i-scissors" viewBox="0 0 24 24"><circle cx="6.5" cy="6.5" r="3"/><circle cx="6.5" cy="17.5" r="3"/><path d="m9 8.5 11 11M9 15.5 20 4"/></symbol>
   <symbol id="i-star" viewBox="0 0 24 24"><path d="m12 2.8 3 6.1 6.7 1-4.8 4.7 1.1 6.6-6-3.1-6 3.1 1.1-6.6-4.8-4.7 6.7-1z"/></symbol>
   <symbol id="i-enlarge" viewBox="0 0 24 24"><path d="M13 4h7v7M20 4l-6.5 6.5M11 20H4v-7m0 7 6.5-6.5"/></symbol>
 </defs></svg>
@@ -62,17 +62,16 @@
 
   <nav class="game-toolbar" id="game-toolbar" aria-label="Puzzle tools" inert>
     <button class="tool-button undo-button" id="undo" type="button" disabled><svg aria-hidden="true"><use href="#i-undo"/></svg><span>Undo</span></button>
-    <button class="tool-button hint-button" id="hint" type="button"><svg aria-hidden="true"><use href="#i-bulb"/></svg><span>Hint</span></button>
+    <button class="tool-button hint-button" id="hint" type="button"><span class="hint-count" aria-hidden="true" hidden></span><svg aria-hidden="true"><use href="#i-bulb"/></svg><span>Hint</span></button>
   </nav>
 
   <section class="home-screen" id="home-screen" aria-label="Unroll It! home">
-    <header class="home-topbar"><button class="icon-button sound-button" id="home-sound" type="button" aria-label="Sound" aria-pressed="true"><svg aria-hidden="true"><use href="#i-sound-hud"/></svg></button></header>
+    <header class="home-topbar"><button class="icon-button sound-button" id="home-sound" type="button" aria-label="Sound" aria-pressed="true"><svg aria-hidden="true"><use href="#i-sound-hud"/></svg></button><button type="button" class="icon-button settings-button" id="home-settings" aria-label="Game settings"><svg aria-hidden="true"><use href="#i-settings"/></svg></button></header>
     <div class="home-brand"><h1 class="home-logo"><span class="logo-arrow">UNROLL</span><span class="logo-escape">IT!</span></h1><p class="home-credit">by TBH</p></div>
     <div class="home-preview" aria-hidden="true"><div class="fabric-mat home-mat"><div class="fabric-board" id="home-fabric"></div></div></div>
     <div class="home-actions">
       <button class="modal-green home-play-btn" id="home-play" type="button"><svg aria-hidden="true"><use href="#i-play"/></svg><span>Play</span><span class="next-diff-badge" id="play-tier" hidden></span></button>
       <button class="modal-btn home-levels-btn" id="home-levels" type="button"><svg class="grid-icon" aria-hidden="true"><use href="#i-grid"/></svg><span>Levels</span></button>
-      <a class="workshop-link" id="workshop-link" href="editor.html"><svg aria-hidden="true"><use href="#i-scissors"/></svg>Level Workshop</a>
     </div>
   </section>
 </main>
@@ -112,16 +111,7 @@
   <div class="fabric-mat enlarged-mat"><div class="fabric-board" id="target-large" role="img"></div></div>
 </template>
 
-<template id="levels-view">
-  <h2 class="modal-heading" id="modal-title">Levels</h2>
-  <p class="modal-subtitle" id="book-count"></p>
-  <div class="level-grid" id="level-list"></div>
-  <nav class="level-pagination" aria-label="Level pages">
-    <button class="page-arrow" id="previous-levels" type="button" aria-label="Previous levels"><svg aria-hidden="true"><use href="#i-arrow"/></svg></button>
-    <select class="page-range" id="levels-range" aria-label="Level range"></select>
-    <button class="page-arrow" id="next-levels" type="button" aria-label="Next levels"><svg aria-hidden="true"><use href="#i-arrow"/></svg></button>
-  </nav>
-</template>
+<template id="levels-view"><h2 id="modal-title" class="modal-heading">LEVEL SELECT</h2></template>
 
 <template id="win-view">
   <div class="modal-center">
@@ -138,6 +128,7 @@
   </div>
 </template>
 
+<div class="tbh-splash" id="tbh-splash" aria-hidden="true"><div class="tbh-splash-ring"></div><span class="tbh-splash-mark">TBH</span></div>
 <script type="module" src="js/app.js"></script>
 </body>
 </html>

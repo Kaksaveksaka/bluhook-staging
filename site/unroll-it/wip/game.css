@@ -115,27 +115,6 @@
   --mat-stroke: max(2px, .65cqw);
   box-shadow: 0 5px var(--ui-ink), 0 10px var(--shadow-lilac), inset 0 0 0 2px #fffcf2;
 }
-.workshop-link {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  justify-self: center;
-  gap: .4em;
-  min-height: 32px;
-  color: var(--ui-ink);
-  font: 800 clamp(12px, 3.4cqw, 17px)/1 var(--display);
-  text-decoration: none;
-  -webkit-tap-highlight-color: transparent;
-}
-.workshop-link:hover { text-decoration: underline; }
-.workshop-link svg {
-  width: 1em;
-  height: 1em;
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 2;
-  stroke-linecap: round;
-}
 
 #modal .level-grid { grid-template-columns: repeat(6, minmax(0, 1fr)); }
 #previous-levels svg { transform: rotate(180deg); }
