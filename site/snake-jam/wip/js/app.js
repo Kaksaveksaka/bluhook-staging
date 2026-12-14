@@ -1,3 +1,4 @@
+import { initGameShell, createRewardedSkip, addGameThemeSetting, renderCampaignPicker, bindCampaignPicker } from './game-shell.js';
 import {SnakeJamState, SNAKE_PALETTE, TRAY_CAPACITY, MAX_TRAY_CAPACITY, snakeLevelConfig, generateSnakeLevel, SNAKE_CAMPAIGN_SIZE} from './snake.js';
 import {SnakeRenderer, miniSnakeMarkup} from './snake-renderer.js';
 import {CAMPAIGN_VERSION} from './progression.js';
@@ -16,7 +17,7 @@ const difficultyKey = label => String(label || 'Easy').toLowerCase().replace(/\s
 
 let progress = loadProgress(undefined, SNAKE_PROGRESS_KEY);
 let state, messageTimer, reviveTimer = null, homeHideTimer = null, fitCueTimer = null, fitCueHideTimer = null;
-let fitCueCount = 0, fitCueDismissed = false, modalDismissible = true, page = 0;
+let fitCueCount = 0, fitCueDismissed = false, modalDismissible = true;
 let audioContext, lastMatchTime = 0, comboStreak = 0, adBusy = false, matchingBusy = false;
 let attemptSerial = 0, attemptId, attemptStartedAt = 0, moveCount = 0, hintsUsed = 0, outcomeLogged = false;
 
@@ -52,7 +53,7 @@ const ads = new AdsController({
   provider: platform.adProvider,
   attribution,
   policy: platform.adPolicy,
-  onPause: () => { adBusy = true; renderer.inputLocked = true; ads.hideBanner(); closeModal(); audioContext?.suspend?.(); updateUI(); },
+  onPause: placement => { adBusy = true; renderer.inputLocked = true; ads.hideBanner(); if(placement!=='skip_level')closeModal(); audioContext?.suspend?.(); updateUI(); },
   onResume: () => { adBusy = false; renderer.inputLocked = false; if (progress.sound) audioContext?.resume?.(); updateUI(); },
   onEvent: (type, detail) => {
     playtest.record(type, {...detail, attempt: attemptId});
@@ -61,8 +62,16 @@ const ads = new AdsController({
   }
 });
 
-globalThis.SnakeJamPlatform = {platform, attribution, ads};
 const adContext = () => ({level: state.level.number, custom: !!state.level.custom, attempt: attemptId, visible: !document.hidden});
+const rewardedSkip = createRewardedSkip({key: PLATFORM_CONFIG.attribution.storagePrefix + '-skip-streak', ads, total: SNAKE_CAMPAIGN_SIZE,
+  onSkip(level) {
+    playtest.record('level_skipped', {level, attempt: attemptId});
+    platform.analytics.trackDesign('Campaign:LevelSkipped', level);
+    progress.unlocked = Math.max(unlockedLevel(), level + 1);
+    closeModal();
+    startLevel(level + 1);
+  }});
+
 function attachBanner(screen) {
   const slot = $('ad-banner');
   if (!slot) return;
@@ -241,7 +250,7 @@ function updateVibrateButton() {
 function unlockedLevel() {
   const done = Object.keys(progress.completed).map(Number);
   const maxDone = done.length ? Math.max(...done) : 0;
-  return Math.min(SNAKE_CAMPAIGN_SIZE, Math.max(progress.level, state?.level?.custom ? 1 : (state?.level?.number ?? 1), maxDone + 1));
+  return Math.min(SNAKE_CAMPAIGN_SIZE, Math.max(progress.level, progress.unlocked ?? 1, state?.level?.custom ? 1 : (state?.level?.number ?? 1), maxDone + 1));
 }
 
 function updateProgressPill() {
@@ -532,6 +541,7 @@ async function attempt(id) {
         platform.adapter.levelComplete(state.level.number);
         platform.analytics.trackProgression('Complete', state.level.number, {score: stars});
       }
+      if (!state.level.custom) rewardedSkip.clear(state.level.number);
       playtest.record('level_complete', {campaignRevision: CAMPAIGN_VERSION, attempt: attemptId, level: state.level.number, custom: !!state.level.custom, moves: moveCount, mistakes: state.mistakes, hints: hintsUsed, stars, elapsedMs: Math.round(performance.now() - attemptStartedAt)});
       sound('win');
       await renderer.complete(reducedMotion());
@@ -634,42 +644,17 @@ function showHow() {
   $('got-it').onclick = closeModal;
 }
 
-function showLevels(newPage = Math.floor((state.level.number - 1) / 20)) {
-  const totalPages = Math.ceil(SNAKE_CAMPAIGN_SIZE / 20);
-  page = Math.max(0, Math.min(totalPages - 1, newPage));
-  const first = page * 20 + 1, last = Math.min(first + 19, SNAKE_CAMPAIGN_SIZE);
-  const maxUnlocked = unlockedLevel();
-  const chunkStart = Math.floor(page / 5) * 5;
-  const dotCount = Math.min(5, totalPages - chunkStart);
-  showModal(`
-    <h2 id="modal-title" class="modal-heading">LEVEL SELECT</h2>
-    <div class="level-grid">${Array.from({length: last - first + 1}, (_, i) => {
-      const n = first + i, config = snakeLevelConfig(n), stars = progress.completed[n] || 0;
-      const isCurrent = n === state.level.number && !state.level.custom;
-      const isLocked = n > maxUnlocked && !stars && !isCurrent;
-      if (isLocked) return `<button class="level-option locked" data-level="${n}" disabled aria-label="Level ${n}, locked">${icon('lock')}</button>`;
-      const showDiff = ['Hard', 'Very Hard', 'Extreme'].includes(config.difficulty);
-      const shortDiff = config.difficulty === 'Very Hard' ? 'V.HARD' : config.difficulty.toUpperCase();
-      return `<button class="level-option ${isCurrent ? 'current' : ''} ${stars ? 'completed' : ''}" data-level="${n}" aria-label="Level ${n}${stars ? `, completed with ${stars} stars` : ''}, ${config.difficulty}">${n}${showDiff ? `<small>${shortDiff}</small>` : ''}${stars ? `<span class="tile-hearts" aria-hidden="true">${starsMarkup(stars)}</span>` : ''}</button>`;
-    }).join('')}</div>
-    <div class="level-pagination" aria-label="Levels ${first} to ${last}">
-      <button class="page-arrow" id="previous-levels" aria-label="Previous levels" ${page === 0 ? 'disabled' : ''}>${icon('arrow-left')}</button>
-      <div class="page-center">
-        <div class="page-dots">${Array.from({length: dotCount}, (_, i) => {
-          const p = chunkStart + i;
-          return `<button class="page-dot ${p === page ? 'active' : ''}" data-page="${p}" aria-label="Page ${p + 1}" ${p === page ? 'aria-current="page"' : ''}></button>`;
-        }).join('')}</div>
-        <span class="page-range" id="levels-range">${first}–${last}</span>
-      </div>
-      <button class="page-arrow" id="next-levels" aria-label="Next levels" ${page >= totalPages - 1 ? 'disabled' : ''}>${icon('arrow')}</button>
-    </div>
-    <div id="ad-banner" class="ad-banner" hidden aria-label="Advertisement"></div>
-  `, {wide: true, closable: true, dismissible: true});
-  $('modal-content').querySelectorAll('[data-level]:not(:disabled)').forEach(b => b.onclick = () => { hideHome(); closeModal(); startLevel(Number(b.dataset.level)); });
-  $('modal-content').querySelectorAll('[data-page]').forEach(b => b.onclick = () => showLevels(Number(b.dataset.page)));
+function showLevels(page, focusPage = false) {
+  const unlocked = unlockedLevel();
+  const current = state.level.custom ? unlocked : state.level.number;
+  showModal(renderCampaignPicker({page, unlocked, current, banner: true, level(number) {
+    const config = snakeLevelConfig(number);
+    const score = progress.completed[number];
+    return {difficulty: config.difficulty, completed: Boolean(score),
+      detail: score ? ', completed with ' + score + ' stars' : '', result: (score ? '<span class="tile-hearts" aria-hidden="true">' + starsMarkup(score) + '</span>' : '')};
+  }}), {wide: true, closable: true, dismissible: true});
+  bindCampaignPicker($('modal-content'), number => { hideHome();closeModal();startLevel(number); }, target => showLevels(target, true), focusPage);
   attachBanner('levels');
-  $('previous-levels').onclick = () => showLevels(page - 1);
-  $('next-levels').onclick = () => showLevels(page + 1);
 }
 
 function showSettings() {
@@ -704,6 +689,8 @@ function showSettings() {
       else if (name === 'sound') haptic(6, 'subtle');
     };
   }
+  addGameThemeSetting($('modal-content').querySelector('.settings-toggles'));
+  $('settings-restart').hidden = $('settings-home').hidden = Boolean($('home-screen').closest('.home-mode'));
   $('settings-how').onclick = () => showHow();
   $('settings-levels').disabled = isBusy();
   $('settings-levels').onclick = () => showLevels();
@@ -808,9 +795,12 @@ function showGameOver() {
   `, {closable: false, dismissible: false});
   $('retry-level').onclick = () => { closeModal(); startLevel(state.level.number, state.level.custom ? state.level : null); };
   $('lost-home').onclick = showHome;
+  rewardedSkip.attach($('modal-content').querySelector('.modal-stack'), adContext());
 }
 
 function showLost() {
+  rewardedSkip.fail(adContext());
+  if (rewardedSkip.available(adContext())) { showGameOver(); return; }
   if (ads.rewardAllowed('revive', adContext())) showTrayJammedRevive();
   else showGameOver();
 }
@@ -1050,6 +1040,7 @@ $('undo-button').onclick = undo;
 $('hint-button').onclick = hint;
 $('extra-slot-button').onclick = showExtraSlotReward;
 $('settings-button').onclick = () => { if (!adBusy) showSettings(); };
+$('home-settings').onclick = showSettings;
 $('level-title').onclick = () => { if (!isBusy()) showLevels(); };
 $('fit-button').onclick = () => {
   if (adBusy) return;
@@ -1110,3 +1101,5 @@ if (customId) {
 }
 runTbhSplash();
 platform.start();
+
+initGameShell();

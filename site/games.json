@@ -1,6 +1,17 @@
 {
   "games": [
     {
+      "id": "snake-jam",
+      "title": "Snake Jam",
+      "repo": "Kaksaveksaka/arrow-escape-TBH",
+      "updatedAt": "2026-12-14T03:25:01.881Z",
+      "wipUrl": "./snake-jam/wip/",
+      "wipSha": "4b7ddea",
+      "wipUpdatedAt": "2026-12-14T03:25:01.881Z",
+      "url": "./snake-jam/wip/",
+      "thumbnail": "./snake-jam/wip/assets/favicon.svg"
+    },
+    {
       "id": "cable-garden",
       "title": "Cable Link",
       "repo": "Kaksaveksaka/arrow-escape-TBH",
@@ -100,18 +111,7 @@
       "wipUpdatedAt": "2026-12-14T03:21:08.644Z",
       "url": "./key-maker/wip/",
       "thumbnail": "./key-maker/wip/assets/favicon.svg"
-    },
-    {
-      "id": "snake-jam",
-      "title": "Snake Jam",
-      "repo": "Kaksaveksaka/arrow-escape-TBH",
-      "updatedAt": "2026-12-08T14:57:31.450Z",
-      "wipUrl": "./snake-jam/wip/",
-      "wipSha": "3e4da0c",
-      "wipUpdatedAt": "2026-12-08T14:57:31.450Z",
-      "url": "./snake-jam/wip/",
-      "thumbnail": "./snake-jam/wip/assets/favicon.svg"
     }
   ],
-  "updatedAt": "2026-12-14T03:24:37.670Z"
+  "updatedAt": "2026-12-14T03:25:01.881Z"
 }
