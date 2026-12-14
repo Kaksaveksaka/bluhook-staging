@@ -1,6 +1,19 @@
 {
   "games": [
     {
+      "id": "arrow-escape",
+      "title": "Arrow Escape",
+      "repo": "Kaksaveksaka/arrow-escape-TBH",
+      "updatedAt": "2026-12-14T03:21:11.824Z",
+      "url": "./arrow-escape/",
+      "branch": "develop",
+      "sha": "0ff9c63",
+      "thumbnail": "./arrow-escape/assets/favicon.svg",
+      "wipUrl": "./arrow-escape/wip/",
+      "wipSha": "4b7ddea",
+      "wipUpdatedAt": "2026-12-14T03:21:11.824Z"
+    },
+    {
       "id": "key-maker",
       "title": "Key Maker",
       "repo": "Kaksaveksaka/arrow-escape-TBH",
@@ -98,20 +111,7 @@
       "wipUpdatedAt": "2026-12-08T14:57:31.450Z",
       "url": "./snake-jam/wip/",
       "thumbnail": "./snake-jam/wip/assets/favicon.svg"
-    },
-    {
-      "id": "arrow-escape",
-      "title": "Arrow Escape",
-      "repo": "Kaksaveksaka/arrow-escape-TBH",
-      "updatedAt": "2026-12-07T19:50:29.440Z",
-      "url": "./arrow-escape/",
-      "branch": "develop",
-      "sha": "0ff9c63",
-      "thumbnail": "./arrow-escape/assets/favicon.svg",
-      "wipUrl": "./arrow-escape/wip/",
-      "wipSha": "4f0001a",
-      "wipUpdatedAt": "2026-12-07T19:50:29.440Z"
     }
   ],
-  "updatedAt": "2026-12-14T03:21:08.644Z"
+  "updatedAt": "2026-12-14T03:21:11.824Z"
 }
