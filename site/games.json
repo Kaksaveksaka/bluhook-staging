@@ -1,6 +1,17 @@
 {
   "games": [
     {
+      "id": "unzip-it",
+      "title": "Unzip It!",
+      "repo": "Kaksaveksaka/arrow-escape-TBH",
+      "updatedAt": "2026-12-14T03:14:01.410Z",
+      "wipUrl": "./unzip-it/wip/",
+      "wipSha": "3b9d02f",
+      "wipUpdatedAt": "2026-12-14T03:14:01.410Z",
+      "url": "./unzip-it/wip/",
+      "thumbnail": "./unzip-it/wip/assets/favicon.svg"
+    },
+    {
       "id": "cable-garden",
       "title": "Cable Link",
       "repo": "Kaksaveksaka/arrow-escape-TBH",
@@ -89,17 +100,6 @@
       "thumbnail": "./snake-jam/wip/assets/favicon.svg"
     },
     {
-      "id": "unzip-it",
-      "title": "Unzip It!",
-      "repo": "Kaksaveksaka/arrow-escape-TBH",
-      "updatedAt": "2026-12-08T14:53:26.987Z",
-      "wipUrl": "./unzip-it/wip/",
-      "wipSha": "04b122a",
-      "wipUpdatedAt": "2026-12-08T14:53:26.987Z",
-      "url": "./unzip-it/wip/",
-      "thumbnail": "./unzip-it/wip/assets/favicon.svg"
-    },
-    {
       "id": "arrow-escape",
       "title": "Arrow Escape",
       "repo": "Kaksaveksaka/arrow-escape-TBH",
@@ -113,5 +113,5 @@
       "wipUpdatedAt": "2026-12-07T19:50:29.440Z"
     }
   ],
-  "updatedAt": "2026-12-14T03:13:58.301Z"
+  "updatedAt": "2026-12-14T03:14:01.410Z"
 }

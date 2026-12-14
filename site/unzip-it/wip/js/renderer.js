@@ -138,6 +138,7 @@ export class BoardRenderer {
       this.pendingDetailZoom=false;
       if(e.button!==0&&e.pointerType==='mouse')return;
       if(this.onPiecePointerDown?.(e))return;
+      if(this.cameraGesturesEnabled===false)return;
       if(!points.size){this.dragged=false;this.ignoreClick=false;this.origin={x:e.clientX,y:e.clientY};this.last={...this.origin};}
       points.set(e.pointerId,{x:e.clientX,y:e.clientY});
       if(points.size===1){
@@ -149,7 +150,7 @@ export class BoardRenderer {
       }
     });
     const onMove=e=>{
-      if(this.inputLocked)return;
+      if(this.inputLocked||this.cameraGesturesEnabled===false)return;
       this.pendingDetailZoom=false;
       if(!points.has(e.pointerId))return;
       points.set(e.pointerId,{x:e.clientX,y:e.clientY});
@@ -196,14 +197,14 @@ export class BoardRenderer {
     svg.addEventListener('click',e=>{if(this.ignoreClick){e.preventDefault();e.stopImmediatePropagation();} },true);
     svg.addEventListener('dragstart',e=>e.preventDefault());
     svg.addEventListener('wheel',e=>{
-      if(this.inputLocked)return;
+      if(this.inputLocked||this.cameraGesturesEnabled===false)return;
       this.cancelCameraAnim();
       this.pendingDetailZoom=false;
       e.preventDefault();const delta=e.deltaY*(e.deltaMode===1?16:1),point=this.worldPoint(e.clientX,e.clientY);
       this.camera.zoomAt(Math.exp(-Math.max(-500,Math.min(500,delta))*.002),...point,this.viewportAspect());this.applyCamera();
     },{passive:false});
     const handleKey=e=>{
-      if(this.inputLocked)return;
+      if(this.inputLocked||this.cameraGesturesEnabled===false)return;
       this.pendingDetailZoom=false;
       if(['+','=','-','0','ArrowLeft','ArrowRight','ArrowUp','ArrowDown'].includes(e.key)){
         if(['INPUT','TEXTAREA','SELECT'].includes(e.target?.tagName))return;

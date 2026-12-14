@@ -79,6 +79,29 @@ function projectRail(rail, [x, y], low, high) {
   return best;
 }
 
+function directionalTravel(rail, distance, dx, dy){
+  const length = Math.hypot(dx,dy);
+  const steps = Math.ceil(length / 8);
+  let travel = distance;
+  for(let i=0;i<steps;i++){
+    const anchor = railPoint(rail,travel);
+    // Look a little ahead and behind the tab so a finger can cut a corner
+    // without snapping the tab to a different leg of the zipper.
+    const alignment = next => {
+      const target = railPoint(rail,next);
+      const x = target.x-anchor.x, y = target.y-anchor.y;
+      const chord = Math.hypot(x,y);
+      return chord ? (dx*x+dy*y)/(length*chord) : 0;
+    };
+    const forward = alignment(travel+14);
+    const backward = alignment(travel-14);
+    if(Math.max(forward,backward)<.25)break;
+    const amount = forward>=backward ? forward : -backward;
+    travel = zipClamp(travel+amount*length/steps,0,rail.length);
+  }
+  return travel;
+}
+
 const zipTrace = points => points.length ? `M${points.map(({x,y})=>`${x.toFixed(2)},${y.toFixed(2)}`).join('L')}` : '';
 
 export class ZipperRenderer extends BoardRenderer {
@@ -242,13 +265,14 @@ export class ZipperRenderer extends BoardRenderer {
       pull.dragged = true;
       const current = this.worldPoint(event.clientX,event.clientY);
       const rail = group.zip.rail;
-      const step = Math.hypot(current[0]-pointer[0],current[1]-pointer[1]);
+      const dx = current[0]-pointer[0], dy = current[1]-pointer[1];
+      const step = Math.hypot(dx,dy);
       if (!step) return;
       const windowSize = Math.max(20,step*1.65);
       const projected = projectRail(rail,current.map((n,i)=>n+offset[i]),Math.max(0,distance-windowSize),Math.min(rail.length,distance+windowSize));
       pull.pointer = current;
       const sway = zipClamp(projected.side*.45,-7,7);
-      const next = projected.error <= 25 ? projected.s : distance;
+      const next = projected.error <= 25 ? projected.s : directionalTravel(rail,distance,dx,dy);
       const contact = group.zip.contacts.get(this.state.blocker(id));
       if (contact!==undefined && next>=contact-.01 && next>distance) {
         const teeth = crossedTeeth(distance,contact);
