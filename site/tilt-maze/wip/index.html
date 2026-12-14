@@ -23,7 +23,6 @@
   <symbol id="i-help" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.2" stroke-width="2.6"/><path stroke-width="2.6" d="M9.3 9.2a2.8 2.8 0 0 1 5.4.9c0 1.8-2.7 2.1-2.7 3.8"/><circle fill="currentColor" stroke="none" cx="12" cy="17.5" r="1.4"/></symbol>
   <symbol id="i-arrow" viewBox="0 0 30 24"><path d="M3 12h22M17.5 4.8 25 12l-7.5 7.2" stroke-width="3.6"/></symbol>
   <symbol id="i-phone" viewBox="0 0 24 24"><rect x="7" y="2.5" width="10" height="19" rx="2.5" transform="rotate(22 12 12)"/><path d="M10 17h1.8" transform="rotate(22 12 12)"/></symbol>
-  <symbol id="i-controller" viewBox="0 0 24 24"><path d="M6.5 8h11a4 4 0 0 1 3.9 4.8l-.8 3.7a2.6 2.6 0 0 1-4.5 1.1L14.5 16h-5l-1.6 1.6a2.6 2.6 0 0 1-4.5-1.1l-.8-3.7A4 4 0 0 1 6.5 8Z"/><path d="M8 10.5v3M6.5 12h3"/><circle cx="15.5" cy="11" r=".7" fill="currentColor" stroke="none"/><circle cx="17.5" cy="13" r=".7" fill="currentColor" stroke="none"/></symbol>
 </defs></svg>
 <main class="play-layout tilt-game home-mode" id="game" aria-label="Tilt Maze">
   <header class="game-topbar" id="game-topbar" inert>
@@ -34,7 +33,6 @@
         <span class="pill-content"><span id="level-number" class="pill-level"></span><span id="difficulty" class="difficulty"></span></span>
       </button>
       <div class="maze-health" id="maze-health" role="img" hidden></div>
-      <div class="maze-keys" id="maze-keys" hidden></div>
     </div>
     <button class="icon-button settings-button" id="settings" type="button" aria-label="Game settings"><svg aria-hidden="true"><use href="#i-settings"/></svg></button>
   </header>
@@ -45,16 +43,10 @@
         <div class="maze-input" id="maze-input" tabindex="0" role="group" aria-label="Maze board. Hold near an edge or use arrow keys to tilt.">
           <div class="maze-frame"><svg id="maze" aria-hidden="true"></svg></div>
         </div>
-        <button class="maze-recenter" id="maze-recenter" type="button" hidden>Recenter Tilt</button>
-        <div class="maze-feedback">
-          <p class="maze-cue" id="maze-cue" role="status" hidden></p>
-          <button class="maze-rotate-tip" id="maze-rotate-tip" type="button" aria-label="Dismiss landscape suggestion" hidden><svg aria-hidden="true"><use href="#i-phone"/></svg> Rotate for a wider view <span aria-hidden="true">×</span></button>
-        </div>
+        <p class="maze-cue" id="maze-cue" role="status"></p>
       </div>
     </div>
   </section>
-
-  <div class="maze-joystick" id="maze-joystick" role="group" aria-label="Drag the joystick to steer" hidden><span aria-hidden="true"></span></div>
 
   <section class="home-screen" id="home-screen" aria-label="Tilt Maze home">
     <header class="home-topbar">
@@ -65,7 +57,7 @@
     <div class="maze-home-art" aria-hidden="true"><div class="maze-frame"><svg id="home-maze"></svg></div></div>
     <div class="home-actions">
       <button class="modal-green home-play-btn" id="home-play" type="button"><svg aria-hidden="true"><use href="#i-play"/></svg><span>Play</span><span class="next-diff-badge" id="play-tier" hidden></span></button>
-      <button class="modal-btn home-tilt" id="home-tilt" type="button" aria-pressed="false"><svg class="tilt-icon" aria-hidden="true"><use href="#i-controller"/></svg><span>Enable Controller Gyro</span></button>
+      <button class="modal-btn home-tilt" id="home-tilt" type="button" aria-pressed="false"><svg aria-hidden="true"><use href="#i-phone"/></svg><span>Enable Phone Tilt</span></button>
       <p class="home-motion-note" id="home-motion-note" role="status" hidden></p>
       <button class="modal-btn home-levels-btn" id="home-levels" type="button"><svg class="grid-icon" aria-hidden="true"><use href="#i-grid"/></svg><span>Levels</span></button>
     </div>
@@ -87,15 +79,11 @@
       <button class="switch" id="sound-switch" type="button" role="switch" aria-labelledby="sound-label" aria-checked="true"></button>
     </div>
     <div class="setting-row">
-      <span class="setting-label" id="tilt-label"><svg class="tilt-icon" aria-hidden="true"><use href="#i-controller"/></svg><span id="tilt-label-text">Controller gyro</span></span>
+      <span class="setting-label" id="tilt-label"><svg class="tilt-icon" aria-hidden="true"><use href="#i-phone"/></svg>Phone tilt</span>
       <button class="switch" id="tilt-switch" type="button" role="switch" aria-labelledby="tilt-label" aria-describedby="motion-note" aria-checked="false"></button>
     </div>
     <p id="motion-note" class="motion-note" role="status"></p>
-    <button class="modal-btn" id="center-tilt" type="button" hidden>Recenter Gyro</button>
-    <div class="setting-row" id="joystick-setting" hidden>
-      <span class="setting-label" id="joystick-label"><svg aria-hidden="true"><use href="#i-controller"/></svg>Joystick</span>
-      <button class="switch" id="joystick-switch" type="button" role="switch" aria-labelledby="joystick-label" aria-checked="true"></button>
-    </div>
+    <button class="modal-btn" id="center-tilt" type="button" hidden>Recenter Tilt</button>
   </div>
   <div class="modal-btn-row settings-actions">
     <button class="modal-btn" id="settings-levels" type="button"><svg class="grid-icon" aria-hidden="true"><use href="#i-grid"/></svg><span>Levels</span></button>
@@ -108,20 +96,15 @@
 <template id="help-view">
   <h2 class="modal-heading" id="modal-title">How to Play</h2>
   <ol class="maze-instructions">
-    <li id="help-controls">Hold and drag on the board, use arrow keys or WASD, or steer with a connected controller.</li>
-    <li>Roll into the green star exit. Collect yellow star checkpoints and every blue crystal key gem first.</li>
-    <li>Red spiked walls, laser pulse traps, and spinning saws reset the marble. Orange shock walls cost a heart—pick up ruby hearts to heal.</li>
-    <li>Purple switches retract striped gates. Blue ice speeds you up, brown mud slows you down, conveyors push, bumpers bounce, portals warp, cracked tiles collapse, and gravity wells pull you in!</li>
+    <li>Hold and drag on the board. The closer you are to an edge, the stronger the tilt. The center is neutral.</li>
+    <li>Roll into the green exit. When there’s a yellow checkpoint, collect it first. Avoid dark holes.</li>
+    <li>Purple switches open striped gates. Red walls reset the marble, and orange walls cost a heart. Blue ice keeps the marble sliding. Follow the arrows to see which way a conveyor pushes.</li>
+    <li>Enable Phone tilt in Settings to steer with your phone. On a keyboard, use the arrow keys or WASD.</li>
   </ol>
 </template>
 
 <template id="levels-view">
   <h2 class="modal-heading" id="modal-title">Levels</h2>
-  <div class="world-tabs" id="world-tabs" role="tablist" aria-label="Worlds"></div>
-  <div class="world-header">
-    <span class="world-title" id="world-title"></span>
-    <span class="world-progress" id="world-progress"></span>
-  </div>
   <div class="level-grid" id="level-list"></div>
 </template>
 
