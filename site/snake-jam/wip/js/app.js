@@ -647,7 +647,7 @@ function showHow() {
 function showLevels(page, focusPage = false) {
   const unlocked = unlockedLevel();
   const current = state.level.custom ? unlocked : state.level.number;
-  showModal(renderCampaignPicker({page, unlocked, current, banner: true, level(number) {
+  showModal(renderCampaignPicker({page, total: SNAKE_CAMPAIGN_SIZE, unlocked, current, banner: true, level(number) {
     const config = snakeLevelConfig(number);
     const score = progress.completed[number];
     return {difficulty: config.difficulty, completed: Boolean(score),

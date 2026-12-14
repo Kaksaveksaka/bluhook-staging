@@ -4,10 +4,10 @@
       "id": "snake-jam",
       "title": "Snake Jam",
       "repo": "Kaksaveksaka/arrow-escape-TBH",
-      "updatedAt": "2026-12-14T03:25:01.881Z",
+      "updatedAt": "2026-12-14T03:39:41.813Z",
       "wipUrl": "./snake-jam/wip/",
-      "wipSha": "4b7ddea",
-      "wipUpdatedAt": "2026-12-14T03:25:01.881Z",
+      "wipSha": "afb96f5",
+      "wipUpdatedAt": "2026-12-14T03:39:41.813Z",
       "url": "./snake-jam/wip/",
       "thumbnail": "./snake-jam/wip/assets/favicon.svg"
     },
@@ -113,5 +113,5 @@
       "thumbnail": "./key-maker/wip/assets/favicon.svg"
     }
   ],
-  "updatedAt": "2026-12-14T03:25:01.881Z"
+  "updatedAt": "2026-12-14T03:39:41.813Z"
 }

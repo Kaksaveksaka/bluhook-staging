@@ -12,8 +12,20 @@
 .home-topbar:has(#home-settings) .vibrate-button { right: 12.5cqw; }
 .campaign-previous svg { transform: scaleX(-1); }
 .page-arrow-spacer { inline-size: 8cqw; }
-.level-option .challenge-tier { order: 0; }
 .campaign-chapters { margin: -.45em 0 .65em; text-align: center; color: var(--muted); }
+.level-option.locked {
+  border-color: #b1a6c9;
+  color: #665a81;
+  box-shadow: 0 calc(var(--frame) * .006) 0 #c5bad8;
+  font-size: calc(var(--frame) * .034);
+}
+.level-option.locked .campaign-lock {
+  width: calc(var(--frame) * .044);
+  height: calc(var(--frame) * .044);
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+}
 
 .game-toolbar .hint-count {
   display: grid;
@@ -52,16 +64,40 @@ body[data-theme="zen-dark"] :is(.sound-button, .settings-button, .vibrate-button
   box-shadow: inset 0 .32cqw 0 #ffffff40, 0 .8cqw 0 #383064, 0 1.4cqw 0 #0b0e20;
 }
 body[data-theme="zen-dark"] :is(.sound-button, .vibrate-button)[aria-pressed="false"] {
-  background: #222948;
-  color: #dbe4ff;
-  --ui-ink: #dbe4ff;
-  --icon-fill: #ced8ff;
-  --icon-accent: #141833;
+  background: #262e51;
+  border-color: #aebbe9;
+  color: #f0e7ff;
+  --ui-ink: #111428;
+  --icon-fill: #f0e7ff;
+  --icon-accent: #111428;
+  box-shadow: inset 0 .3cqw 0 #5b669a, 0 .8cqw 0 #151a33, 0 1.4cqw 0 #0b0e20;
 }
-body[data-theme="zen-dark"] :is(.modal-green, .modal-primary, .home-play-btn, .hint-button, .tool-button[aria-pressed="true"]) {
+body[data-theme="zen-dark"] :is(.sound-button, .settings-button, .vibrate-button, .modal-close):active {
+  box-shadow: 0 .28cqw 0 #151a33, 0 .72cqw 0 #0b0e20;
+}
+body[data-theme="zen-dark"] :is(.modal-green, .modal-primary, .home-play-btn, .hint-button) {
   color: #211b53;
 }
+body[data-theme="zen-dark"] .game-toolbar #hint-button:disabled {
+  background: #c0ae58;
+  color: #211b53;
+}
+body[data-theme="zen-dark"] .tool-button[aria-pressed="true"] {
+  background: #3a305f;
+  border-color: #b3a3ff;
+  color: #f3ecff;
+}
+body[data-theme="zen-dark"] .switch[aria-checked="true"]::after {
+  background: #fff1f6;
+  border-color: #43224f;
+}
 body[data-theme="zen-dark"] .level-option.current:not(.completed) { color: #eff2ff; }
+body[data-theme="zen-dark"] .level-option.locked {
+  background: #202644;
+  color: #adb8e0;
+  border-color: #4b577f;
+  box-shadow: 0 calc(var(--frame) * .006) 0 #12172e;
+}
 body[data-theme="zen-dark"] .pill-level {
   color: #f0f3ff;
   -webkit-text-stroke-color: #211944;
