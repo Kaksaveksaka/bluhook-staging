@@ -603,7 +603,7 @@ function showWinModal() {
 function showLevels(page, focusPage = false) {
   const unlocked = unlockedLevel();
   const current = state.level.custom ? unlocked : state.level.number;
-  openModal(renderCampaignPicker({page, unlocked, current, banner: true, level(number) {
+  openModal(renderCampaignPicker({page, total: LOOP_CAMPAIGN_SIZE, unlocked, current, banner: true, level(number) {
     const config = loopLevelConfig(number);
     const score = progress.completed[number];
     return {difficulty: config.difficulty, completed: Boolean(score),
