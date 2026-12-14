@@ -101,22 +101,27 @@ export function campaignUnlocked(total, {completed, rewardedThrough = 1}) {
   return level;
 }
 
-export function renderCampaignPicker({page, unlocked, current, level, titleId = 'modal-title', banner = false}) {
+export function renderCampaignPicker({page, total, unlocked, current, level, titleId = 'modal-title', banner = false}) {
   const pageSize = 20;
   const pages = Math.ceil(unlocked / pageSize);
   const active = Math.max(0, Math.min(pages - 1, page ?? Math.floor((current - 1) / pageSize)));
   const first = active * pageSize + 1;
-  const last = Math.min(first + pageSize - 1, unlocked);
+  const last = Math.min(first + pageSize - 1, total);
+  const lock = '<svg class="campaign-lock" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 10V7a5 5 0 0 1 10 0v3M6 10h12a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-7a2 2 0 0 1 2-2Z"/></svg>';
   const groups = new Set();
   const tiles = Array.from({length: last - first + 1}, (_, index) => {
     const number = first + index;
+    const label = String(number).padStart(2, '0');
+    if (number > unlocked) {
+      return `<button type="button" class="level-option locked" data-level="${number}" disabled aria-label="Level ${number}, locked">${lock}<span>${label}</span></button>`;
+    }
     const {difficulty, detail = '', result = '', completed = false, group = ''} = level(number);
     if (group) groups.add(group);
     const badge = ['Hard', 'Very Hard', 'Extreme'].includes(difficulty)
       ? `<small class="challenge-tier ${difficulty.toLowerCase().replace(' ', '-')}">${difficulty === 'Very Hard' ? 'V. Hard' : difficulty}</small>` : '';
     return `<button type="button" class="level-option${number === current ? ' current' : ''}${completed ? ' completed' : ''}" data-level="${number}"
       ${number === current ? 'aria-current="true"' : ''} aria-label="Level ${number}, ${difficulty}${detail}${group ? ', ' + group : ''}">
-      <span>${String(number).padStart(2, '0')}</span>${badge}${result}</button>`;
+      <span>${label}</span>${badge}${result}</button>`;
   }).join('');
   const arrow = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h15m-7-7 7 7-7 7"/></svg>';
   const dotStart = Math.floor(active / 5) * 5;
@@ -136,14 +141,15 @@ export function renderCampaignPicker({page, unlocked, current, level, titleId = 
 }
 
 export function bindCampaignPicker(container, onLevel, onPage, focusPage = false) {
-  for (const button of container.querySelectorAll('[data-level]')) {
+  for (const button of container.querySelectorAll('[data-level]:not(:disabled)')) {
     button.onclick = () => onLevel(Number(button.dataset.level));
   }
   for (const button of container.querySelectorAll('[data-page]:not(:disabled)')) {
     button.onclick = () => onPage(Number(button.dataset.page));
   }
   if (focusPage) {
-    const focus = container.querySelector('[data-page][aria-current]') ?? container.querySelector('.level-option.current, .level-option');
+    const focus = container.querySelector('[data-page][aria-current]') ??
+      container.querySelector('.level-option.current:not(:disabled)') ?? container.querySelector('.level-option:not(:disabled)');
     focus?.focus({preventScroll: true});
   }
 }
