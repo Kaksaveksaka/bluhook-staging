@@ -1,6 +1,17 @@
 {
   "games": [
     {
+      "id": "depot-dash",
+      "title": "Depot Dash",
+      "repo": "Kaksaveksaka/arrow-escape-TBH",
+      "updatedAt": "2026-12-14T03:23:46.976Z",
+      "wipUrl": "./depot-dash/wip/",
+      "wipSha": "4b7ddea",
+      "wipUpdatedAt": "2026-12-14T03:23:46.976Z",
+      "url": "./depot-dash/wip/",
+      "thumbnail": "./depot-dash/wip/assets/favicon.svg"
+    },
+    {
       "id": "unzip-it",
       "title": "Unzip It!",
       "repo": "Kaksaveksaka/arrow-escape-TBH",
@@ -80,17 +91,6 @@
       "thumbnail": "./cable-garden/wip/assets/favicon.svg"
     },
     {
-      "id": "depot-dash",
-      "title": "Depot Dash",
-      "repo": "Kaksaveksaka/arrow-escape-TBH",
-      "updatedAt": "2026-12-10T00:45:30.447Z",
-      "wipUrl": "./depot-dash/wip/",
-      "wipSha": "10f2ccf",
-      "wipUpdatedAt": "2026-12-10T00:45:30.447Z",
-      "url": "./depot-dash/wip/",
-      "thumbnail": "./depot-dash/wip/assets/favicon.svg"
-    },
-    {
       "id": "infinity-loop",
       "title": "Infinity Loop",
       "repo": "Kaksaveksaka/arrow-escape-TBH",
@@ -113,5 +113,5 @@
       "thumbnail": "./snake-jam/wip/assets/favicon.svg"
     }
   ],
-  "updatedAt": "2026-12-14T03:23:02.285Z"
+  "updatedAt": "2026-12-14T03:23:46.976Z"
 }

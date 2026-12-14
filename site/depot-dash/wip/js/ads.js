@@ -123,10 +123,10 @@ export class AdsController {
   }
 
   rewardAllowed(placement, context) {
-    if (!['hint', 'delete', 'undo', 'revive', 'extra_slot'].includes(placement) || this.busy || context.custom || context.visible === false) return false;
+    if (!['hint', 'delete', 'undo', 'revive', 'extra_slot', 'skip_level'].includes(placement) || this.busy || context.custom || context.visible === false) return false;
     if (!this.isSegmented() && context.level < this.policy.firstAdLevel) return false;
     const used = this.rewards.get(`${context.attempt}:${placement}`) ?? 0;
-    const cap = (placement === 'revive' || placement === 'extra_slot') ? this.policy.maxRevives : this.policy.maxHintRewards;
+    const cap = placement === 'skip_level' ? 1 : (placement === 'revive' || placement === 'extra_slot') ? this.policy.maxRevives : this.policy.maxHintRewards;
     const cooldownMs = this.isSegmented()
       ? Number(this.policy.rewardCooldownSec ?? 30) * 1000
       : this.policy.rewardCooldownMs;
@@ -173,7 +173,7 @@ export class AdsController {
     this.hideBanner();
     let earned = false, shown = false, network = null;
     try {
-      this.onPause();
+      this.onPause(placement);
       return await new Promise(resolve => {
         let done = false;
         const finish = (error, meta = {}) => {
@@ -245,4 +245,20 @@ export class AdsController {
     try { this.banner?.destroy?.(); } catch {}
     this.banner = null;
   }
+}
+
+export function createGameAdController(platform, options = {}) {
+  const {onEvent, ...hooks} = options;
+  return new AdsController({
+    provider: platform.adProvider,
+    policy: platform.adPolicy,
+    ...hooks,
+    onEvent(type, detail) {
+      onEvent?.(type, detail);
+      if (type === 'ad_impression') platform.analytics.trackAdEvent('Show',
+        detail.format === 'rewarded' ? 'RewardedVideo' : 'Interstitial', detail.placement, detail.network ?? 'unknown');
+      if (type === 'reward_granted') platform.analytics.trackAdEvent('RewardReceived',
+        'RewardedVideo', detail.placement, detail.network ?? 'unknown');
+    }
+  });
 }
