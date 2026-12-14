@@ -1,6 +1,17 @@
 {
   "games": [
     {
+      "id": "depot-dash",
+      "title": "Depot Dash",
+      "repo": "Kaksaveksaka/arrow-escape-TBH",
+      "updatedAt": "2026-12-14T03:41:43.566Z",
+      "wipUrl": "./depot-dash/wip/",
+      "wipSha": "afb96f5",
+      "wipUpdatedAt": "2026-12-14T03:41:43.566Z",
+      "url": "./depot-dash/wip/",
+      "thumbnail": "./depot-dash/wip/assets/favicon.svg"
+    },
+    {
       "id": "tilt-maze",
       "title": "Tilt Maze",
       "repo": "Kaksaveksaka/arrow-escape-TBH",
@@ -91,17 +102,6 @@
       "thumbnail": "./cable-garden/wip/assets/favicon.svg"
     },
     {
-      "id": "depot-dash",
-      "title": "Depot Dash",
-      "repo": "Kaksaveksaka/arrow-escape-TBH",
-      "updatedAt": "2026-12-14T03:23:46.976Z",
-      "wipUrl": "./depot-dash/wip/",
-      "wipSha": "4b7ddea",
-      "wipUpdatedAt": "2026-12-14T03:23:46.976Z",
-      "url": "./depot-dash/wip/",
-      "thumbnail": "./depot-dash/wip/assets/favicon.svg"
-    },
-    {
       "id": "key-maker",
       "title": "Key Maker",
       "repo": "Kaksaveksaka/arrow-escape-TBH",
@@ -113,5 +113,5 @@
       "thumbnail": "./key-maker/wip/assets/favicon.svg"
     }
   ],
-  "updatedAt": "2026-12-14T03:41:25.837Z"
+  "updatedAt": "2026-12-14T03:41:43.566Z"
 }
