@@ -757,8 +757,9 @@ body[data-theme="zen-dark"] dialog::backdrop {
   box-shadow: 0 calc(var(--frame) * 0.006) 0 var(--ui-ink);
 }
 .win-infinity-badge svg {
-  width: calc(var(--frame) * 0.072);
-  height: calc(var(--frame) * 0.04);
+  width: calc(var(--frame) * 0.042);
+  height: calc(var(--frame) * 0.036);
+  flex-shrink: 0;
 }
 
 .modal-stack {

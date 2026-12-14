@@ -1,3 +1,4 @@
+import { initGameShell, addGameThemeSetting, renderCampaignPicker, bindCampaignPicker, applyGameTheme, readGameSave } from './game-shell.js';
 import {LoopState} from './loop-engine.js';
 import {generateLoopLevel, loopLevelConfig, LOOP_CAMPAIGN_SIZE} from './loop-levels.js';
 import {loadLoopProgress, saveLoopProgress, LOOP_PROGRESS_KEY} from './loop-storage.js';
@@ -16,7 +17,6 @@ const difficultyKey = label => String(label || 'Easy').toLowerCase().replace(/\s
 
 let progress = loadLoopProgress(undefined, LOOP_PROGRESS_KEY);
 let state = null;
-let page = 0;
 let audioCtx = null;
 let messageTimer = null;
 let homeHideTimer = null;
@@ -106,7 +106,6 @@ const ads = new AdsController({
   }
 });
 
-globalThis.InfinityLoopPlatform = {platform, attribution, ads};
 
 const adContext = () => ({
   level: state?.level?.number ?? 1,
@@ -127,10 +126,7 @@ function persist() {
 }
 
 function applyTheme() {
-  const theme = progress.theme === 'zen-dark' ? 'zen-dark' : 'paper';
-  document.body.dataset.theme = theme;
-  const meta = document.querySelector('meta[name="theme-color"]');
-  if (meta) meta.setAttribute('content', theme === 'zen-dark' ? '#111428' : '#fff9ed');
+  applyGameTheme(readGameSave('bluhook-theme') ?? (progress.theme === 'zen-dark' ? 'zen-dark' : 'paper'));
 }
 
 function syncBoardProgress() {
@@ -572,7 +568,7 @@ function showWinModal() {
   openModal(`
     <div class="modal-center">
       <h2 id="modal-title" class="modal-heading win">LOOP<br>COMPLETE!</h2>
-      <div class="win-infinity-badge">${icon('infinity')}<span>${lvl.shapeLabel}</span></div>
+      <div class="win-infinity-badge">${icon('check')}<span>${lvl.shapeLabel}</span></div>
       <p class="modal-subtitle">Level ${String(lvl.number).padStart(2, '0')} &middot; ${state.moves} taps</p>
       <div class="modal-stack">
         <button class="modal-green" id="next-level">${icon('arrow')}<span>${nextLabel}</span>${badge}</button>
@@ -604,68 +600,22 @@ function showWinModal() {
   };
 }
 
-function showLevels(newPage = page) {
-  if (isBusy()) return;
-  const totalPages = Math.ceil(LOOP_CAMPAIGN_SIZE / 20);
-  page = Math.max(0, Math.min(totalPages - 1, newPage));
-  const first = page * 20 + 1;
-  const last = Math.min(first + 19, LOOP_CAMPAIGN_SIZE);
-  const maxUnlocked = unlockedLevel();
-  const chunkStart = Math.floor(page / 5) * 5;
-  const dotCount = Math.min(5, totalPages - chunkStart);
-
-  const tilesMarkup = Array.from({length: last - first + 1}, (_, i) => {
-    const n = first + i;
-    const cfg = loopLevelConfig(n);
-    const done = Boolean(progress.completed[n]);
-    const isCurrent = state?.level?.number === n;
-    const locked = n > maxUnlocked && !done && !isCurrent;
-    if (locked) {
-      return `<button class="level-option locked" data-level="${n}" disabled aria-label="Level ${n}, locked">${icon('lock')}</button>`;
-    }
-    const showDiff = ['Hard', 'Very Hard', 'Extreme'].includes(cfg.difficulty);
-    const shortDiff = cfg.difficulty === 'Very Hard' ? 'V.HARD' : cfg.difficulty.toUpperCase();
-    return `<button class="level-option ${isCurrent ? 'current' : ''} ${done ? 'completed' : ''}" data-level="${n}" aria-label="Level ${n}, ${cfg.shapeLabel}, ${cfg.difficulty}${done ? ', completed' : ''}"><span>${n}</span>${showDiff ? `<small>${shortDiff}</small>` : ''}${done ? `<span class="tile-check" aria-hidden="true">${icon('check')}</span>` : ''}</button>`;
-  }).join('');
-
-  const dotsMarkup = Array.from({length: dotCount}, (_, i) => {
-    const p = chunkStart + i;
-    return `<button class="page-dot ${p === page ? 'active' : ''}" data-page="${p}" aria-label="Page ${p + 1}" ${p === page ? 'aria-current="page"' : ''}></button>`;
-  }).join('');
-
-  openModal(`
-    <h2 id="modal-title" class="modal-heading">LEVEL SELECT</h2>
-    <div class="level-grid">${tilesMarkup}</div>
-    <div class="level-pagination" aria-label="Levels ${first} to ${last}">
-      <button class="page-arrow" id="previous-levels" aria-label="Previous levels" ${page === 0 ? 'disabled' : ''}>${icon('arrow-left')}</button>
-      <div class="page-center">
-        <div class="page-dots">${dotsMarkup}</div>
-        <span class="page-range" id="levels-range">${first}–${last}</span>
-      </div>
-      <button class="page-arrow" id="next-levels" aria-label="Next levels" ${page >= totalPages - 1 ? 'disabled' : ''}>${icon('arrow')}</button>
-    </div>
-    <div id="ad-banner" class="ad-banner" hidden aria-label="Advertisement"></div>
-  `, {wide: true, closable: true, dismissible: true});
-
-  $('modal-content').querySelectorAll('[data-level]:not(:disabled)').forEach(btn => {
-    btn.onclick = () => {
-      hideHome(false);
-      closeModal();
-      startLevel(Number(btn.dataset.level));
-    };
-  });
-  $('modal-content').querySelectorAll('[data-page]').forEach(btn => {
-    btn.onclick = () => showLevels(Number(btn.dataset.page));
-  });
+function showLevels(page, focusPage = false) {
+  const unlocked = unlockedLevel();
+  const current = state.level.custom ? unlocked : state.level.number;
+  openModal(renderCampaignPicker({page, unlocked, current, banner: true, level(number) {
+    const config = loopLevelConfig(number);
+    const score = progress.completed[number];
+    return {difficulty: config.difficulty, completed: Boolean(score),
+      detail: score ? ', completed' : '', result: (score ? '<span class="tile-check" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="m5 12 4 4 10-9"/></svg></span>' : '')};
+  }}), {wide: true, closable: true, dismissible: true});
+  bindCampaignPicker($('modal-content'), number => { hideHome(false);closeModal();startLevel(number); }, target => showLevels(target, true), focusPage);
   attachBanner('levels');
-  $('previous-levels').onclick = () => showLevels(page - 1);
-  $('next-levels').onclick = () => showLevels(page + 1);
 }
 
 function showSettings() {
   if (isBusy()) return;
   const canVib = vibrationSupported();
-  const isZenDark = progress.theme === 'zen-dark';
 
   openModal(`
     <h2 id="modal-title" class="modal-heading">SETTINGS</h2>
@@ -678,10 +628,6 @@ function showSettings() {
         <span class="setting-label">${icon('vibrate')}<span>Vibration</span></span>
         <button id="setting-vibration" class="switch" role="switch" aria-label="Vibration" aria-checked="${progress.vibration}"></button>
       </div>
-      <div class="setting-row">
-        <span class="setting-label">${icon('moon')}<span>Zen Dark</span></span>
-        <button id="setting-theme" class="switch" role="switch" aria-label="Zen Dark theme" aria-checked="${isZenDark}"></button>
-      </div>
     </div>
     <div class="modal-stack">
       <button class="modal-btn" id="settings-levels">${icon('grid', 'grid-icon')}<span>Levels</span></button>
@@ -691,6 +637,9 @@ function showSettings() {
     </div>
   `, {closable: true, dismissible: true});
 
+  const onHome = document.getElementById('home-screen').closest('.home-mode');
+  for (const id of ['settings-restart', 'settings-home']) $(id).hidden = Boolean(onHome);
+  addGameThemeSetting($('modal-content').querySelector('.settings-toggles'));
   $('setting-sound').onclick = () => {
     progress.sound = !progress.sound;
     persist();
@@ -707,15 +656,6 @@ function showSettings() {
     updateUI();
     playLoopSound(progress.vibration ? 'ui-toggle-on' : 'ui-toggle-off');
     if (progress.vibration) haptic(10, 'subtle');
-  };
-
-  $('setting-theme').onclick = () => {
-    progress.theme = progress.theme === 'zen-dark' ? 'paper' : 'zen-dark';
-    persist();
-    $('setting-theme').setAttribute('aria-checked', String(progress.theme === 'zen-dark'));
-    applyTheme();
-    playLoopSound(progress.theme === 'zen-dark' ? 'ui-toggle-on' : 'ui-toggle-off');
-    haptic(6, 'subtle');
   };
 
   $('settings-levels').onclick = () => showLevels();
@@ -799,6 +739,7 @@ $('home-levels').onclick = () => showLevels(Math.floor(((state?.level?.number ??
 $('undo-button').onclick = handleUndo;
 $('hint-button').onclick = handleHint;
 $('settings-button').onclick = showSettings;
+$('home-settings').onclick = showSettings;
 $('level-title').onclick = () => showLevels(Math.floor((state.level.number - 1) / 20));
 $('fit-button').onclick = () => {
   if (adBusy) return;
@@ -862,3 +803,5 @@ startLevel(progress.level, {stayHome: true, restore: restoreBoard});
 showHome();
 runTbhSplash();
 platform.start();
+
+initGameShell();

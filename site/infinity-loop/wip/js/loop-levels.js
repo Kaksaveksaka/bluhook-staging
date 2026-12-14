@@ -101,9 +101,21 @@ function targetLoopTiles(number, difficulty) {
   return 44 + Math.min(16, Math.round(ch * 1.7));
 }
 
+export const EXCLUDED_LOOP_SHAPES = new Set([
+  'rectangle',
+  'circle',
+  'triangle',
+  'triangle_down',
+  'triangle_right',
+  'hexagon',
+  'octagon',
+  'pentagon',
+  'trapezoid'
+]);
+
 function buildLoopCampaignPlan() {
   const rng = loopRng(20261208);
-  const allShapes = Object.keys(SHAPE_META);
+  const allShapes = Object.keys(SHAPE_META).filter(s => !EXCLUDED_LOOP_SHAPES.has(s));
   const seenCount = Object.fromEntries(allShapes.map(s => [s, 0]));
   const lastSeen = Object.fromEntries(allShapes.map(s => [s, -999]));
 
@@ -113,11 +125,11 @@ function buildLoopCampaignPlan() {
     4: ['butterfly', 'Easy'],
     5: ['cat', 'Normal'],
     6: ['diamond', 'Normal'],
-    7: ['circle', 'Easy'],
+    7: ['gem', 'Easy'],
     8: ['cloud', 'Normal'],
     9: ['clover', 'Normal'],
     10: ['star', 'Hard'],
-    11: ['hexagon', 'Easy'],
+    11: ['pine', 'Easy'],
     12: ['crown', 'Normal'],
     13: ['fish', 'Normal'],
     14: ['house', 'Easy'],
