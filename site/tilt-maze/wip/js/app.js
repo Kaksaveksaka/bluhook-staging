@@ -357,7 +357,7 @@ function showSettings() {
 function showLevels(page, focusPage = false) {
   openView('levels');
   const content = byId('modal-content');
-  content.innerHTML = renderCampaignPicker({page, unlocked: mazeUnlocked(), current: levelIndex + 1, level(number) {
+  content.innerHTML = renderCampaignPicker({page, total: MAZE_LEVELS.length, unlocked: mazeUnlocked(), current: levelIndex + 1, level(number) {
     const done = Boolean(progress.completed[number]);
     const world = WORLDS[Math.floor((number - 1) / 50)];
     return {difficulty: MAZE_LEVELS[number - 1].difficulty, completed: done, group: 'World '+world.id+', '+world.name,
