@@ -1,6 +1,19 @@
 {
   "games": [
     {
+      "id": "arrow-escape",
+      "title": "Arrow Escape",
+      "repo": "Kaksaveksaka/arrow-escape-TBH",
+      "updatedAt": "2026-12-14T07:46:14.124Z",
+      "url": "./arrow-escape/",
+      "branch": "develop",
+      "sha": "0ff9c63",
+      "thumbnail": "./arrow-escape/assets/favicon.svg",
+      "wipUrl": "./arrow-escape/wip/",
+      "wipSha": "fe58b2a",
+      "wipUpdatedAt": "2026-12-14T07:46:14.124Z"
+    },
+    {
       "id": "snake-jam",
       "title": "Snake Jam",
       "repo": "Kaksaveksaka/arrow-escape-TBH",
@@ -89,19 +102,6 @@
       "thumbnail": "./infinity-loop/wip/assets/favicon.svg"
     },
     {
-      "id": "arrow-escape",
-      "title": "Arrow Escape",
-      "repo": "Kaksaveksaka/arrow-escape-TBH",
-      "updatedAt": "2026-12-14T03:40:39.046Z",
-      "url": "./arrow-escape/",
-      "branch": "develop",
-      "sha": "0ff9c63",
-      "thumbnail": "./arrow-escape/assets/favicon.svg",
-      "wipUrl": "./arrow-escape/wip/",
-      "wipSha": "afb96f5",
-      "wipUpdatedAt": "2026-12-14T03:40:39.046Z"
-    },
-    {
       "id": "unzip-it",
       "title": "Unzip It!",
       "repo": "Kaksaveksaka/arrow-escape-TBH",
@@ -113,5 +113,5 @@
       "thumbnail": "./unzip-it/wip/assets/favicon.svg"
     }
   ],
-  "updatedAt": "2026-12-14T07:46:10.841Z"
+  "updatedAt": "2026-12-14T07:46:14.124Z"
 }
