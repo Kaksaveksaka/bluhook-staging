@@ -1,4 +1,4 @@
-import { initGameShell, addGameThemeSetting, renderCampaignPicker, bindCampaignPicker, applyGameTheme, readGameSave } from './game-shell.js';
+import { gameHapticsSupported, settingsControlIcon, initGameShell, addGameThemeSetting, renderCampaignPicker, bindCampaignPicker, applyGameTheme, readGameSave } from './game-shell.js';
 import {LoopState} from './loop-engine.js';
 import {generateLoopLevel, loopLevelConfig, LOOP_CAMPAIGN_SIZE} from './loop-levels.js';
 import {loadLoopProgress, saveLoopProgress, LOOP_PROGRESS_KEY} from './loop-storage.js';
@@ -190,14 +190,9 @@ function playLoopSound(kind, stepIndex = 0) {
   }
 }
 
-function vibrationSupported() {
-  if (globalThis.Capacitor?.isNativePlatform?.()) return true;
-  if (typeof navigator === 'undefined' || typeof navigator.vibrate !== 'function') return false;
-  return matchMedia('(pointer: coarse)').matches || /Android|Mobile|Tablet/i.test(navigator.userAgent || '');
-}
 
 function haptic(ms = 8, style = 'subtle') {
-  if (!vibrationSupported() || !progress.vibration || adBusy || reducedMotion()) return;
+  if (!gameHapticsSupported() || !progress.vibration || adBusy || reducedMotion()) return;
   platform.adapter.haptic(style).then(handled => {
     if (!handled) {
       try { navigator.vibrate?.(ms); } catch {}
@@ -270,7 +265,7 @@ function updateSoundButtons() {
 function updateVibrateButton() {
   const btn = $('home-vibrate-button');
   if (!btn) return;
-  const supported = vibrationSupported();
+  const supported = gameHapticsSupported();
   btn.hidden = !supported;
   if (supported) {
     btn.setAttribute('aria-pressed', String(progress.vibration));
@@ -615,17 +610,17 @@ function showLevels(page, focusPage = false) {
 
 function showSettings() {
   if (isBusy()) return;
-  const canVib = vibrationSupported();
+  const canVib = gameHapticsSupported();
 
   openModal(`
     <h2 id="modal-title" class="modal-heading">SETTINGS</h2>
     <div class="settings-toggles">
       <div class="setting-row">
-        <span class="setting-label">${icon('sound')}<span>Sound</span></span>
+        <span class="setting-label">${settingsControlIcon('sound')}<span>Sound</span></span>
         <button id="setting-sound" class="switch" role="switch" aria-label="Sound effects" aria-checked="${progress.sound}"></button>
       </div>
       <div class="setting-row" ${canVib ? '' : 'hidden'}>
-        <span class="setting-label">${icon('vibrate')}<span>Vibration</span></span>
+        <span class="setting-label">${settingsControlIcon('vibration')}<span>Vibration</span></span>
         <button id="setting-vibration" class="switch" role="switch" aria-label="Vibration" aria-checked="${progress.vibration}"></button>
       </div>
     </div>

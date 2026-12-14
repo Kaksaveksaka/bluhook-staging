@@ -1,6 +1,17 @@
 {
   "games": [
     {
+      "id": "infinity-loop",
+      "title": "Infinity Loop",
+      "repo": "Kaksaveksaka/arrow-escape-TBH",
+      "updatedAt": "2026-12-14T07:46:35.177Z",
+      "wipUrl": "./infinity-loop/wip/",
+      "wipSha": "fe58b2a",
+      "wipUpdatedAt": "2026-12-14T07:46:35.177Z",
+      "url": "./infinity-loop/wip/",
+      "thumbnail": "./infinity-loop/wip/assets/favicon.svg"
+    },
+    {
       "id": "arrow-escape",
       "title": "Arrow Escape",
       "repo": "Kaksaveksaka/arrow-escape-TBH",
@@ -91,17 +102,6 @@
       "thumbnail": "./depot-dash/wip/assets/favicon.svg"
     },
     {
-      "id": "infinity-loop",
-      "title": "Infinity Loop",
-      "repo": "Kaksaveksaka/arrow-escape-TBH",
-      "updatedAt": "2026-12-14T03:40:46.180Z",
-      "wipUrl": "./infinity-loop/wip/",
-      "wipSha": "afb96f5",
-      "wipUpdatedAt": "2026-12-14T03:40:46.180Z",
-      "url": "./infinity-loop/wip/",
-      "thumbnail": "./infinity-loop/wip/assets/favicon.svg"
-    },
-    {
       "id": "unzip-it",
       "title": "Unzip It!",
       "repo": "Kaksaveksaka/arrow-escape-TBH",
@@ -113,5 +113,5 @@
       "thumbnail": "./unzip-it/wip/assets/favicon.svg"
     }
   ],
-  "updatedAt": "2026-12-14T07:46:14.124Z"
+  "updatedAt": "2026-12-14T07:46:35.177Z"
 }
