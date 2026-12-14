@@ -1,0 +1,139 @@
+/* The workshop and the game render the same fabric and roll geometry. */
+.fabric-board {
+  position: relative;
+  display: block;
+  isolation: isolate;
+  container-type: inline-size;
+  width: 100%;
+  aspect-ratio: 1;
+  --size: 7;
+}
+
+[data-fabric] { --cloth: #957df1; --highlight: #d5c7ff; --edge: #624ac6; }
+[data-fabric="coral"] { --cloth: #ff547f; --highlight: #ffb4c8; --edge: #ca2b60; }
+[data-fabric="butter"] { --cloth: #ffe454; --highlight: #fff5a6; --edge: #d39f24; }
+[data-fabric="mint"] { --cloth: #6ee2a4; --highlight: #c2f7d6; --edge: #269e73; }
+[data-fabric="blue"] { --cloth: #62bdf5; --highlight: #c2edff; --edge: #3282c9; }
+[data-fabric="berry"] { --cloth: #c263bc; --highlight: #efbaf1; --edge: #8f409c; }
+[data-fabric="peach"] { --cloth: #ffaa56; --highlight: #ffe1ab; --edge: #d67529; }
+[data-fabric="leaf"] { --cloth: #b7d96b; --highlight: #ebf7b5; --edge: #769c38; }
+[data-fabric="ink"] { --cloth: #6554b7; --highlight: #aaa0ed; --edge: #453693; }
+[data-fabric="rose"] { --cloth: #ffa1cf; --highlight: #ffd7ee; --edge: #ce619b; }
+
+.fabric-board, .fabric-swatch { --fabric-ink: #24148c; }
+.fabric-swatch {
+  display: inline-block;
+  width: 19px;
+  height: 19px;
+  flex: 0 0 auto;
+  border: 1.5px solid var(--fabric-ink);
+  border-radius: 5px;
+  background: var(--cloth);
+  box-shadow: inset 0 2px var(--highlight), inset 0 -2px var(--edge);
+}
+
+.cloth {
+  position: absolute;
+  left: var(--x);
+  top: var(--y);
+  width: var(--long);
+  height: var(--across);
+  z-index: var(--stack-order);
+  font-size: calc(100cqw / var(--size));
+  transform: rotate(var(--turn));
+  transform-origin: top left;
+  pointer-events: none;
+  --spread: 0;
+  --diameter: .52em;
+  --seam: clamp(1px, .045em, 2.4px);
+}
+.cloth-sheet {
+  position: absolute;
+  inset: 0;
+  border: var(--seam) solid var(--fabric-ink);
+  border-radius: .14em;
+  background: var(--cloth);
+  clip-path: inset(0 calc(100% - max(var(--spread) * 100%, var(--diameter) * .75)) 0 0);
+  box-shadow: inset 0 .07em var(--highlight), inset 0 -.06em var(--edge);
+}
+.cloth-sheet::after {
+  content: '';
+  position: absolute;
+  inset: .16em .13em;
+  border-block: 1px dashed var(--highlight);
+  opacity: .9;
+}
+.cloth-roller {
+  position: absolute;
+  left: clamp(var(--diameter) * .47, var(--spread) * 100%, 100% - var(--diameter) * .48);
+  top: 0;
+  bottom: 0;
+  width: var(--diameter);
+  transform: translateX(-50%);
+  opacity: clamp(0, (1 - var(--spread)) * 10, 1);
+  --axle-length: clamp(3px, .14em, 8px);
+}
+.cloth-roller::before,
+.cloth-roller::after {
+  content: '';
+  position: absolute;
+  left: 25%;
+  width: 50%;
+  height: var(--axle-length);
+  background: linear-gradient(90deg, #ae7437, #ffe0a0 46%, #cf9551);
+  border: var(--seam) solid var(--fabric-ink);
+}
+.cloth-roller::before {
+  top: calc(var(--seam) - var(--axle-length));
+  border-radius: .07em .07em 0 0;
+}
+.cloth-roller::after {
+  bottom: calc(var(--seam) - var(--axle-length));
+  border-radius: 0 0 .07em .07em;
+}
+.cloth-wind {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  border: var(--seam) solid var(--fabric-ink);
+  border-radius: .14em;
+  background: linear-gradient(90deg, var(--edge), var(--cloth) 21%, var(--highlight) 47%, var(--cloth) 72%, var(--edge));
+  box-shadow: .04em .06em #24148c38;
+}
+.cloth-wind::after {
+  content: '';
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: .16em;
+  height: .16em;
+  border: solid var(--fabric-ink);
+  border-width: var(--seam) var(--seam) 0 0;
+  transform: translate(-66%, -50%) rotate(45deg);
+}
+.cloth.flat .cloth-roller { display: none; }
+.cloth.flat .cloth-sheet {
+  clip-path: none;
+  box-shadow: inset 0 .07em var(--highlight), inset 0 -.06em var(--edge), 0 .055em #24148c40;
+}
+.cloth-hit {
+  pointer-events: auto;
+  position: absolute;
+  z-index: 1;
+  inset: 0 auto 0 0;
+  width: clamp(.74em, 30px, 1em);
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+}
+.cloth.flat .cloth-hit { inset: 0; width: 100%; }
+.cloth.hinted:not(.flat) { z-index: var(--hint-layer); }
+.cloth.hinted .cloth-hit {
+  outline: 2px solid #de2664;
+  outline-offset: 3px;
+  box-shadow: 0 0 0 6px #ff4a8060;
+  animation: fabric-cue .75s ease-in-out infinite alternate;
+}
+@keyframes fabric-cue { to { outline-offset: 1px; box-shadow: 0 0 0 3px #ff4a8030; } }
+@media (prefers-reduced-motion: reduce) { .cloth.hinted .cloth-hit { animation: none; } }

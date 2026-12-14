@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#fbf6eb">
+  <title>Level Workshop — Unroll It!</title>
+  <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="fabric.css">
+  <link rel="stylesheet" href="editor.css">
+</head>
+<body>
+<svg class="icon-library" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><defs>
+  <symbol id="i-spool" viewBox="0 0 32 32"><path d="M13 10h12a5 5 0 0 1 0 10H11l-3 5H3l4-7"/><ellipse cx="11" cy="15" rx="5" ry="5"/><path d="M11 13.5a1.5 1.5 0 1 0 1.5 1.5M19 13h6"/></symbol>
+  <symbol id="i-undo" viewBox="0 0 24 24">
+    <path d="M9.5 4.5 4 10l5.5 5.5M4 10h10.5a5 5 0 0 1 0 10H12" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+  </symbol>
+  <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M4 12h15m-6-6 6 6-6 6"/></symbol>
+  <symbol id="i-up" viewBox="0 0 24 24"><path d="m6 14 6-6 6 6"/></symbol>
+  <symbol id="i-down" viewBox="0 0 24 24"><path d="m6 10 6 6 6-6"/></symbol>
+</defs></svg>
+<header class="site-header"><div class="frame header-inner">
+  <a class="brand" href="./" aria-label="Unroll It! home"><span class="brand-mark"><svg aria-hidden="true"><use href="#i-spool"/></svg></span><span class="brand-type"><strong>Unroll It!</strong><small>BLUHOOK GAMES</small></span></a>
+  <a class="button levels-button" id="back-to-game" href="./">Back to game <svg aria-hidden="true"><use href="#i-arrow"/></svg></a>
+</div></header>
+
+<main class="frame workshop">
+  <div class="level-heading"><div><h1>Level workshop</h1><p>Draw fabric footprints and set their order from bottom to top.</p></div><a class="button accent" id="test-play" href="./">Test play <svg aria-hidden="true"><use href="#i-arrow"/></svg></a></div>
+  <div class="workshop-grid">
+    <section class="panel workshop-canvas" aria-labelledby="workshop-canvas-title">
+      <div class="panel-heading"><h2 id="workshop-canvas-title">Pattern canvas</h2><span id="draft-label">Draft</span></div>
+      <div class="editor-fields pattern-fields"><label>Pattern name<input id="pattern-name" type="text" maxlength="48"></label><label>Grid size<input id="size" type="number" min="5" max="12" step="1"></label></div>
+      <div class="cutting-mat edit-mat">
+        <div class="mat-border" aria-hidden="true"></div>
+        <div class="fabric-board editor-board" id="edit-board" role="img" aria-label="Layered draft pattern"></div>
+        <div class="draw-overlay" id="draw-overlay" aria-hidden="true"></div>
+      </div>
+      <div class="editor-canvas-actions">
+        <div class="editor-fields"><label>New fabric<select id="new-fabric"></select></label><label>Unroll direction<select id="new-direction"></select></label></div>
+        <button class="button tool" type="button" id="add-roll">Add roll</button>
+      </div>
+      <p class="editor-note">Drag a rectangle on the grid, tap two corners, or use Add roll and enter its coordinates.</p>
+      <div class="solution-box"><label for="solution"><strong>Solution preview</strong><output id="solution-step"></output></label><input type="range" id="solution" min="0" value="0"><p id="solution-note"></p></div>
+    </section>
+
+    <div class="workshop-sidebar">
+      <section class="panel" aria-labelledby="layers-title">
+        <div class="panel-heading"><h2 id="layers-title">Layers</h2><span>Bottom to top</span></div>
+        <div class="layer-list" id="layer-list"></div>
+        <form id="layer-edit" class="layer-edit" hidden>
+          <div class="editor-fields layer-primary"><label>Fabric<select id="layer-fabric" name="id"></select></label><label>Direction<select id="layer-direction" name="direction"></select></label></div>
+          <div class="editor-fields layer-rectangle"><label>Column<input name="x" type="number" min="1" required></label><label>Row<input name="y" type="number" min="1" required></label><label>Width<input name="w" type="number" min="1" required></label><label>Height<input name="h" type="number" min="1" required></label></div>
+          <div class="editor-actions"><button class="button tool" type="submit">Apply</button><button class="button tool" id="remove-roll" type="button">Remove</button></div>
+        </form>
+      </section>
+      <section class="panel" aria-labelledby="analysis-title">
+        <div class="panel-heading"><h2 id="analysis-title">Difficulty analysis</h2><span class="difficulty-tag" id="editor-tier">Draft</span></div>
+        <dl class="difficulty-stats"><div><dt>Valid starts</dt><dd id="stat-open">—</dd></div><div><dt>Longest chain</dt><dd id="stat-chain">—</dd></div><div><dt>Solution orders</dt><dd id="stat-orders">—</dd></div><div><dt>Crossing constraints</dt><dd id="stat-constraints">—</dd></div></dl>
+        <p id="analysis-note" class="editor-note"></p>
+      </section>
+    </div>
+
+    <section class="panel" aria-labelledby="generate-title">
+      <div class="panel-heading"><h2 id="generate-title">Generate to spec</h2></div>
+      <form id="generate" class="generator-form">
+        <div class="editor-fields generator-fields"><label>Roll count<input name="count" type="number" min="2" max="10" value="5" required></label><label>Min. chain<input name="chain" type="number" min="2" max="10" value="3" required></label><label>Max. orders<input name="orders" type="number" min="1" max="3628800" value="10" required></label><label>Exact starts <span>(optional)</span><input name="openings" type="number" min="1" max="10" placeholder="Any"></label><label>Seed<input name="seed" type="number" value="6223" min="0" max="4294967295" required></label></div>
+        <button class="button accent" type="submit">Generate pattern</button>
+      </form>
+    </section>
+
+    <section class="panel" aria-labelledby="files-title">
+      <div class="panel-heading"><h2 id="files-title">Draft tools</h2></div>
+      <div class="editor-fields files-field"><label>Copy a campaign pattern<select id="campaign-copy"></select></label><button class="button tool" id="copy-level" type="button">Copy</button></div>
+      <div class="editor-actions draft-actions"><button class="button tool" id="new-draft" type="button">New draft</button><button class="button tool" id="undo-edit" type="button"><svg aria-hidden="true"><use href="#i-undo"/></svg> Undo</button><button class="button tool" id="redo-edit" type="button">Redo</button><button class="button tool" id="import-level" type="button">Import JSON</button><button class="button tool" id="export-level" type="button">Export JSON</button></div>
+      <input id="file-input" type="file" accept=".json,application/json" hidden>
+    </section>
+  </div>
+  <p class="editor-status" id="editor-status" role="status"></p>
+</main>
+<footer class="frame site-footer"><span>Made by <strong>Bluhook Games</strong></span></footer>
+<script type="module" src="js/editor.js"></script>
+</body>
+</html>
