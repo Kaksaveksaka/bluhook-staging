@@ -1,6 +1,7 @@
 // AUTO-SYNCED from packages/core/paper-game.js — edit the source in packages/ and run "npm run sync".
+import { initGameShell, addGameThemeSetting, renderCampaignPicker, bindCampaignPicker } from './game-shell.js';
 import {BoardRenderer,el} from './renderer.js';
-import {AdsController} from './ads.js';
+import {createGameAdController} from './ads.js';
 import {AttributionService} from './attribution.js';
 import {createPlatformRuntime} from './platform.js';
 import {PlaytestLog} from './telemetry.js';
@@ -135,7 +136,6 @@ export function startPaperGame({id,levels,State,View,rules,campaignRevision=1,pr
   const moveScore=document.createElement('span');
   moveScore.className='move-score';
   $('level-title').after(moveScore);
-  const pageSize=25;
   const gestureTip=document.createElement('div');
   gestureTip.className='board-gesture-tip';
   gestureTip.setAttribute('role','status');
@@ -170,7 +170,7 @@ export function startPaperGame({id,levels,State,View,rules,campaignRevision=1,pr
       if(!inHome){setHome(true);return true;}
       return false;
     }});
-  const ads=new AdsController({provider:platform.adProvider,attribution,policy:platform.adPolicy,
+  const ads=createGameAdController(platform,{attribution,
     onPause:()=>{adBusy=true;board.cancelDrag();close();audio?.suspend?.();update();},
     onResume:()=>{adBusy=false;if(progress.sound)audio?.resume?.();update();},
     onEvent:(type,detail)=>log.record(type,{...detail,attempt:attemptId})});
@@ -326,39 +326,17 @@ export function startPaperGame({id,levels,State,View,rules,campaignRevision=1,pr
     $('win-retry').onclick=()=>load(number);
     $('win-home').onclick=()=>{setHome(true);load(unlock());};
   }
-  function levelPicker(page=Math.floor((number-1)/pageSize),focus){
-    const totalPages=Math.ceil(levels.length/pageSize);
-    const first=page*pageSize;
-    const pageOptions=Array.from({length:totalPages},(_,index)=>{
-      const start=index*pageSize+1,end=Math.min(start+pageSize-1,levels.length);
-      return `<option value="${index}" ${index===page?'selected':''}>${start}–${end}</option>`;
-    }).join('');
-    open(`<h2 id="modal-title" class="modal-heading">LEVEL SELECT</h2><div class="level-grid">
-      ${levels.slice(first,first+pageSize).map(({number:n,difficulty})=>{
-        const locked=n>unlock();
-        const tier=difficulty==='Hard'?'<small class="challenge-tier">Hard</small>':
-          difficulty==='Very Hard'?'<small class="challenge-tier very-hard">V. Hard</small>':'';
-        const score=stars[n];
-        return `<button class="level-option ${n===number?'current':''} ${n<=progress.completed?'completed':''} ${locked?'locked':''}"
-          data-level="${n}" aria-label="Level ${n}, ${difficulty}${locked?', locked':''}${score?`, ${score} of 3 stars`:''}" ${locked?'disabled':''}>${locked?icon('lock'):n}${tier}${score?starRow(score):''}</button>`;
-      }).join('')}
-    </div>
-    <nav class="level-pagination" aria-label="Level pages">
-      <button id="previous-levels" class="page-arrow" aria-label="Previous levels" ${page===0?'disabled':''}>${icon('arrow-left')}</button>
-      <select id="levels-range" class="page-range" aria-label="Level range">${pageOptions}</select>
-      <button id="next-levels" class="page-arrow" aria-label="Next levels" ${page===totalPages-1?'disabled':''}>${icon('arrow')}</button>
-    </nav>`,{wide:true});
-    $('modal-content').querySelectorAll('[data-level]:not(:disabled)').forEach(button=>button.onclick=()=>{
-      load(Number(button.dataset.level));setHome(false);
-    });
-    $('previous-levels').onclick=()=>levelPicker(page-1,'previous-levels');
-    $('next-levels').onclick=()=>levelPicker(page+1,'next-levels');
-    $('levels-range').onchange=event=>levelPicker(Number(event.target.value),'levels-range');
-    if(focus){
-      const control=$(focus);
-      (control.disabled?$('levels-range'):control).focus({preventScroll:true});
-    }
+  function levelPicker(page, focusPage = false){
+    open(renderCampaignPicker({page, unlocked: unlock(), current: number, banner: true, level(n){
+      const score=stars[n];
+      return {difficulty: levels[n-1].difficulty, completed: n<=progress.completed,
+        detail: score ? ', '+score+' of 3 stars' : '', result: score ? starRow(score) : ''};
+    }}),{wide:true});
+    bindCampaignPicker($('modal-content'), n=>{ load(n);setHome(false); }, target=>levelPicker(target,true),focusPage);
+    const slot=$('ad-banner');
+    slot.hidden=!ads.mountBanner(slot,{...context(),screen:'levels'});
   }
+
   function settings(){
     open(`<h2 id="modal-title" class="modal-heading">SETTINGS</h2>
     <div class="settings-toggles">
@@ -378,6 +356,8 @@ export function startPaperGame({id,levels,State,View,rules,campaignRevision=1,pr
       <button id="settings-how" class="modal-btn">${icon('help')}<span>How to Play</span></button>
     </div>`);
     $('setting-sound').onclick=toggleSound;
+    addGameThemeSetting($('modal-content').querySelector('.settings-toggles'));
+    $('settings-restart').hidden=$('settings-home').hidden=inHome;
     $('setting-vibration').onclick=toggleVibration;
     $('settings-levels').onclick=()=>levelPicker();
     $('settings-restart').onclick=restart;
@@ -426,6 +406,8 @@ export function startPaperGame({id,levels,State,View,rules,campaignRevision=1,pr
   function toggleVibration(){if(!adBusy){progress.vibration=!progress.vibration;save();update();}}
   $('home-play').onclick=()=>{if(state.won)load(unlock());setHome(false);sound([440,550]);};
   $('home-levels').onclick=$('level-title').onclick=()=>levelPicker();
+  $('home-settings').onclick=settings;
+  initGameShell();
   $('settings-button').onclick=()=>{if(!adBusy&&!finishing)settings();};
   $('sound-button').onclick=$('home-sound-button').onclick=toggleSound;
   $('home-vibrate-button').onclick=toggleVibration;
@@ -436,11 +418,7 @@ export function startPaperGame({id,levels,State,View,rules,campaignRevision=1,pr
   $('board-finish-action').onclick=next;
   modal.addEventListener('cancel',event=>{event.preventDefault();if(modalCanClose)close();});
   $('modal-content').addEventListener('click',rulesDone);
-  document.addEventListener('pointerdown',event=>{
-    document.documentElement.toggleAttribute('data-direct-touch',event.pointerType!=='mouse');
-  },true);
   document.addEventListener('keydown',event=>{
-    if(event.key==='Tab'||event.key.startsWith('Arrow'))document.documentElement.removeAttribute('data-direct-touch');
     if(event.defaultPrevented||inHome||modal.open||event.altKey||event.ctrlKey||event.metaKey)return;
     if(event.key.toLowerCase()==='h')hint();
     if(event.key.toLowerCase()==='u')undo();
