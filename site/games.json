@@ -1,6 +1,17 @@
 {
   "games": [
     {
+      "id": "snake-jam",
+      "title": "Snake Jam",
+      "repo": "Kaksaveksaka/arrow-escape-TBH",
+      "updatedAt": "2026-12-14T07:46:10.841Z",
+      "wipUrl": "./snake-jam/wip/",
+      "wipSha": "fe58b2a",
+      "wipUpdatedAt": "2026-12-14T07:46:10.841Z",
+      "url": "./snake-jam/wip/",
+      "thumbnail": "./snake-jam/wip/assets/favicon.svg"
+    },
+    {
       "id": "tilt-maze",
       "title": "Tilt Maze",
       "repo": "Kaksaveksaka/arrow-escape-TBH",
@@ -100,18 +111,7 @@
       "wipUpdatedAt": "2026-12-14T03:39:44.731Z",
       "url": "./unzip-it/wip/",
       "thumbnail": "./unzip-it/wip/assets/favicon.svg"
-    },
-    {
-      "id": "snake-jam",
-      "title": "Snake Jam",
-      "repo": "Kaksaveksaka/arrow-escape-TBH",
-      "updatedAt": "2026-12-14T03:39:41.813Z",
-      "wipUrl": "./snake-jam/wip/",
-      "wipSha": "afb96f5",
-      "wipUpdatedAt": "2026-12-14T03:39:41.813Z",
-      "url": "./snake-jam/wip/",
-      "thumbnail": "./snake-jam/wip/assets/favicon.svg"
     }
   ],
-  "updatedAt": "2026-12-14T07:45:51.695Z"
+  "updatedAt": "2026-12-14T07:46:10.841Z"
 }
