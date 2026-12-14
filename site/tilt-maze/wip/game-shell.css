@@ -1,0 +1,99 @@
+/* AUTO-SYNCED from packages/core/game-shell.css */
+/* Browsers can mark programmatically focused controls as :focus-visible on touch. */
+:root:not([data-keyboard-focus]) .play-layout :focus,
+:root:not([data-keyboard-focus]) dialog :focus {
+  outline: none;
+}
+:root[data-keyboard-focus] :is(.play-layout, dialog) :focus-visible {
+  outline: 3px solid #7864ea;
+  outline-offset: 3px;
+}
+.play-layout, dialog { -webkit-tap-highlight-color: transparent; }
+.home-topbar:has(#home-settings) .vibrate-button { right: 12.5cqw; }
+.campaign-previous svg { transform: scaleX(-1); }
+.page-arrow-spacer { inline-size: 8cqw; }
+.level-option .challenge-tier { order: 0; }
+.campaign-chapters { margin: -.45em 0 .65em; text-align: center; color: var(--muted); }
+
+.game-toolbar .hint-count {
+  display: grid;
+  place-items: center;
+  min-inline-size: max(20px, 5.5cqw);
+  min-block-size: max(18px, 5cqw);
+  padding-inline: max(4px, 1cqw);
+  top: .9cqw;
+  right: 1.2cqw;
+  border-radius: 999px;
+  background: #262052;
+  color: #fffdf7;
+  font: 800 clamp(11px, 3cqw, 16px)/1 var(--display);
+  -webkit-text-stroke: 0;
+}
+.game-toolbar .hint-button:disabled .hint-count { opacity: .8; }
+
+body[data-theme="zen-dark"] {
+  --paper: #111428;
+  --surface: #1b203d;
+  --card: #161a33;
+  --ink: #e8ecff;
+  --ui-ink: #dbe4ff;
+  --lavender: #28305a;
+  --shadow-soft: rgba(3, 6, 20, .55);
+  --shadow-card: rgba(3, 6, 20, .72);
+  --shadow-lilac: #0b0e20;
+  --muted: #aeb9e4;
+  color-scheme: dark;
+}
+body[data-theme="zen-dark"] :is(.sound-button, .settings-button, .vibrate-button, .modal-close) {
+  border-color: #aebbe9;
+  color: #211b53;
+  --ui-ink: #211b53;
+  --icon-accent: #211b53;
+  box-shadow: inset 0 .32cqw 0 #ffffff40, 0 .8cqw 0 #383064, 0 1.4cqw 0 #0b0e20;
+}
+body[data-theme="zen-dark"] :is(.sound-button, .vibrate-button)[aria-pressed="false"] {
+  background: #222948;
+  color: #dbe4ff;
+  --ui-ink: #dbe4ff;
+  --icon-fill: #ced8ff;
+  --icon-accent: #141833;
+}
+body[data-theme="zen-dark"] :is(.modal-green, .modal-primary, .home-play-btn, .hint-button, .tool-button[aria-pressed="true"]) {
+  color: #211b53;
+}
+body[data-theme="zen-dark"] .level-option.current:not(.completed) { color: #eff2ff; }
+body[data-theme="zen-dark"] .pill-level {
+  color: #f0f3ff;
+  -webkit-text-stroke-color: #211944;
+}
+body[data-theme="zen-dark"] .pill-fill { opacity: .36; }
+body[data-theme="zen-dark"] .difficulty.hard { color: #ff9bb0; }
+body[data-theme="zen-dark"] dialog::backdrop { background: #080a1aaa; }
+body[data-theme="zen-dark"] .level-option .challenge-tier { color: #ffd393; }
+body[data-theme="zen-dark"] .level-option .challenge-tier.very-hard { color: #ffa9c6; }
+body[data-theme="zen-dark"] .level-option.completed .challenge-tier { color: #312362; }
+body[data-theme="zen-dark"] :is(.cable-board, .depot-curb, .depot-exit-apron, .maze-walls, .clock-case-edge) { fill: #242a49; }
+body[data-theme="zen-dark"] :is(.cable-tile:not(.empty-warn), .depot-lot, .maze-floor, .clock-case) { fill: #353b5c; }
+body[data-theme="zen-dark"] :is(.cable-tile:not(.empty-warn), .depot-tile, .maze-wall-light, .clock-plate-line) { stroke: #566184; }
+body[data-theme="zen-dark"] :is(.depot-tile, .clock-case-pin) { fill: #404767; }
+body[data-theme="zen-dark"] :is(.maze-wall-edges, .clock-case, .clock-case-edge) { stroke: #9baddd; }
+body[data-theme="zen-dark"] :is(.clock-tray, .clock-tray button, .fabric-mat, .maze-input),
+body[data-theme="zen-dark"] .key-hero::before {
+  background: var(--surface);
+  border-color: #65739e;
+}
+.game-toolbar .hint-count[hidden] { display: none; }
+body[data-theme="zen-dark"] .clock-tray button[aria-pressed="true"] { background: #452e63; }
+body[data-theme="zen-dark"] :is(.clock-feedback, .clock-budget)[data-error] { color: #ff9abc; }
+.rewarded-skip { display: grid; gap: .45rem; }
+.rewarded-skip p { margin: 0; }
+.clock-tray [data-clock-guide], .clock-socket[data-clock-guide] .shaft-hit {
+  outline: 3px solid #8266ec;
+  outline-offset: 3px;
+}
+.clock-socket[data-clock-guide] .shaft-hit {
+  stroke: #8266ec;
+  stroke-width: 3;
+  stroke-dasharray: 4 3;
+  outline: none;
+}
