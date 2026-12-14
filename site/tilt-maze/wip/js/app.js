@@ -9,6 +9,7 @@ const byId = id => document.getElementById(id);
 const progressKey = 'bluhook-tilt-maze-v1';
 const progress = loadProgress(undefined, progressKey);
 const board = byId('maze-input');
+const joystick = byId('maze-joystick');
 const modal = byId('maze-modal');
 const health = byId('maze-health');
 const keysHud = byId('maze-keys');
@@ -21,6 +22,7 @@ let levelIndex = Math.min(progress.level, MAZE_LEVELS.length) - 1;
 let level, marble, scene;
 let atHome = true;
 let pointerId;
+let pointerSurface;
 let heldTilt = neutralTilt;
 let shownTilt = neutralTilt;
 let motionControl;
@@ -144,14 +146,27 @@ function showTilt(tilt) {
 }
 
 function clearInput() {
-  if (pointerId !== undefined && board.hasPointerCapture(pointerId)) board.releasePointerCapture(pointerId);
-  pointerId = undefined;
-  heldTilt = neutralTilt;
+  if (pointerId !== undefined && pointerSurface.hasPointerCapture(pointerId)) pointerSurface.releasePointerCapture(pointerId);
+  releaseSteering();
   keys.clear();
   remainder = 0;
   pinnedFor = 0;
   recenterPrompt.hidden = true;
   showTilt(neutralTilt);
+}
+
+function releaseSteering() {
+  pointerId = undefined;
+  pointerSurface = undefined;
+  heldTilt = neutralTilt;
+  joystick.style.removeProperty('--stick-x');
+  joystick.style.removeProperty('--stick-y');
+}
+
+function updateJoystick() {
+  const visible = mobileDevice && !atHome && !motionControl;
+  joystick.hidden = !visible;
+  byId('game').classList.toggle('has-joystick', visible);
 }
 
 function loadMaze(index) {
@@ -184,6 +199,7 @@ function setHome(home) {
   byId('game-topbar').inert = home;
   byId('home-screen').hidden = !home;
   byId('maze-stage').hidden = home;
+  updateJoystick();
   (home ? byId('home-play') : board).focus({preventScroll: true});
   if (home) dismissRotateTip();
   else {
@@ -201,7 +217,7 @@ function openView(name) {
   byId('close-modal').hidden = name === 'win';
   if (name === 'help') {
     byId('help-controls').textContent = mobileDevice
-      ? 'Hold and drag on the board, or tap Enable Phone Tilt below Play. Arrow keys and controllers also work.'
+      ? 'Drag the joystick or hold and drag on the board. You can also enable Phone Tilt below Play.'
       : 'Hold and drag on the board, use arrow keys or WASD, or connect a controller (stick, D-pad, or Enable Controller Gyro).';
   }
   if (!modal.open) modal.showModal();
@@ -209,6 +225,7 @@ function openView(name) {
 }
 
 function updateSettings() {
+  updateJoystick();
   for (const button of [byId('sound'), byId('home-sound')]) {
     button.setAttribute('aria-pressed', String(progress.sound));
     button.querySelector('use').setAttribute('href', progress.sound ? '#i-sound-hud' : '#i-muted');
@@ -479,23 +496,34 @@ function frame(now) {
   if (!marble.won) checkExitCue();
 }
 
-board.addEventListener('pointerdown', event => {
+function steerPointer(event) {
+  heldTilt = pointTilt(event.clientX, event.clientY, pointerSurface.getBoundingClientRect());
+  if (pointerSurface === joystick) {
+    joystick.style.setProperty('--stick-x', heldTilt.x);
+    joystick.style.setProperty('--stick-y', heldTilt.y);
+  }
+}
+
+function startSteering(event) {
   if (!active() || pointerId !== undefined || event.button !== 0) return;
   soundReady();
   pointerId = event.pointerId;
-  board.setPointerCapture(pointerId);
+  pointerSurface = event.currentTarget;
+  pointerSurface.setPointerCapture(pointerId);
   board.focus({preventScroll: true});
-  heldTilt = pointTilt(event.clientX, event.clientY, board.getBoundingClientRect());
-});
-board.addEventListener('pointermove', event => {
-  if (event.pointerId === pointerId) heldTilt = pointTilt(event.clientX, event.clientY, board.getBoundingClientRect());
-});
-for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) {
-  board.addEventListener(type, event => {
-    if (event.pointerId !== pointerId) return;
-    pointerId = undefined;
-    heldTilt = neutralTilt;
+  steerPointer(event);
+}
+
+for (const surface of [board, joystick]) {
+  surface.addEventListener('pointerdown', startSteering);
+  surface.addEventListener('pointermove', event => {
+    if (event.pointerId === pointerId) steerPointer(event);
   });
+  for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) {
+    surface.addEventListener(type, event => {
+      if (event.pointerId === pointerId) releaseSteering();
+    });
+  }
 }
 board.addEventListener('keydown', event => {
   const key = event.key.length === 1 ? event.key.toLowerCase() : event.key;

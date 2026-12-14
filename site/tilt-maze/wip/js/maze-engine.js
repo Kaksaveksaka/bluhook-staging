@@ -101,7 +101,6 @@ export function createMarble(maze) {
     clock: 0, portalCooldown: 0,
     crumble: maze.cracked.map(() => 0),
     takenHearts: maze.hearts.map(() => false),
-    checkpointHearts: maze.hearts.map(() => false),
     takenKeys: maze.keys.map(() => false),
     checkpointKeys: maze.keys.map(() => false),
     bumperFlash: maze.bumpers.map(() => 0),
@@ -152,11 +151,18 @@ export function stepMaze(maze, ball, tilt) {
   if (ball.falling > 0) {
     ball.falling = Math.max(0, ball.falling - MAZE_STEP);
     if (!ball.falling) {
+      if (!ball.health) {
+        Object.assign(ball, createMarble(maze));
+        return 'respawn';
+      }
       Object.assign(ball, ball.stamped ? maze.checkpoint : maze.start, {
-        vx: 0, vy: 0, gateOpen: ball.checkpointGate, health: MAX_HEALTH, invulnerable: 0, portalCooldown: 0,
+        vx: 0, vy: 0, gateOpen: ball.checkpointGate, invulnerable: 0, portalCooldown: 0,
       });
+      if (!ball.stamped) {
+        ball.health = MAX_HEALTH;
+        ball.takenHearts.fill(false);
+      }
       ball.crumble.fill(0);
-      ball.takenHearts = [...ball.checkpointHearts];
       ball.takenKeys = [...ball.checkpointKeys];
       return 'respawn';
     }
@@ -296,7 +302,6 @@ export function stepMaze(maze, ball, tilt) {
   if (maze.checkpoint && !ball.stamped && enters(ball, maze.checkpoint, .40)) {
     ball.stamped = true;
     ball.checkpointGate = ball.gateOpen;
-    ball.checkpointHearts = [...ball.takenHearts];
     ball.checkpointKeys = [...ball.takenKeys];
     return 'checkpoint';
   }

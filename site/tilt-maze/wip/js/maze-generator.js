@@ -82,7 +82,7 @@ export function hasSafeRoute(maze, {allowSwitch = true, allowPortals = true, one
   return false;
 }
 
-export function shortestRouteLength(maze) {
+export function shortestRouteLength(maze, avoid) {
   const {start, rows, checkpoint, portals, keys, cracked} = maze;
   const portalMap = new Map(portals.map(p => [`${Math.floor(p.x)},${Math.floor(p.y)}`, {
     x: Math.floor(p.target.x), y: Math.floor(p.target.y),
@@ -104,6 +104,7 @@ export function shortestRouteLength(maze) {
     for (const [nx, ny] of [[x - 1, y], [x + 1, y], [x, y - 1], [x, y + 1]]) {
       const tile = rows[ny]?.[nx];
       if (!tile || '#ORABW'.includes(tile) || (tile === 'G' && !open)) continue;
+      if (avoid?.(tile, nx, ny)) continue;
       const dBit = crackedMap ? (crackedMap.get(`${nx},${ny}`) ?? 0n) : 0n;
       if (dBit && (dMask & dBit) !== 0n) continue;
       const nextOpen = open || (tile === 'T' ? 1 : 0);
@@ -125,7 +126,7 @@ export function shortestRouteLength(maze) {
 
 // Peaks come after practice with the newest obstacle, before the next lesson.
 const rolloutPeaks = new Map([
-  [10, 'R'], [15, 'A'], [20, '+'], [25, 'G'], [32, 'I'], [40, 'M'], [50, '><^v'],
+  [10, 'R'], [15, 'A'], [20, '+'], [25, 'G'], [29, 'I'], [32, 'I'], [36, 'M'], [40, 'M'], [50, '><^v'],
   [59, 'B'], [70, '*'], [79, 'P'], [89, 'Q'], [99, 'D'], [105, 'X'], [110, 'x'], [119, 'HV'], [125, 'W'],
 ]);
 const rolloutSummits = new Set([70, 99, 125]);
@@ -162,17 +163,21 @@ const COMBO_THEMES = [
 function recipeForLevel(n, rng) {
   const diff = difficultyForLevel(n);
   const slot = (n - 1) % 10;
-  const isBreather = slot === 0 || slot === 5;
+  const isBreather = (slot === 0 || slot === 5) && !rolloutPeaks.has(n);
   const isBoss = slot === 4 || slot === 9;
 
   // Determine board size (always odd dimensions)
   let width = 11;
   let height = 7;
-  if (n <= 15) { width = 9; height = 7; }
+  if (n <= 11) { width = 9; height = 7; }
+  else if (n <= 40) {
+    width = n >= 20 && rolloutPeaks.has(n) ? 13 : 11;
+    height = isBreather ? 7 : 9;
+  }
   else if (n <= 60) { width = isBoss ? 11 : 9 + (n > 30 ? 2 : 0); height = isBoss ? 9 : 7; }
   else if (n <= 150) { width = isBoss ? 13 : 11; height = isBoss ? 9 : 9; }
-  else if (n <= 320) { width = isBoss ? 13 : 11 + (slot >= 6 ? 2 : 0); height = isBoss ? 11 : 9; }
-  else { width = isBoss || n >= 440 ? 15 : 13; height = isBoss ? 11 : 9 + (n >= 380 ? 2 : 0); }
+  else if (n <= 320) { width = isBoss ? 15 : 11 + (slot >= 6 ? 2 : 0); height = isBoss ? 11 : 9; }
+  else { width = isBoss ? 17 : n >= 440 ? 15 : 13; height = isBoss ? 11 : 9 + (n >= 380 ? 2 : 0); }
 
   const opts = {
     width, height, diff, isBreather, isBoss,
@@ -192,6 +197,12 @@ function recipeForLevel(n, rng) {
     if (n >= 21 && (n <= 25 || n % 3 === 0 || isBoss)) opts.gate = true;
     if (n >= 26 && (n <= 32 || n % 2 === 0)) opts.ice = 5;
     if (n >= 33 && (n <= 40 || n % 2 === 1)) opts.mud = 4;
+    if (n >= 12 && n <= 40 && !isBreather) {
+      opts.redWalls += 2;
+      opts.orangeWalls += 1;
+      if (opts.ice) opts.ice += 2;
+      if (opts.mud) opts.mud += 2;
+    }
     if (n >= 41 && (n <= 50 || n % 3 === 1)) opts.conveyors = 4;
     if (n >= 51 && (n <= 60 || n % 2 === 0)) opts.bumpers = isBoss ? 4 : 3;
     if (n >= 61 && (n <= 70 || n % 3 === 2 || isBoss)) opts.keys = n >= 95 && isBoss ? 2 : 1;
@@ -722,7 +733,7 @@ function applyOverlays(grid, opts, rng) {
 
   // 10. Cracked Floors (D) — straight-through corridors only, verified one-shot solvable
   if (opts.cracked > 0) {
-    const maxCracked = Math.min(opts.cracked, 4);
+    const maxCracked = Math.min(opts.cracked, opts.isBoss ? 6 : 4);
     const dots = [];
     for (let y = 1; y < height - 1; y++) for (let x = 1; x < width - 1; x++) {
       if (grid[y][x] !== '.' || nearEndOrStart(x, y)) continue;
@@ -746,7 +757,8 @@ function applyOverlays(grid, opts, rng) {
 export function generateLevelMap(levelNumber) {
   const focus = rolloutPeaks.get(levelNumber);
   const recovery = !focus && rolloutPeaks.has(levelNumber - 1);
-  const targetLength = Math.min(44, 16 + Math.floor(levelNumber / 3));
+  const early = levelNumber >= 12 && levelNumber <= 40;
+  const targetLength = Math.min(44, (early ? 20 : 16) + Math.floor(levelNumber / 3));
   let preferred;
   for (let attempt = 0; attempt < 32; attempt++) {
     const rng = mulberry32((levelNumber * 2654435761) ^ ((attempt + 1) * 2246822519));
@@ -758,10 +770,17 @@ export function generateLevelMap(levelNumber) {
     const maze = readMaze(rows);
     const length = shortestRouteLength(maze);
     if (length < Math.min(8, opts.width - 2)) continue;
-    if (!focus && !recovery) return rows;
+    if (!focus && !recovery && !early) return rows;
     // A summit should use the mechanic the preceding levels taught.
     const focused = !focus || rows.some(row => [...row].some(tile => focus.includes(tile)));
-    const fit = recovery ? length : Math.abs(length - targetLength);
+    let fit = recovery ? Math.abs(length - (early ? 15 : 8)) : Math.abs(length - targetLength);
+    if (early && !recovery) {
+      const shelteredLength = shortestRouteLength(maze, (tile, x, y) => !'SECT*P+'.includes(tile) &&
+        ((focus === 'I' || focus === 'M') && tile === focus ||
+          [[x-1,y], [x+1,y], [x,y-1], [x,y+1]].some(([nx, ny]) => /^[RAO]$/.test(rows[ny]?.[nx]))));
+      // Prefer routes that actually encounter an obstacle over longer empty detours.
+      fit -= shelteredLength < 0 ? 6 : Math.min(6, shelteredLength - length);
+    }
     if (!preferred || (focused && !preferred.focused) || (focused === preferred.focused && fit < preferred.fit)) {
       preferred = {rows, fit, focused};
     }
