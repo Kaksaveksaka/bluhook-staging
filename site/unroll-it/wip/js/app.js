@@ -3,7 +3,7 @@ import {createGameAdController} from './ads.js';
 import {createPlatformRuntime} from './platform.js';
 import {AttributionService} from './attribution.js';
 import {PlaytestLog} from './telemetry.js';
-import { createGameHaptics, initGameShell, createRewardedHints, addGameThemeSetting, renderCampaignPicker, bindCampaignPicker, campaignUnlocked, finishGameSplash, readGameSave, writeGameSave } from './game-shell.js';
+import { settingsControlIcon, createGameHaptics, initGameShell, createRewardedHints, addGameThemeSetting, renderCampaignPicker, bindCampaignPicker, campaignUnlocked, finishGameSplash, readGameSave, writeGameSave } from './game-shell.js';
 import { CAMPAIGN } from './campaign.js';
 import { FABRICS, analyzePuzzle, compilePuzzle, measurePattern, nextFabricHint, puzzleFromHash, puzzleHash, scorePattern } from './fabric-engine.js';
 import { createFabricBoard, drawGuides, fabricIcon } from './fabric-view.js';
@@ -229,6 +229,7 @@ function setHome(home) {
 
 function showSettings() {
   openView('settings');
+  find('sound-label').innerHTML = settingsControlIcon('sound') + '<span>Sound</span>';
   gameHaptics.addSetting(modal.querySelector('.settings-toggles'));
   addGameThemeSetting(modal.querySelector('.settings-toggles'));
   const home = find('fabric-stage').hidden;
