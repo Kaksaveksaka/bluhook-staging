@@ -1,3 +1,4 @@
+import { initGameShell, createRewardedSkip, addGameThemeSetting, renderCampaignPicker, bindCampaignPicker } from './game-shell.js';
 import {ZipperState} from './zipper.js';
 import {generateLevel,levelConfig,CAMPAIGN_SIZE} from './levels.js';
 import {CAMPAIGN_VERSION} from './progression.js';
@@ -14,7 +15,7 @@ const $=id=>document.getElementById(id);
 const playLayout=document.querySelector('.play-layout');
 const icon=(name,cls='')=>`<svg${cls?` class="${cls}"`:''} aria-hidden="true"><use href="#i-${name}"/></svg>`;
 const difficultyKey=label=>String(label||'Easy').toLowerCase().replace(/\s+/g,'-');
-let progress=loadProgress(undefined,ZIP_PROGRESS_KEY),state,messageTimer,reviveTimer=null,homeHideTimer=null,fitCueTimer=null,fitCueHideTimer=null,fitCueCount=0,fitCueDismissed=false,modalDismissible=true,page=0,audioContext,zipGrain,lastZipSlide=-Infinity,adBusy=false,attemptSerial=0,attemptId,attemptStartedAt=0,moveCount=0,hintsUsed=0,outcomeLogged=false;
+let progress=loadProgress(undefined,ZIP_PROGRESS_KEY),state,messageTimer,reviveTimer=null,homeHideTimer=null,fitCueTimer=null,fitCueHideTimer=null,fitCueCount=0,fitCueDismissed=false,modalDismissible=true,audioContext,zipGrain,lastZipSlide=-Infinity,adBusy=false,attemptSerial=0,attemptId,attemptStartedAt=0,moveCount=0,hintsUsed=0,outcomeLogged=false;
 const FIT_CUE_DELAY_MS=3500,FIT_CUE_REPEAT_MS=11000,FIT_CUE_DURATION_MS=2600,FIT_CUE_MAX=2;
 const inFlight=new Set(),escapePromises=new Map();
 let finishing=false,foulInFlight=false,deleteArmed=false;
@@ -42,17 +43,25 @@ const platform=createPlatformRuntime({
   onBackButton:handleBackButton
 });
 const ads=new AdsController({provider:platform.adProvider,attribution,policy:platform.adPolicy,
-  onPause:()=>{renderer.cancelPull();adBusy=true;renderer.inputLocked=true;ads.hideBanner();closeModal();audioContext?.suspend?.();updateUI();},
+  onPause: placement => {renderer.cancelPull();adBusy=true;renderer.inputLocked=true;ads.hideBanner();if(placement!=='skip_level')closeModal();audioContext?.suspend?.();updateUI();},
   onResume:()=>{adBusy=false;renderer.inputLocked=false;if(progress.sound)audioContext?.resume?.();updateUI();},
   onEvent:(type,detail)=>{
     playtest.record(type,{...detail,attempt:attemptId});
     if(type==='ad_impression')platform.analytics.trackAdEvent('Show',detail.format==='rewarded'?'RewardedVideo':'Interstitial',detail.placement,detail.network??'unknown');
     if(type==='reward_granted')platform.analytics.trackAdEvent('RewardReceived','RewardedVideo',detail.placement,detail.network??'unknown');
   }});
-globalThis.ArrowEscapePlatform={platform,attribution,ads};
+if (PLATFORM_CONFIG.ads?.useTestAds) globalThis.ArrowEscapePlatform = {platform, attribution, ads};
 const adContext=()=>({level:state.level.number,custom:!!state.level.custom,attempt:attemptId,visible:!document.hidden});
+const rewardedSkip = createRewardedSkip({key: PLATFORM_CONFIG.attribution.storagePrefix + '-skip-streak', ads, total: CAMPAIGN_SIZE,
+  onSkip(level) {
+    playtest.record('level_skipped', {level, attempt: attemptId});
+    platform.analytics.trackDesign('Campaign:LevelSkipped', level);
+    progress.unlocked = Math.max(unlockedLevel(), level + 1);
+    closeModal();
+    startLevel(level + 1);
+  }});
+
 function attachBanner(screen){const slot=$('ad-banner');if(!slot)return;slot.hidden=false;slot.hidden=!ads.mountBanner(slot,{...adContext(),screen});}
-function downloadJSON(value,name){const blob=new Blob([JSON.stringify(value,null,2)],{type:'application/json'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);}
 
 function stopReviveCountdown(){
   if(reviveTimer){clearInterval(reviveTimer);reviveTimer=null;}
@@ -228,7 +237,7 @@ function updateVibrateButton(){
 function unlockedLevel(){
   const done=Object.keys(progress.completed).map(Number);
   const maxDone=done.length?Math.max(...done):0;
-  return Math.min(CAMPAIGN_SIZE,Math.max(progress.level,state?.level?.custom?1:(state?.level?.number??1),maxDone+1));
+  return Math.min(CAMPAIGN_SIZE,Math.max(progress.level, progress.unlocked ?? 1, state?.level?.custom?1:(state?.level?.number??1),maxDone+1));
 }
 
 function updateProgressPill(){
@@ -409,6 +418,7 @@ async function attempt(id) {
     if(state===attemptedState&&!outcomeLogged){
       outcomeLogged=true;
       if(!state.level.custom){progress.completed[state.level.number]=Math.max(progress.completed[state.level.number]??0,state.hearts);persist();ads.noteWin(state.level.number);platform.adapter.levelComplete(state.level.number);platform.analytics.trackProgression('Complete',state.level.number,{score:state.hearts});}
+      if (!state.level.custom) rewardedSkip.clear(state.level.number);
       playtest.record('level_complete',{campaignRevision:CAMPAIGN_VERSION,attempt:attemptId,level:state.level.number,custom:!!state.level.custom,moves:moveCount,mistakes:state.mistakes,hints:hintsUsed,elapsedMs:Math.round(performance.now()-attemptStartedAt)});
       sound('win');await renderer.complete(reducedMotion());
       // Let the final touch's click finish before revealing buttons under it.
@@ -515,47 +525,21 @@ function showHow(){
   $('got-it').onclick=closeModal;
 }
 
-function showLevels(newPage=Math.floor((state.level.number-1)/20)) {
-  const totalPages=Math.ceil(CAMPAIGN_SIZE/20);
-  page=Math.max(0,Math.min(totalPages-1,newPage));
-  const first=page*20+1,last=Math.min(first+19,CAMPAIGN_SIZE);
-  const maxUnlocked=unlockedLevel();
-  const chunkStart=Math.floor(page/5)*5;
-  const dotCount=Math.min(5,totalPages-chunkStart);
-  showModal(`
-    <h2 id="modal-title" class="modal-heading">LEVEL SELECT</h2>
-    <div class="level-grid">${Array.from({length:last-first+1},(_,i)=>{
-      const n=first+i,config=levelConfig(n),hearts=progress.completed[n]||0,isCurrent=n===state.level.number&&!state.level.custom,isLocked=n>maxUnlocked&&!hearts&&!isCurrent;
-      if(isLocked){
-        return `<button class="level-option locked" data-level="${n}" disabled aria-label="Level ${n}, locked">${icon('lock')}</button>`;
-      }
-      const showDiff=['Hard','Very Hard','Extreme'].includes(config.difficulty);
-      const shortDiff=config.difficulty==='Very Hard'?'V.HARD':config.difficulty.toUpperCase();
-      return `<button class="level-option ${isCurrent?'current':''} ${hearts?'completed':''}" data-level="${n}" aria-label="Level ${n}${hearts?`, completed with ${hearts} hearts`:''}, ${config.difficulty}">${n}${showDiff?`<small>${shortDiff}</small>`:''}${hearts?`<span class="tile-hearts" aria-hidden="true">${heartsMarkup(hearts)}</span>`:''}</button>`;
-    }).join('')}</div>
-    <div class="level-pagination" aria-label="Levels ${first} to ${last}">
-      <button class="page-arrow" id="previous-levels" aria-label="Previous levels" ${page===0?'disabled':''}>${icon('arrow-left')}</button>
-      <div class="page-center">
-        <div class="page-dots">${Array.from({length:dotCount},(_,i)=>{
-          const p=chunkStart+i;
-          return `<button class="page-dot ${p===page?'active':''}" data-page="${p}" aria-label="Page ${p+1}" ${p===page?'aria-current="page"':''}></button>`;
-        }).join('')}</div>
-        <span class="page-range" id="levels-range">${first}–${last}</span>
-      </div>
-      <button class="page-arrow" id="next-levels" aria-label="Next levels" ${page>=totalPages-1?'disabled':''}>${icon('arrow')}</button>
-    </div>
-    <div id="ad-banner" class="ad-banner" hidden aria-label="Advertisement"></div>
-  `,{wide:true,closable:true,dismissible:true});
-  $('modal-content').querySelectorAll('[data-level]:not(:disabled)').forEach(b=>b.onclick=()=>{hideHome();closeModal();startLevel(Number(b.dataset.level));});
-  $('modal-content').querySelectorAll('[data-page]').forEach(b=>b.onclick=()=>showLevels(Number(b.dataset.page)));
+function showLevels(page, focusPage = false) {
+  const unlocked = unlockedLevel();
+  const current = state.level.custom ? unlocked : state.level.number;
+  showModal(renderCampaignPicker({page, unlocked, current, banner: true, level(number) {
+    const config = levelConfig(number);
+    const score = progress.completed[number];
+    return {difficulty: config.difficulty, completed: Boolean(score),
+      detail: score ? ', completed with ' + score + ' hearts' : '', result: (score ? '<span class="tile-hearts" aria-hidden="true">' + heartsMarkup(score) + '</span>' : '')};
+  }}), {wide: true, closable: true, dismissible: true});
+  bindCampaignPicker($('modal-content'), number => { hideHome();closeModal();startLevel(number); }, target => showLevels(target, true), focusPage);
   attachBanner('levels');
-  $('previous-levels').onclick=()=>showLevels(page-1);
-  $('next-levels').onclick=()=>showLevels(page+1);
 }
 
 function showSettings(){
   const canVib=vibrationSupported();
-  const editorPath=state.level.custom?`editor.html?draft=${encodeURIComponent(state.level.id)}`:`editor.html?source=${state.level.number}`;
   showModal(`
     <h2 id="modal-title" class="modal-heading">SETTINGS</h2>
     <div class="settings-toggles">
@@ -570,12 +554,14 @@ function showSettings(){
     </div>
     <div class="modal-stack">
       <button class="modal-btn" id="settings-levels">${icon('grid','grid-icon')}<span>Levels</span></button>
-      <a class="modal-btn" id="settings-editor" href="${editorPath}">Level Editor</a>
       <button class="modal-btn" id="settings-restart">${icon('restart')}<span>Restart</span></button>
       <button class="modal-btn" id="settings-home">${icon('home')}<span>Home</span></button>
       <button class="modal-btn" id="settings-how">${icon('help')}<span>How to Play</span></button>
     </div>
   `,{closable:true,dismissible:true});
+  const onHome = document.getElementById('home-screen').closest('.home-mode');
+  for (const id of ['settings-restart', 'settings-home']) $(id).hidden = Boolean(onHome);
+  addGameThemeSetting($('modal-content').querySelector('.settings-toggles'));
   for(const [id,name] of [['sound','sound'],['vibration','vibration']]){
     $(`setting-${id}`).onclick=()=>{
       progress[name]=!progress[name];persist();
@@ -690,9 +676,12 @@ function showGameOver(){
   `,{closable:false,dismissible:false});
   $('retry-level').onclick=()=>{closeModal();startLevel(state.level.number,state.level.custom?state.level:null);};
   $('lost-home').onclick=showHome;
+  rewardedSkip.attach($('modal-content').querySelector('.modal-stack'), adContext());
 }
 
 function showLost(){
+  rewardedSkip.fail(adContext());
+  if (rewardedSkip.available(adContext())) { showGameOver(); return; }
   if(ads.rewardAllowed('revive',adContext()))showOutOfLives();
   else showGameOver();
 }
@@ -816,6 +805,7 @@ $('home-levels').onclick=()=>showLevels();
 $('delete-button').onclick=toggleDelete;
 $('hint-button').onclick=hint;
 $('settings-button').onclick=()=>{if(!adBusy&&!foulInFlight)showSettings();};
+$('home-settings').onclick = showSettings;
 $('level-title').onclick=()=>{if(!isBusy())showLevels();};
 $('fit-button').onclick=()=>{if(adBusy)return;uiFeedback('ui');stopFitCue(true);renderer.fit();};
 $('modal-close').onclick=closeModal;
@@ -851,3 +841,5 @@ if(customId){try{startLevel(0,loadPlayableCustom(customId));}catch(error){startL
 else{startLevel(progress.level,null,{stayHome:true,restore:progress.board?.level===progress.level?progress.board:null});showHome();}
 runTbhSplash();
 platform.start();
+
+initGameShell();
