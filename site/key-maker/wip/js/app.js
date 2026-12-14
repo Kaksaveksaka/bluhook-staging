@@ -1,4 +1,4 @@
-import { createGameHaptics, initGameShell, createRewardedSkip, addGameThemeSetting, renderCampaignPicker, bindCampaignPicker, finishGameSplash } from './game-shell.js';
+import { settingsControlIcon, createGameHaptics, initGameShell, createRewardedSkip, addGameThemeSetting, renderCampaignPicker, bindCampaignPicker, finishGameSplash } from './game-shell.js';
 import {PLATFORM_CONFIG} from './platform-config.js';
 import {createGameAdController} from './ads.js';
 import {createPlatformRuntime} from './platform.js';
@@ -347,7 +347,7 @@ function showLevels(page, focusPage = false) {
 
 function showSettings() {
   showModal(`<h2 id="modal-title" class="modal-heading">SETTINGS</h2>
-    <div class="settings-toggles"><div class="setting-row"><span class="setting-label">${icon('sound')}<span>Sound</span></span>
+    <div class="settings-toggles"><div class="setting-row"><span class="setting-label">${settingsControlIcon('sound')}<span>Sound</span></span>
     <button id="setting-sound" type="button" class="switch" role="switch" data-command="sound" aria-label="Sound effects" aria-checked="${progress.sound}"></button></div></div>
     <div class="modal-stack">${action('levels', 'Levels', 'grid')}${round ? action('restart', 'Restart', 'restart') + action('home', 'Home', 'home') : ''}${action('rules', 'How to Play', 'help')}${action('about', 'About & Credits', '')}</div>`);
   gameHaptics.addSetting(modal.querySelector('.settings-toggles'));
