@@ -1,6 +1,17 @@
 {
   "games": [
     {
+      "id": "key-maker",
+      "title": "Key Maker",
+      "repo": "Kaksaveksaka/arrow-escape-TBH",
+      "updatedAt": "2026-12-14T03:41:47.561Z",
+      "wipUrl": "./key-maker/wip/",
+      "wipSha": "afb96f5",
+      "wipUpdatedAt": "2026-12-14T03:41:47.561Z",
+      "url": "./key-maker/wip/",
+      "thumbnail": "./key-maker/wip/assets/favicon.svg"
+    },
+    {
       "id": "depot-dash",
       "title": "Depot Dash",
       "repo": "Kaksaveksaka/arrow-escape-TBH",
@@ -100,18 +111,7 @@
       "wipUpdatedAt": "2026-12-14T03:24:37.670Z",
       "url": "./cable-garden/wip/",
       "thumbnail": "./cable-garden/wip/assets/favicon.svg"
-    },
-    {
-      "id": "key-maker",
-      "title": "Key Maker",
-      "repo": "Kaksaveksaka/arrow-escape-TBH",
-      "updatedAt": "2026-12-14T03:21:08.644Z",
-      "wipUrl": "./key-maker/wip/",
-      "wipSha": "4b7ddea",
-      "wipUpdatedAt": "2026-12-14T03:21:08.644Z",
-      "url": "./key-maker/wip/",
-      "thumbnail": "./key-maker/wip/assets/favicon.svg"
     }
   ],
-  "updatedAt": "2026-12-14T03:41:43.566Z"
+  "updatedAt": "2026-12-14T03:41:47.561Z"
 }

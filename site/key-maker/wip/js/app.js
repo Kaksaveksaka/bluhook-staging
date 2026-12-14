@@ -337,7 +337,7 @@ function closeModal() {
 
 function showLevels(page, focusPage = false) {
   const current = round?.level.number ?? unlocked();
-  showModal(renderCampaignPicker({page, unlocked: unlocked(), current, level(number) {
+  showModal(renderCampaignPicker({page, total: KEY_LEVEL_COUNT, unlocked: unlocked(), current, level(number) {
     const stars = progress.stars[number];
     return {difficulty: KEY_LEVELS[number - 1].difficulty, completed: Boolean(stars),
       detail: stars ? ', '+stars+' of 3 stars' : '', result: stars ? starRow(stars) : ''};
