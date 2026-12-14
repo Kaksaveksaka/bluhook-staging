@@ -9,6 +9,7 @@
   <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="paper-board.css">
   <link rel="stylesheet" href="clock.css">
+  <link rel="stylesheet" href="game-shell.css">
 </head>
 <body>
 <svg class="icon-library" aria-hidden="true" xmlns="http://www.w3.org/2000/svg"><defs>
@@ -54,6 +55,7 @@
     <div id="clock-tools" class="game-toolbar" role="group" aria-label="Repair tools">
       <button class="tool-button" id="clock-undo" type="button" disabled><svg aria-hidden="true"><use href="#i-undo"/></svg><span>Undo</span></button>
       <button class="tool-button" id="clock-reset" type="button" disabled><svg aria-hidden="true"><use href="#i-restart"/></svg><span>Reset</span></button>
+      <button class="tool-button hint-button" id="clock-hint" type="button" aria-label="Hint"><span class="hint-count" aria-hidden="true" hidden></span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18h6m-5 3h4m-4-6c0-2-4-3-4-7a6 6 0 1 1 12 0c0 4-4 5-4 7"/></svg><span>Hint</span></button>
       <button class="tool-button fit-button" id="clock-fit" type="button" hidden><svg aria-hidden="true"><use href="#i-fit"/></svg><span>Fit</span></button>
     </div>
   </section>
@@ -79,6 +81,7 @@
   </div>
 </dialog>
 
+<div class="tbh-splash" id="tbh-splash" aria-hidden="true"><div class="tbh-splash-ring"></div><span class="tbh-splash-mark">TBH</span></div>
 <script type="module" src="js/app.js"></script>
 </body>
 </html>

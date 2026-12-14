@@ -1,6 +1,17 @@
 {
   "games": [
     {
+      "id": "clocksmith",
+      "title": "Clocksmith",
+      "repo": "Kaksaveksaka/arrow-escape-TBH",
+      "updatedAt": "2026-12-14T03:21:32.236Z",
+      "wipUrl": "./clocksmith/wip/",
+      "wipSha": "4b7ddea",
+      "wipUpdatedAt": "2026-12-14T03:21:32.236Z",
+      "url": "./clocksmith/wip/",
+      "thumbnail": "./clocksmith/wip/assets/favicon.svg"
+    },
+    {
       "id": "unroll-it",
       "title": "Unroll It!",
       "repo": "Kaksaveksaka/arrow-escape-TBH",
@@ -45,17 +56,6 @@
       "wipUpdatedAt": "2026-12-14T03:14:33.320Z",
       "url": "./tilt-maze/wip/",
       "thumbnail": "./tilt-maze/wip/assets/favicon.svg"
-    },
-    {
-      "id": "clocksmith",
-      "title": "Clocksmith",
-      "repo": "Kaksaveksaka/arrow-escape-TBH",
-      "updatedAt": "2026-12-14T03:14:21.241Z",
-      "wipUrl": "./clocksmith/wip/",
-      "wipSha": "3b9d02f",
-      "wipUpdatedAt": "2026-12-14T03:14:21.241Z",
-      "url": "./clocksmith/wip/",
-      "thumbnail": "./clocksmith/wip/assets/favicon.svg"
     },
     {
       "id": "unzip-it",
@@ -113,5 +113,5 @@
       "thumbnail": "./snake-jam/wip/assets/favicon.svg"
     }
   ],
-  "updatedAt": "2026-12-14T03:21:20.274Z"
+  "updatedAt": "2026-12-14T03:21:32.236Z"
 }
