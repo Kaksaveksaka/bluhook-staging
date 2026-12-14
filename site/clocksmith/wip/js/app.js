@@ -1,4 +1,4 @@
-import { initGameShell, createRewardedHints, addGameThemeSetting, renderCampaignPicker, bindCampaignPicker, campaignUnlocked, finishGameSplash, readGameSave, writeGameSave } from './game-shell.js';
+import { gameHapticsSupported, settingsControlIcon, initGameShell, createRewardedHints, addGameThemeSetting, renderCampaignPicker, bindCampaignPicker, campaignUnlocked, finishGameSplash, readGameSave, writeGameSave } from './game-shell.js';
 import { PLATFORM_CONFIG } from './platform-config.js';
 import { createGameAdController } from './ads.js';
 import { createPlatformRuntime } from './platform.js';
@@ -73,7 +73,7 @@ function clockRecord(event, detail = {}) {
 }
 
 function clockHaptic(style) {
-  if (clockProgress.vibration) {
+  if (clockProgress.vibration && gameHapticsSupported()) {
     void Promise.resolve(clockPlatform.adapter.haptic?.(style)).then(handled => {
       if (!handled && clockProgress.vibration) navigator.vibrate?.(style === 'medium' ? 18 : 9);
     }).catch(() => {});
@@ -493,11 +493,10 @@ function showClockResult(stars) {
 }
 
 function showClockSettings() {
-  const hapticsSupported = typeof navigator.vibrate === 'function' || Boolean(globalThis.Capacitor?.Plugins?.Haptics);
   openClockDialog('settings', `<h2 class="modal-heading" id="clock-dialog-title">Settings</h2><div class="settings-toggles">
-      <div class="setting-row"><span class="setting-label">${clockIcon('sound-hud')}Sound</span>
+      <div class="setting-row"><span class="setting-label">${settingsControlIcon('sound')}Sound</span>
       <button class="switch" id="clock-sound-switch" type="button" role="switch" aria-label="Sound" aria-checked="${clockProgress.sound}"></button></div>
-      <div class="setting-row" ${hapticsSupported ? '' : 'hidden'}><span class="setting-label">${clockIcon('vibration')}Vibration</span>
+      <div class="setting-row" ${gameHapticsSupported() ? '' : 'hidden'}><span class="setting-label">${settingsControlIcon('vibration')}Vibration</span>
       <button class="switch" id="clock-vibration-switch" type="button" role="switch" aria-label="Vibration" aria-checked="${clockProgress.vibration}"></button></div>
     </div><div class="modal-stack">
       <button class="modal-btn" id="clock-how" type="button">${clockIcon('help')}How to Play</button>
