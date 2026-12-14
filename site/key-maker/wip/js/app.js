@@ -1,6 +1,9 @@
+import { createGameHaptics, initGameShell, createRewardedSkip, addGameThemeSetting, renderCampaignPicker, bindCampaignPicker, finishGameSplash } from './game-shell.js';
 import {PLATFORM_CONFIG} from './platform-config.js';
-import {AdsController} from './ads.js';
+import {createGameAdController} from './ads.js';
 import {createPlatformRuntime} from './platform.js';
+import {AttributionService} from './attribution.js';
+import {PlaytestLog} from './telemetry.js';
 import {KEY_LEVELS, KEY_LEVEL_COUNT} from './campaign.js';
 import {KeyRound} from './game-engine.js';
 import {artIcon, artKey, artHero, artPrinter, keyBowStyle, keyColorIndex, keyColors} from './game-art.js';
@@ -18,24 +21,38 @@ const live = keyById('key-live');
 const sound = new KeySound();
 const storageKey = `${PLATFORM_CONFIG.attribution.storagePrefix}-progress-v1`;
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
-const pageSize = 20;
 const useRewardedPeek = PLATFORM_CONFIG.sdk !== 'none' && location.protocol !== 'file:';
-const platform = createPlatformRuntime({config: PLATFORM_CONFIG});
-const peekAds = new AdsController({provider: platform.adProvider, policy: platform.adPolicy});
+const keyLog = new PlaytestLog(undefined, PLATFORM_CONFIG.attribution.storagePrefix + '-playtest-v1');
+const keyAttribution = new AttributionService(PLATFORM_CONFIG.attribution);
+const platform = createPlatformRuntime({config: PLATFORM_CONFIG, attribution: keyAttribution});
+const peekAds = createGameAdController(platform, {attribution: keyAttribution, onEvent: (type, detail) => keyLog.record(type, detail)});
+const keySkip = createRewardedSkip({key: storageKey+'-skip-streak', ads: peekAds, total: KEY_LEVEL_COUNT,
+  onSkip(level) {
+    progress.highestUnlocked = Math.max(progress.highestUnlocked, level + 1);
+    saveProgress();
+    platform.analytics.trackDesign('Campaign:LevelSkipped', level);
+    keyLog.record('level_skipped', {level});
+    startLevel(level + 1);
+  }});
+const keyAttemptContext = () => ({level: round.level.number, attempt: attemptId, visible: !document.hidden});
 
 let saved = {};
 try { saved = JSON.parse(localStorage.getItem(storageKey) ?? '{}') ?? {}; } catch {}
 const progress = {
   completed: Number.isInteger(saved.completed) ? Math.min(KEY_LEVEL_COUNT, Math.max(0, saved.completed)) : 0,
+  highestUnlocked: Number.isInteger(saved.highestUnlocked) ? Math.min(KEY_LEVEL_COUNT, Math.max(1, saved.highestUnlocked)) : 1,
   sound: saved.sound !== false,
+  vibration: saved.vibration !== false,
   stars: Object.fromEntries(Object.entries(saved.stars ?? {}).filter(([level, count]) =>
     Number.isInteger(Number(level)) && Number(level) >= 1 && Number(level) <= KEY_LEVEL_COUNT && [1, 2, 3].includes(count))),
 };
 
+const gameHaptics = createGameHaptics(platform.adapter, progress, saveProgress);
+
 let round = null;
 let lockStage = null;
-let attemptId = 0;
-let levelPage = 0;
+let attemptId = '';
+let keyAttemptNumber = 0;
 let frame = 0;
 let previousTick = null;
 let elapsed = 0;
@@ -43,7 +60,7 @@ let duration = 0;
 let cueIndex = 0;
 let cues = [];
 
-const unlocked = () => Math.min(progress.completed + 1, KEY_LEVEL_COUNT);
+const unlocked = () => Math.min(Math.max(progress.completed + 1, progress.highestUnlocked), KEY_LEVEL_COUNT);
 const labelLevel = number => String(number).padStart(2, '0');
 const tierClass = difficulty => difficulty.toLowerCase().replace(' ', '-');
 const icon = artIcon;
@@ -95,7 +112,10 @@ function startLevel(number, retries = 0, peeks = 0) {
   closeModal();
   destroyLockStage();
   round = new KeyRound(KEY_LEVELS[number - 1], retries, peeks);
-  attemptId++;
+  platform.adapter.levelStart(number);
+  keyLog.record('level_start', {level: number});
+  platform.analytics.trackProgression('Start', number);
+  attemptId = Date.now().toString(36) + '-' + (++keyAttemptNumber);
   keyById('home-screen').hidden = true;
   keyById('game-header').hidden = keyById('key-board').hidden = false;
   layout.classList.remove('home-mode');
@@ -257,6 +277,12 @@ function renderPhase() {
     case 'success': {
       const next = KEY_LEVELS[level.number];
       progress.completed = Math.max(progress.completed, level.number);
+      keySkip.clear(level.number);
+      peekAds.noteWin(level.number);
+      platform.adapter.levelComplete(level.number);
+      keyLog.record('level_complete', {level: level.number, stars: round.stars});
+      platform.analytics.trackProgression('Complete', level.number, {score: round.stars});
+      progress.highestUnlocked = Math.max(progress.highestUnlocked, level.number + (next ? 1 : 0));
       progress.stars[level.number] = Math.max(progress.stars[level.number] ?? 0, round.stars);
       saveProgress();
       title.textContent = next ? 'Unlocked!' : 'Campaign complete!';
@@ -267,12 +293,14 @@ function renderPhase() {
       }
       lockStage.configure(round);
       footer.innerHTML = `<div class="result-actions">${starRow(round.stars)}${round.stars < 3 ? '<p class="key-star-help">Use fewer peeks or retries for 3 stars.</p>' : ''}
-        ${next ? action('next-level', 'Next Level', 'arrow', 'modal-green', badge(next)) : action('levels', 'Levels', 'grid', 'modal-green')}</div>`;
+        ${next ? action('next-level', 'Next Level', 'arrow', 'modal-green', badge(next)) : action('levels', 'Levels', 'grid', 'modal-green')}<div class="modal-btn-row">${action('replay', 'Replay', 'restart')}${action('home', 'Home', 'home')}</div></div>`;
       live.textContent = `${title.textContent} ${round.stars} of 3 stars.`;
       sound.play('open');
+      void gameHaptics.pulse('medium');
       break;
     }
     case 'failure':
+      void gameHaptics.pulse('medium');
       title.textContent = 'Key snapped!';
       copy.textContent = multiple ? `The cut pattern on key ${index + 1} didn’t match.` : 'The cut depths didn’t match.';
       if (!lockStage || !scene.contains(lockStage.sceneEl)) {
@@ -281,6 +309,15 @@ function renderPhase() {
       }
       lockStage.configure(round);
       footer.innerHTML = action('retry', 'Try Again', 'restart', 'modal-primary');
+      platform.adapter.levelFail(level.number);
+      keyLog.record('level_fail', {level: level.number});
+      platform.analytics.trackProgression('Fail', level.number);
+      const context = keyAttemptContext();
+      keySkip.fail(context);
+      if (keySkip.available(context)) {
+        showModal('<h2 id="modal-title" class="modal-heading">TRY THIS LEVEL AGAIN?</h2><div class="modal-stack">'+action('close', 'Keep trying', '', 'modal-primary')+'</div>');
+        keySkip.attach(modal.querySelector('.modal-stack'), context);
+      }
       live.textContent = `${title.textContent} ${copy.textContent}`;
       break;
   }
@@ -298,24 +335,14 @@ function closeModal() {
   syncClock();
 }
 
-function showLevels(page = Math.floor(((round?.level.number ?? unlocked()) - 1) / pageSize), focus = '') {
-  const pages = Math.ceil(KEY_LEVEL_COUNT / pageSize);
-  levelPage = Math.max(0, Math.min(pages - 1, page));
-  const first = levelPage * pageSize;
+function showLevels(page, focusPage = false) {
   const current = round?.level.number ?? unlocked();
-  const levels = KEY_LEVELS.slice(first, first + pageSize).map(({number, difficulty}) => {
-    const locked = number > unlocked();
+  showModal(renderCampaignPicker({page, unlocked: unlocked(), current, level(number) {
     const stars = progress.stars[number];
-    const challenge = ['Hard', 'Very Hard'].includes(difficulty) ? `<small class="challenge-tier ${tierClass(difficulty)}">${difficulty === 'Very Hard' ? 'V. Hard' : 'Hard'}</small>` : '';
-    return `<button type="button" class="level-option${number === current ? ' current' : ''}${number <= progress.completed ? ' completed' : ''}${locked ? ' locked' : ''}" data-level="${number}"
-      aria-label="Level ${number}, ${difficulty}${locked ? ', locked' : ''}${stars ? `, ${stars} of 3 stars` : ''}" ${locked ? 'disabled' : ''}>${locked ? icon('lock') : number}${challenge}${stars ? starRow(stars) : ''}</button>`;
-  }).join('');
-  const ranges = Array.from({length: pages}, (_, i) => `<option value="${i}" ${i === levelPage ? 'selected' : ''}>${i * pageSize + 1}–${Math.min((i + 1) * pageSize, KEY_LEVEL_COUNT)}</option>`).join('');
-  showModal(`<h2 class="modal-heading" id="modal-title">LEVEL SELECT</h2><div class="level-grid">${levels}</div>
-    <nav class="level-pagination" aria-label="Level pages"><button type="button" class="page-arrow" id="page-left" data-command="page-left" aria-label="Previous levels" ${levelPage === 0 ? 'disabled' : ''}>${icon('arrow-left')}</button>
-    <select id="page-range" class="page-range" aria-label="Level range">${ranges}</select>
-    <button type="button" class="page-arrow" id="page-right" data-command="page-right" aria-label="Next levels" ${levelPage === pages - 1 ? 'disabled' : ''}>${icon('arrow')}</button></nav>`, true);
-  if (focus) (keyById(focus)?.disabled ? keyById('page-range') : keyById(focus))?.focus({preventScroll: true});
+    return {difficulty: KEY_LEVELS[number - 1].difficulty, completed: Boolean(stars),
+      detail: stars ? ', '+stars+' of 3 stars' : '', result: stars ? starRow(stars) : ''};
+  }}), true);
+  bindCampaignPicker(modal, number => startLevel(number), target => showLevels(target, true), focusPage);
 }
 
 function showSettings() {
@@ -323,6 +350,8 @@ function showSettings() {
     <div class="settings-toggles"><div class="setting-row"><span class="setting-label">${icon('sound')}<span>Sound</span></span>
     <button id="setting-sound" type="button" class="switch" role="switch" data-command="sound" aria-label="Sound effects" aria-checked="${progress.sound}"></button></div></div>
     <div class="modal-stack">${action('levels', 'Levels', 'grid')}${round ? action('restart', 'Restart', 'restart') + action('home', 'Home', 'home') : ''}${action('rules', 'How to Play', 'help')}${action('about', 'About & Credits', '')}</div>`);
+  gameHaptics.addSetting(modal.querySelector('.settings-toggles'));
+  addGameThemeSetting(modal.querySelector('.settings-toggles'));
 }
 
 function showAbout() {
@@ -379,8 +408,6 @@ function gameCommand(command) {
     case 'close': closeModal(); return;
     case 'play': startLevel(unlocked()); return;
     case 'levels': showLevels(); return;
-    case 'page-left': showLevels(levelPage - 1, 'page-left'); return;
-    case 'page-right': showLevels(levelPage + 1, 'page-right'); return;
     case 'settings': showSettings(); return;
     case 'rules': showRules(); return;
     case 'about': showAbout(); return;
@@ -399,13 +426,13 @@ function gameCommand(command) {
       if (round.select(round.tooth + (command === 'left' ? -1 : 1))) { sound.play('select'); drawBlank(); }
       break;
     case 'up': case 'down':
-      if (round.adjust(command === 'down' ? 1 : -1)) { sound.play('level', round.blank[round.tooth]); drawBlank(); }
+      if (round.adjust(command === 'down' ? 1 : -1)) { sound.play('level', round.blank[round.tooth]); void gameHaptics.pulse(); drawBlank(); }
       break;
     case 'ready':
       if (round.phase === 'memorize' || round.phase === 'peek') nextPhase();
       break;
     case 'confirm':
-      if (round.confirm()) { sound.play('confirm'); renderPhase(); title.focus({preventScroll: true}); }
+      if (round.confirm()) { sound.play('confirm'); void gameHaptics.pulse(); renderPhase(); title.focus({preventScroll: true}); }
       break;
     case 'back-key':
       if (round.back()) { sound.play('swipe'); renderPhase(); title.focus({preventScroll: true}); }
@@ -419,8 +446,16 @@ function gameCommand(command) {
     case 'retry':
       if (round.phase === 'failure') startLevel(round.level.number, round.retries + 1, round.peeks);
       break;
+    case 'replay':
+      if (round.phase === 'success') startLevel(round.level.number);
+      break;
     case 'next-level':
-      if (round.phase === 'success') startLevel(round.level.number + 1);
+      if (round.phase === 'success') {
+        const level = round.level.number;
+        void peekAds.betweenLevels({...keyAttemptContext(), transition:'level_complete'}).then(() => {
+          if (round?.level.number === level && round.phase === 'success') startLevel(level + 1);
+        });
+      }
       break;
   }
 }
@@ -429,21 +464,15 @@ modal.addEventListener('close', syncClock);
 modal.addEventListener('cancel', event => { if (peekAds.busy) event.preventDefault(); });
 document.addEventListener('visibilitychange', syncClock);
 document.addEventListener('pointerdown', event => {
-  document.documentElement.toggleAttribute('data-direct-touch', event.pointerType !== 'mouse');
   sound.wake();
 }, {passive: true, capture: true});
 document.addEventListener('click', event => {
   const button = event.target.closest('button:not(:disabled)');
-  if (button?.dataset.level) startLevel(Number(button.dataset.level));
-  else if (button?.dataset.command) gameCommand(button.dataset.command);
-});
-modal.addEventListener('change', event => {
-  if (event.target.id === 'page-range') showLevels(Number(event.target.value), 'page-range');
+  if (button?.dataset.command) gameCommand(button.dataset.command);
 });
 
 const keyboard = {ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right', Enter: 'confirm'};
 document.addEventListener('keydown', event => {
-  if (event.key === 'Tab' || event.key.startsWith('Arrow')) document.documentElement.removeAttribute('data-direct-touch');
   if (modal.open || round?.phase !== 'reconstruct' || event.altKey || event.metaKey || event.ctrlKey) return;
   const command = keyboard[event.key];
   if (!command || (command === 'confirm' && (event.repeat || event.target.closest?.('button')))) return;
@@ -461,4 +490,7 @@ document.addEventListener('keydown', event => {
 keyById('key-hero').innerHTML = artHero();
 updateSound();
 showHome();
-if (useRewardedPeek) void platform.start();
+void platform.start();
+
+initGameShell();
+finishGameSplash();

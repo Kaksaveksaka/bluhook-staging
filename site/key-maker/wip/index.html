@@ -9,6 +9,7 @@
   <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="paper-board.css">
   <link rel="stylesheet" href="game.css">
+  <link rel="stylesheet" href="game-shell.css">
 </head>
 <body>
 <audio id="audio-open" preload="none" src="assets/lock-unlock.mp3" hidden></audio>
@@ -70,12 +71,13 @@
     <div class="key-hero" id="key-hero" aria-hidden="true"></div>
     <div class="home-actions">
       <button type="button" class="modal-green home-play-btn" id="home-play" data-command="play"></button>
-      <button type="button" class="modal-btn home-levels-btn" data-command="levels"><svg class="grid-icon" aria-hidden="true"><use href="#i-grid"/></svg><span>Levels</span></button>
+      <button type="button" class="modal-btn home-levels-btn" id="home-levels" data-command="levels"><svg class="grid-icon" aria-hidden="true"><use href="#i-grid"/></svg><span>Levels</span></button>
     </div>
   </section>
 </main>
 
 <dialog id="modal" aria-labelledby="modal-title"><div class="modal-shell"><button type="button" class="icon-button modal-close" data-command="close" aria-label="Close dialog"><svg><use href="#i-close"/></svg></button><div class="modal-card"><div id="modal-content"></div></div></div></dialog>
+<div class="tbh-splash" id="tbh-splash" aria-hidden="true"><div class="tbh-splash-ring"></div><span class="tbh-splash-mark">TBH</span></div>
 <script type="module" src="js/app.js"></script>
 </body>
 </html>
