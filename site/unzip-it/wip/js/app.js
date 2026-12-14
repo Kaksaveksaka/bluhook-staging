@@ -1,4 +1,4 @@
-import { initGameShell, createRewardedSkip, addGameThemeSetting, renderCampaignPicker, bindCampaignPicker } from './game-shell.js';
+import { gameHapticsSupported, settingsControlIcon, initGameShell, createRewardedSkip, addGameThemeSetting, renderCampaignPicker, bindCampaignPicker } from './game-shell.js';
 import {ZipperState} from './zipper.js';
 import {generateLevel,levelConfig,CAMPAIGN_SIZE} from './levels.js';
 import {CAMPAIGN_VERSION} from './progression.js';
@@ -142,18 +142,13 @@ function sound(type, teeth=0) {
   }catch {/* Sound is optional when audio output is unavailable. */}
 }
 function haptic(pattern,styleOverride=null){
-  if(!vibrationSupported()||!progress.vibration||reducedMotion())return;
+  if(!gameHapticsSupported()||!progress.vibration||reducedMotion())return;
   const style=styleOverride??(Array.isArray(pattern)?'medium':'light');
   platform.adapter.haptic(style).then(handled=>{if(!handled)try{navigator.vibrate?.(pattern);}catch{}}).catch(()=>{try{navigator.vibrate?.(pattern);}catch{}});
 }
 function uiFeedback(kind='ui'){
   sound(kind);
   haptic(6,'subtle');
-}
-function vibrationSupported(){
-  if(globalThis.Capacitor?.isNativePlatform?.())return true;
-  if(typeof navigator==='undefined'||typeof navigator.vibrate!=='function')return false;
-  return matchMedia('(pointer: coarse)').matches||/Android|Mobile|Tablet/i.test(navigator.userAgent||'');
 }
 function stopFitCue(dismiss=false){
   clearTimeout(fitCueTimer);fitCueTimer=null;
@@ -227,7 +222,7 @@ function updateSoundButton(){
 function updateVibrateButton(){
   const btn=$('home-vibrate-button');
   if(!btn)return;
-  const supported=vibrationSupported();
+  const supported=gameHapticsSupported();
   btn.hidden=!supported;
   btn.setAttribute('aria-pressed',String(progress.vibration));
   btn.setAttribute('aria-label',progress.vibration?'Disable vibration':'Enable vibration');
@@ -539,16 +534,16 @@ function showLevels(page, focusPage = false) {
 }
 
 function showSettings(){
-  const canVib=vibrationSupported();
+  const canVib=gameHapticsSupported();
   showModal(`
     <h2 id="modal-title" class="modal-heading">SETTINGS</h2>
     <div class="settings-toggles">
       <div class="setting-row">
-        <span class="setting-label">${icon('sound')}<span>Sound</span></span>
+        <span class="setting-label">${settingsControlIcon('sound')}<span>Sound</span></span>
         <button id="setting-sound" class="switch" role="switch" aria-label="Sound effects" aria-checked="${progress.sound}"></button>
       </div>
       <div class="setting-row" ${canVib?'':'hidden'}>
-        <span class="setting-label">${icon('vibrate')}<span>Vibration</span></span>
+        <span class="setting-label">${settingsControlIcon('vibration')}<span>Vibration</span></span>
         <button id="setting-vibration" class="switch" role="switch" aria-label="Vibration" aria-checked="${progress.vibration}"></button>
       </div>
     </div>
