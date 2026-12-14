@@ -327,7 +327,7 @@ export function startPaperGame({id,levels,State,View,rules,campaignRevision=1,pr
     $('win-home').onclick=()=>{setHome(true);load(unlock());};
   }
   function levelPicker(page, focusPage = false){
-    open(renderCampaignPicker({page, unlocked: unlock(), current: number, banner: true, level(n){
+    open(renderCampaignPicker({page, total: levels.length, unlocked: unlock(), current: number, banner: true, level(n){
       const score=stars[n];
       return {difficulty: levels[n-1].difficulty, completed: n<=progress.completed,
         detail: score ? ', '+score+' of 3 stars' : '', result: score ? starRow(score) : ''};
