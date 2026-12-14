@@ -3,7 +3,7 @@ import {createGameAdController} from './ads.js';
 import {createPlatformRuntime} from './platform.js';
 import {AttributionService} from './attribution.js';
 import {PlaytestLog} from './telemetry.js';
-import { createGameHaptics, initGameShell, createRewardedSkip, addGameThemeSetting, renderCampaignPicker, bindCampaignPicker, campaignUnlocked, finishGameSplash, readGameSave, writeGameSave } from './game-shell.js';
+import { settingsControlIcon, createGameHaptics, initGameShell, createRewardedSkip, addGameThemeSetting, renderCampaignPicker, bindCampaignPicker, campaignUnlocked, finishGameSplash, readGameSave, writeGameSave } from './game-shell.js';
 import { MAZE_LEVELS } from './campaign.js';
 import { WORLDS } from './maze-generator.js';
 import { createMarble, isMarblePinned, MAX_HEALTH, MAZE_STEP, stepMaze } from './maze-engine.js';
@@ -62,18 +62,12 @@ let motionNotice = '';
 let gamepadInfo = detectGamepadInfo();
 let prevPadActions = {confirm: false, cancel: false, recenter: false, restart: false};
 const cue = byId('maze-cue');
-const rotateTip = byId('maze-rotate-tip');
 const recenterPrompt = byId('maze-recenter');
-const portrait = matchMedia('(orientation: portrait)');
-const landscapeTipKey = `${progressKey}-landscape-tip`;
 const joystickKey = `${progressKey}-joystick`;
 let cueTimer;
-let rotateTimer;
 let exitContact = false;
 let pinnedFor = 0;
 let lastRecenter = -Infinity;
-let sawLandscapeTip = false;
-try { sawLandscapeTip = localStorage.getItem(landscapeTipKey) === '1'; } catch {}
 let joystickEnabled = true;
 try { joystickEnabled = localStorage.getItem(joystickKey) !== 'off'; } catch {}
 let remainder = 0;
@@ -90,22 +84,8 @@ function showCue(text = '', duration = 3000) {
   cue.textContent = text;
   cue.hidden = !text;
   if (text) {
-    dismissRotateTip();
     cueTimer = setTimeout(() => showCue(), duration);
   }
-}
-
-function dismissRotateTip() {
-  clearTimeout(rotateTimer);
-  rotateTip.hidden = true;
-}
-
-function suggestLandscape() {
-  if (atHome || sawLandscapeTip || !mobileDevice || !portrait.matches || levelIndex < 5 || !cue.hidden || level.maze.width / level.maze.height < 1.4) return;
-  sawLandscapeTip = true;
-  try { localStorage.setItem(landscapeTipKey, '1'); } catch {}
-  rotateTip.hidden = false;
-  rotateTimer = setTimeout(dismissRotateTip, 6500);
 }
 
 function checkExitCue() {
@@ -185,7 +165,6 @@ function loadMaze(index, {restore = false} = {}) {
       takenKeys: [...checkpointKeys], takenHearts: marble.takenHearts.map((_, index) => saved.hearts?.[index] === true)});
   } else writeGameSave(mazeAttemptKey, null);
   exitContact = false;
-  dismissRotateTip();
   clearInput();
   const panel = byId('maze-play');
   panel.classList.toggle('tutorial-lane', index === 0);
@@ -212,11 +191,9 @@ function setHome(home) {
   byId('maze-stage').hidden = home;
   updateJoystick();
   (home ? byId('home-play') : board).focus({preventScroll: true});
-  if (home) dismissRotateTip();
-  else {
+  if (!home) {
     if (levelIndex === 0 && motionControl) showCue(mobileDevice ? 'Tilt your phone toward the green exit.' : 'Tilt your controller toward the green exit.', 5200);
     else if (level.cue) showCue(level.cue, 5200);
-    suggestLandscape();
   }
 }
 
@@ -335,6 +312,7 @@ function recenterMotion() {
 function showSettings() {
   motionNotice = '';
   openView('settings');
+  byId('sound-label').innerHTML = settingsControlIcon('sound') + '<span>Sound</span>';
   gameHaptics.addSetting(modal.querySelector('.settings-toggles'));
   addGameThemeSetting(modal.querySelector('.settings-toggles'));
   byId('sound-switch').onclick = toggleSound;
@@ -486,7 +464,6 @@ function frame(now) {
   const pinned = usingMotion && now - lastRecenter >= 8000 && isMarblePinned(level.maze, marble, tilt);
   pinnedFor = pinned ? Math.min(2.5, pinnedFor + elapsed) : Math.max(0, pinnedFor - 5 * elapsed);
   if (pinnedFor >= 2.5 && cue.hidden) {
-    dismissRotateTip();
     recenterPrompt.hidden = false;
   } else if (!pinnedFor || !usingMotion || !cue.hidden) recenterPrompt.hidden = true;
   const tile = level.maze.rows[Math.floor(marble.y)]?.[Math.floor(marble.x)] ?? '.';
@@ -570,11 +547,7 @@ window.addEventListener('gamepaddisconnected', () => {
   updateSettings();
 });
 document.addEventListener('visibilitychange', clearInput);
-portrait.addEventListener('change', () => {
-  clearInput();
-  dismissRotateTip();
-});
-rotateTip.onclick = dismissRotateTip;
+window.addEventListener('resize', clearInput);
 recenterPrompt.onclick = () => {
   recenterMotion();
   board.focus({preventScroll: true});
