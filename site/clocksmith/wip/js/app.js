@@ -462,7 +462,7 @@ function closeClockDialog() {
 
 function showClockLevels(page, focusPage = false) {
   const current = clockRound?.level.id ?? clockResumeLevel();
-  openClockDialog('levels', renderCampaignPicker({page, unlocked: clockUnlocked(), current, titleId: 'clock-dialog-title', level(number) {
+  openClockDialog('levels', renderCampaignPicker({page, total: CLOCK_LEVELS.length, unlocked: clockUnlocked(), current, titleId: 'clock-dialog-title', level(number) {
     const stars = clockProgress.completed[number];
     return {difficulty: CLOCK_LEVELS[number - 1].difficulty, completed: Boolean(stars),
       detail: stars ? ', '+stars+' of 3 stars' : '', result: stars ? clockStarsMarkup(stars) : ''};
