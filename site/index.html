@@ -6,7 +6,20 @@
   <meta name="robots" content="noindex, nofollow">
   <title>Bluhook — Staging Library</title>
   <style>
+    @font-face {
+      font-family: 'DM Sans';
+      src: url('./assets/dm-sans-400.ttf') format('truetype');
+      font-weight: 400;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: 'Bricolage Grotesque';
+      src: url('./assets/bricolage-grotesque-800.ttf') format('truetype');
+      font-weight: 800;
+      font-display: swap;
+    }
     :root {
+      --display-font: 'Bricolage Grotesque', 'DM Sans', system-ui, sans-serif;
       --bg: #fff9ed;
       --card: #fffdf7;
       --ink: #160b83;
@@ -17,16 +30,17 @@
       --border: #d7ccdf;
     }
     * { box-sizing: border-box; }
-    body { margin: 0; background: var(--bg); color: var(--ink); font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; }
+    body { margin: 0; background: var(--bg); color: var(--ink); font-family: 'DM Sans', system-ui, sans-serif; }
     .wrap { max-width: 1080px; margin: 0 auto; padding: 28px 20px 56px; }
     header {
       display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 14px;
       padding-bottom: 18px; border-bottom: 2px solid var(--border); margin-bottom: 22px;
     }
     h1 { margin: 0; font-size: 26px; letter-spacing: -0.4px; }
+    h1, .title, .wip-link, .monogram { font-family: var(--display-font); font-weight: 800; }
     .sub { margin: 4px 0 0; font-size: 13px; color: var(--muted); }
     .search {
-      padding: 9px 13px; width: min(280px, 100%); font-size: 14px; color: var(--ink);
+      padding: 9px 13px; width: min(280px, 100%); font-family: inherit; font-size: 14px; color: var(--ink);
       background: var(--card); border: 2px solid var(--ink); border-radius: 11px; outline: none;
     }
     .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 18px; }
@@ -42,14 +56,14 @@
       display: grid; place-items: center; overflow: hidden; position: relative;
     }
     .thumb-wrap img { width: 100%; height: 100%; object-fit: cover; display: block; }
-    .thumb-wrap img.icon-thumb { width: 64px; height: 64px; object-fit: contain; }
-    .monogram { font-size: 40px; font-weight: 800; color: var(--ink); opacity: .75; }
+    .thumb-wrap img.icon-thumb { width: 88px; height: 88px; object-fit: contain; }
+    .monogram { font-size: 40px; color: var(--ink); opacity: .75; }
     .body { padding: 12px 14px; display: flex; flex-direction: column; gap: 6px; }
     .row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-    .title { margin: 0; font-size: 16px; font-weight: 800; }
+    .title { margin: 0; font-size: 16px; }
     .meta { font-size: 11.5px; color: var(--muted); }
     .wip-link {
-      font-size: 11px; font-weight: 800; text-decoration: none; color: var(--ink);
+      font-size: 11px; text-decoration: none; color: var(--ink);
       background: var(--yellow); border: 1.5px solid var(--ink); border-radius: 999px;
       padding: 2px 9px; white-space: nowrap;
     }
@@ -98,9 +112,11 @@
         thumbLink.className = 'thumb-wrap';
         if (g.thumbnail) {
           const img = document.createElement('img');
-          img.src = g.thumbnail;
+          const thumbnail = new URL(g.thumbnail, document.baseURI);
+          if (g.updatedAt) thumbnail.searchParams.set('v', g.updatedAt);
+          img.src = thumbnail.href;
           img.alt = g.title;
-          if (g.thumbnail.endsWith('.svg')) img.className = 'icon-thumb';
+          if (thumbnail.pathname.endsWith('.svg')) img.className = 'icon-thumb';
           thumbLink.append(img);
         } else {
           const mono = document.createElement('span');

@@ -73,6 +73,7 @@ export class AdsController {
     this.seenWins = new Set();
     this.rewards = new Map();
     this.busy = false;
+    this.adsRemoved = false;
     this.banner = null;
 
     if (this.attribution?.subscribe) {
@@ -86,6 +87,11 @@ export class AdsController {
 
   setProvider(provider) {
     this.provider = provider;
+  }
+
+  setAdsRemoved(removed) {
+    this.adsRemoved = Boolean(removed);
+    if (this.adsRemoved) this.hideBanner();
   }
 
   isSegmented() {
@@ -134,7 +140,7 @@ export class AdsController {
   }
 
   interstitialAllowed(context) {
-    if (this.busy || context.custom || context.visible === false || context.transition !== 'level_complete') return false;
+    if (this.adsRemoved || this.busy || context.custom || context.visible === false || context.transition !== 'level_complete') return false;
     if (!this.ready('interstitial', 'level_complete')) return false;
 
     if (this.isSegmented()) {
@@ -156,7 +162,7 @@ export class AdsController {
 
   bannerAllowed(context) {
     const screens = this.policy.bannerScreens ?? ['levels', 'results'];
-    if (this.busy || context.custom || !screens.includes(context.screen)) return false;
+    if (this.adsRemoved || this.busy || context.custom || !screens.includes(context.screen)) return false;
     if (this.isSegmented()) {
       const allowedForSegment = this.isOrganic(context)
         ? Boolean(this.policy.bannerForOrganic)
@@ -249,7 +255,7 @@ export class AdsController {
 
 export function createGameAdController(platform, options = {}) {
   const {onEvent, ...hooks} = options;
-  return new AdsController({
+  const controller = new AdsController({
     provider: platform.adProvider,
     policy: platform.adPolicy,
     ...hooks,
@@ -261,4 +267,11 @@ export function createGameAdController(platform, options = {}) {
         'RewardedVideo', detail.placement, detail.network ?? 'unknown');
     }
   });
+  if (platform.adapter?.isAdsRemoved?.()) {
+    controller.setAdsRemoved(true);
+  }
+  platform.adapter?.onEntitlementsChanged?.(({adsRemoved}) => {
+    controller.setAdsRemoved(Boolean(adsRemoved));
+  });
+  return controller;
 }

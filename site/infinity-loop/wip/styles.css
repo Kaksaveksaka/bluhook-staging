@@ -638,6 +638,7 @@ dialog {
   color: var(--ui-ink);
   width: calc(var(--frame) * 0.845);
   max-width: calc(var(--frame) * 0.845);
+  height: fit-content;
   max-height: 88dvh;
   overflow: visible;
   user-select: none;
@@ -719,16 +720,16 @@ body[data-theme="zen-dark"] dialog::backdrop {
   -webkit-text-stroke: calc(var(--frame) * 0.0115) #160b83;
   paint-order: stroke fill;
   text-shadow: 0 calc(var(--frame) * 0.0065) 0 #160b83, 0 calc(var(--frame) * 0.012) 0 var(--shadow-soft);
-  margin-bottom: calc(var(--frame) * 0.03);
+  margin-bottom: calc(var(--frame) * 0.022);
 }
 
 .modal-subtitle {
   text-align: center;
   font-family: var(--display);
   font-weight: 800;
-  font-size: calc(var(--frame) * 0.046);
+  font-size: calc(var(--frame) * 0.044);
   color: var(--muted);
-  margin: 0 0 calc(var(--frame) * 0.05);
+  margin: 0 0 calc(var(--frame) * 0.032);
 }
 .modal-caption {
   text-align: center;
@@ -737,7 +738,7 @@ body[data-theme="zen-dark"] dialog::backdrop {
   font-weight: 600;
   line-height: 1.45;
   color: var(--muted);
-  margin: 0 0 calc(var(--frame) * 0.048);
+  margin: 0 0 calc(var(--frame) * 0.042);
 }
 
 .win-infinity-badge {
@@ -745,14 +746,14 @@ body[data-theme="zen-dark"] dialog::backdrop {
   align-items: center;
   justify-content: center;
   gap: calc(var(--frame) * 0.022);
-  padding: calc(var(--frame) * 0.016) calc(var(--frame) * 0.042);
-  margin: 0 auto calc(var(--frame) * 0.045);
+  padding: calc(var(--frame) * 0.014) calc(var(--frame) * 0.038);
+  margin: 0 auto calc(var(--frame) * 0.024);
   background: var(--surface);
   border: calc(var(--frame) * 0.006) solid var(--ui-ink);
   border-radius: 999px;
   font-family: var(--display);
   font-weight: 800;
-  font-size: calc(var(--frame) * 0.038);
+  font-size: calc(var(--frame) * 0.036);
   color: var(--loop-closed);
   box-shadow: 0 calc(var(--frame) * 0.006) 0 var(--ui-ink);
 }
@@ -1413,3 +1414,18 @@ body[data-theme="zen-dark"] .level-option.locked {
   transition-duration: .01ms !important;
 }
 .reduced-motion .settings-button:hover svg { transform: none; }
+@media (pointer: coarse), (max-width: 768px) {
+  .board-message {
+    top: 12px;
+    bottom: auto;
+    transform: translate(-50%, -8px);
+    white-space: normal;
+    text-align: center;
+    width: max-content;
+    max-width: 92%;
+    z-index: 8;
+  }
+  .board-message.visible {
+    transform: translate(-50%, 0);
+  }
+}

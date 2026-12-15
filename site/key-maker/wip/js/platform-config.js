@@ -7,6 +7,13 @@ export const PLATFORM_CONFIG = Object.freeze({
   "attribution": {
     "storagePrefix": "bluhook-key-maker"
   },
+  "analytics": {
+    "gameAnalytics": {
+      "enabled": false,
+      "gameKey": "",
+      "secretKey": ""
+    }
+  },
   "versionName": "1.0.0",
   "versionCode": 1
 });

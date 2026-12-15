@@ -1,7 +1,8 @@
 import { gearStages, gearRadius, pulleyStage } from './gear-engine.js';
 
-const CLOCK_INK = '#261285';
-const CLOCK_PAPER = '#fff9ed';
+const CLOCK_INK = 'var(--clock-hardware-stroke, #261285)';
+const CLOCK_PAPER = 'var(--clock-plate, #fff9ed)';
+const CLOCK_PACE_INK = 'var(--clock-pace-ink, #51268b)';
 const CLOCK_MINT = '#79e9ab';
 const clockTAU = 2 * Math.PI;
 const svgNS = 'http://www.w3.org/2000/svg';
@@ -224,7 +225,7 @@ function drawClockBelts(level, motion, placement) {
     }).join('');
     const powered = first && second && motion[a]?.powered && motion[b]?.powered;
     belts[Number(Boolean(rims?.includes(1)))].push(`<g role="img" aria-label="${crossed ? 'Crossed belt reverses direction' : 'Straight belt keeps the same direction'}" pointer-events="none">
-      <path d="${belt}" fill="none" stroke="#fff9ed" stroke-width="6"/>
+      <path d="${belt}" fill="none" stroke="${CLOCK_PAPER}" stroke-width="6"/>
       <path class="${powered ? 'clock-belt-moving' : ''}" d="${belt}" fill="none" stroke="${crossed ? '#a0398a' : powered ? '#258e71' : '#6655a1'}" stroke-width="3.1" stroke-dasharray="5 2"/>
     </g>`);
   }
@@ -326,7 +327,7 @@ export class ClockArt {
         const turning = output?.powered && !['jam','collision','clutch'].includes(result.reason);
         const directionGood = turning && output.directionMatches;
         const good = directionGood && output.paceMatches;
-        const paceColor = turning ? (output.paceMatches ? '#178b67' : '#9c1b4d') : '#51268b';
+        const paceColor = turning ? (output.paceMatches ? '#178b67' : '#9c1b4d') : CLOCK_PACE_INK;
         const relation = speedLabel?.relation;
         const pace = relation ? `<text y="${radius + 17}" text-anchor="middle" fill="${paceColor}" font-size="9" font-weight="800"
           stroke="${CLOCK_PAPER}" stroke-width="2.3" stroke-linejoin="round" paint-order="stroke" data-speed-relation="${speedLabel.letter}">${relation}</text>` : '';

@@ -469,16 +469,16 @@ button svg {
 .grid-layer { opacity: 1; transition: opacity .45s ease .15s; }
 .guide-layer { opacity: 1; transition: opacity .45s ease .15s; }
 .grid-dot {
-  fill: #d6c9e9;
+  fill: var(--grid-dot, #d6c9e9);
   transform-box: fill-box;
   transform-origin: center;
 }
 .effects, .juice-burst { pointer-events: none; }
 .arrow-piece { cursor: pointer; outline: none; transition: filter .12s; }
 .arrow-hit { fill: none; stroke: transparent; stroke-width: 28; stroke-linecap: round; stroke-linejoin: round; pointer-events: stroke; }
-.arrow-outline { fill: none; stroke: var(--ink); stroke-width: 9; stroke-linecap: round; stroke-linejoin: round; pointer-events: none; }
+.arrow-outline { fill: none; stroke: var(--art-ink, #160b83); stroke-width: 9; stroke-linecap: round; stroke-linejoin: round; pointer-events: none; }
 .arrow-color { fill: none; stroke-width: 5.5; stroke-linecap: round; stroke-linejoin: round; pointer-events: none; }
-.arrow-head { stroke: var(--ink); stroke-width: 1.5; stroke-linejoin: round; pointer-events: none; }
+.arrow-head { stroke: var(--art-ink, #160b83); stroke-width: 1.5; stroke-linejoin: round; pointer-events: none; }
 .arrow-piece:focus-visible .arrow-outline, .arrow-piece:hover .arrow-outline { stroke: #5851b0; stroke-width: 11; }
 .arrow-piece:focus-visible .arrow-head, .arrow-piece:hover .arrow-head { stroke: #5851b0; stroke-width: 2.5; }
 .arrow-piece.pressed .arrow-outline { stroke-width: 12; stroke: #5949b9; }
@@ -496,21 +496,22 @@ button svg {
 .zipper-piece path { fill: none; stroke-linejoin: round; pointer-events: none; }
 .zip-bridges { pointer-events: none; }
 .zip-bridges path { stroke-linecap: round; }
-.zip-bridge-rim { stroke: color-mix(in srgb, var(--tape) 56%, var(--ink)); transform: translate(1.3px,2.4px); }
+.zip-bridge-rim { stroke: color-mix(in srgb, var(--tape) 56%, var(--art-ink, #160b83)); transform: translate(1.3px,2.4px); }
 .zip-shadow, .zip-hint-track, .zip-edge, .zip-color { stroke-linecap: round; }
 .zip-shadow { stroke: #160b8340; transform: translateY(2px); }
+body[data-theme="zen-dark"] .zip-shadow { stroke: #050714a0; }
 .zip-hint-track { stroke: var(--zip-hint-color, none); stroke-width: 20; }
 .zip-split .zip-hint-track { stroke-width: 13; }
 .zipper-piece.hinted { --zip-hint-color: #ebb447; }
-.zipper-piece .zip-edge { stroke: var(--ink); pointer-events: stroke; }
+.zipper-piece .zip-edge { stroke: var(--art-ink, #160b83); pointer-events: stroke; }
 .zip-color { stroke: var(--tape); stroke-width: 11.5; }
 .zip-split .zip-color { stroke-width: 4.8; }
-.zip-tooth-bed { stroke: var(--ink); stroke-width: 6; stroke-dasharray: 2.15 2.45; }
+.zip-tooth-bed { stroke: var(--art-ink, #160b83); stroke-width: 6; stroke-dasharray: 2.15 2.45; }
 .zip-teeth { stroke: #fff5df; stroke-width: 3.8; stroke-dasharray: 1.4 3.2; }
 .zip-split .zip-tooth-bed { stroke-width: 3.2; }
 .zip-split .zip-teeth { stroke-width: 2.1; }
 .zip-tab { cursor: grab; }
-.zip-tab .zip-grip, .zip-slider { fill: #ffe454; fill-rule: evenodd; stroke: var(--ink); stroke-width: 1.7; pointer-events: none; }
+.zip-tab .zip-grip, .zip-slider { fill: #ffe454; fill-rule: evenodd; stroke: var(--art-ink, #160b83); stroke-width: 1.7; pointer-events: none; }
 .zip-slider { fill: #fff1b0; }
 .zip-hit { fill: transparent; pointer-events: all; }
 .zipper-piece.held .zip-tab, .zipper-piece.held .zip-hit { cursor: grabbing; }
@@ -523,7 +524,7 @@ button svg {
 .zipper-piece.escaping, .zipper-piece.escaping .zip-edge, .zipper-piece.escaping .zip-hit { pointer-events: none; }
 .reduced-motion .zipper-piece.hinted .zip-grip { animation: none; }
 .guide-line, .guide-outline { stroke-dasharray: 6 10; stroke-linecap: round; pointer-events: none; }
-.guide-outline { stroke: var(--ink); stroke-width: 6; opacity: .35; }
+.guide-outline { stroke: var(--art-ink, #160b83); stroke-width: 6; opacity: .35; }
 .guide-line { stroke-width: 4.2; opacity: .8; }
 
 .board-message {
@@ -587,6 +588,7 @@ dialog {
   color: var(--ui-ink);
   width: calc(var(--frame) * 0.845);
   max-width: calc(var(--frame) * 0.845);
+  height: fit-content;
   max-height: 88dvh;
   overflow: visible;
   user-select: none;
@@ -1456,3 +1458,18 @@ dialog::backdrop {
   transition-duration: .01ms !important;
 }
 .reduced-motion .settings-button:hover svg { transform: none; }
+@media (pointer: coarse), (max-width: 768px) {
+  .board-message {
+    top: 12px;
+    bottom: auto;
+    transform: translate(-50%, -8px);
+    white-space: normal;
+    text-align: center;
+    width: max-content;
+    max-width: 92%;
+    z-index: 8;
+  }
+  .board-message.visible {
+    transform: translate(-50%, 0);
+  }
+}

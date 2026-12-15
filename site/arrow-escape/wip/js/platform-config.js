@@ -2,7 +2,7 @@
 export const PLATFORM_CONFIG = Object.freeze({
   "id": "web",
   "target": "web",
-  "displayName": "Arrow Escape (Web)",
+  "displayName": "Arrow Puzzle (Web)",
   "sdk": "none",
   "playgama": {
     "enabled": false,
@@ -35,7 +35,8 @@ export const PLATFORM_CONFIG = Object.freeze({
   },
   "attribution": {
     "mmp": "none",
-    "defaultSegment": "organic"
+    "defaultSegment": "organic",
+    "storagePrefix": "bluhook-arrow-escape"
   },
   "versionName": "1.0.0",
   "versionCode": 1

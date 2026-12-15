@@ -31,13 +31,19 @@ const neutralTilt = {x: 0, y: 0};
 const keys = new Set();
 const mazeLog = new PlaytestLog(undefined, PLATFORM_CONFIG.attribution.storagePrefix + '-playtest-v1');
 const mazeAttribution = new AttributionService(PLATFORM_CONFIG.attribution);
-const mazePlatform = createPlatformRuntime({config: PLATFORM_CONFIG, attribution: mazeAttribution});
+const mazePlatform = createPlatformRuntime({
+  config: PLATFORM_CONFIG,
+  attribution: mazeAttribution,
+  onAudioSuspend: () => mazeAudio.setEnabled(false),
+  onAudioResume: () => mazeAudio.setEnabled(progress.sound && !mazeAds.busy && !mazePlatform.adapter?.isAudioMuted?.())
+});
 const gameHaptics = createGameHaptics(mazePlatform.adapter, progress, () => saveProgress(progress, undefined, progressKey));
 const mazeAds = createGameAdController(mazePlatform, {attribution: mazeAttribution, onEvent: (type, detail) => mazeLog.record(type, detail),
   onPause: () => { clearInput(); mazeAudio.setEnabled(false); },
-  onResume: () => mazeAudio.setEnabled(progress.sound)});
+  onResume: () => mazeAudio.setEnabled(progress.sound && !mazePlatform.adapter?.isAudioMuted?.())});
 const mazePlayServices = createPlayServicesSync(mazePlatform, {
   ads: mazeAds,
+  cloudKey: progressKey,
   readLocal: () => progress,
   applyMerged: merged => {
     Object.assign(progress.completed, merged.completed ?? {});
@@ -273,7 +279,7 @@ function updateSettings() {
 
 function toggleSound() {
   progress.sound = !progress.sound;
-  mazeAudio.setEnabled(progress.sound);
+  mazeAudio.setEnabled(progress.sound && !mazePlatform.adapter?.isAudioMuted?.());
   soundReady();
   updateSettings();
   saveProgress(progress, undefined, progressKey);

@@ -343,7 +343,7 @@ export class CableLinkView extends PaperGameBoard {
         if(this.relayCue===relay&&!passed)tag.append(el('circle',{cx:x,cy:y,r:17,stroke:color,class:'relay-cue'}));
         tag.append(
           el('rect',{x:x-9,y:y-9,width:18,height:18,rx:3,transform:`rotate(45 ${x} ${y})`,
-            fill:passed?fill:'#fff9ed',stroke:passed?'var(--ui-ink)':color,class:'relay-box'}),
+            ...(passed?{fill}:{}),stroke:passed?'var(--art-ink, #160b83)':color,class:passed?'relay-box':'relay-box unpassed'}),
           createSymbol(id,x,y,.75,passed?null:color)
         );
         nodes.push(tag);

@@ -1,6 +1,55 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 80 80">
-<rect x="4" y="4" width="72" height="72" rx="22" fill="#ffe560" stroke="#241183" stroke-width="5"/>
-<circle cx="40" cy="41" r="24" fill="#fff9ee" stroke="#241183" stroke-width="4"/>
-<path d="M40 24v17l13 8" fill="none" stroke="#ed4d86" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>
-<circle cx="40" cy="41" r="3" fill="#241183"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">
+  <defs>
+    <clipPath id="badgeClip">
+      <rect x="50" y="50" width="924" height="924" rx="204"/>
+    </clipPath>
+    
+  </defs>
+  <rect x="46" y="46" width="932" height="932" rx="206" fill="#fff9ed"/>
+  <g clip-path="url(#badgeClip)">
+    
+  <g transform="translate(512 512) scale(1.07) translate(-512 -512)">
+    <!-- Watch strap lugs & crown -->
+    <rect x="404" y="106" width="216" height="88" rx="30" fill="#ff6c92" stroke="#261285" stroke-width="14"/>
+    <rect x="404" y="830" width="216" height="88" rx="30" fill="#ff6c92" stroke="#261285" stroke-width="14"/>
+    <rect x="780" y="458" width="42" height="108" rx="18" fill="#ff6c92" stroke="#261285" stroke-width="14"/>
+
+    <!-- Watch bezel & inner plate -->
+    <rect x="228" y="166" width="568" height="692" rx="128" fill="#ff6c92" stroke="#261285" stroke-width="15"/>
+    <rect x="266" y="204" width="492" height="616" rx="96" fill="#f5eedf" stroke="#261285" stroke-width="10"/>
+
+    <!-- Subtle dial ring, corner screws, hour markers -->
+    <ellipse cx="512" cy="512" rx="194" ry="222" fill="none" stroke="#d4c5ad" stroke-width="4"/>
+    <g transform="translate(324,268)"><circle r="13.5" fill="#ece0c7" stroke="#b8a98e" stroke-width="4.5"/><line x1="-6" y1="6" x2="6" y2="-6" stroke="#b8a98e" stroke-width="4" stroke-linecap="round"/></g><g transform="translate(700,268)"><circle r="13.5" fill="#ece0c7" stroke="#b8a98e" stroke-width="4.5"/><line x1="-6" y1="6" x2="6" y2="-6" stroke="#b8a98e" stroke-width="4" stroke-linecap="round"/></g><g transform="translate(324,756)"><circle r="13.5" fill="#ece0c7" stroke="#b8a98e" stroke-width="4.5"/><line x1="-6" y1="6" x2="6" y2="-6" stroke="#b8a98e" stroke-width="4" stroke-linecap="round"/></g><g transform="translate(700,756)"><circle r="13.5" fill="#ece0c7" stroke="#b8a98e" stroke-width="4.5"/><line x1="-6" y1="6" x2="6" y2="-6" stroke="#b8a98e" stroke-width="4" stroke-linecap="round"/></g>
+    <circle cx="706.0" cy="371.0" r="6.5" fill="#261285"/><circle cx="736.0" cy="512.0" r="10.5" fill="#261285"/><circle cx="706.0" cy="653.0" r="6.5" fill="#261285"/><circle cx="624.0" cy="756.2" r="6.5" fill="#261285"/><circle cx="512.0" cy="794.0" r="10.5" fill="#261285"/><circle cx="400.0" cy="756.2" r="6.5" fill="#261285"/><circle cx="318.0" cy="653.0" r="6.5" fill="#261285"/><circle cx="288.0" cy="512.0" r="10.5" fill="#261285"/><circle cx="318.0" cy="371.0" r="6.5" fill="#261285"/>
+
+    <!-- Top Mint Drive Gear -->
+    <path d="M605.47,315.63L607.04,320.96L621.91,320.34L624.45,336.44L610.12,340.45L610.28,346.00L610.12,351.55L624.45,355.56L621.91,371.66L607.04,371.04L605.47,376.37L603.60,381.60L616.00,389.84L608.60,404.36L594.65,399.18L591.51,403.77L588.12,408.17L597.36,419.83L585.83,431.36L574.17,422.12L569.77,425.51L565.18,428.65L570.36,442.60L555.84,450.00L547.60,437.60L542.37,439.47L537.04,441.04L537.66,455.91L521.56,458.45L517.55,444.12L512.00,444.28L506.45,444.12L502.44,458.45L486.34,455.91L486.96,441.04L481.63,439.47L476.40,437.60L468.16,450.00L453.64,442.60L458.82,428.65L454.23,425.51L449.83,422.12L438.17,431.36L426.64,419.83L435.88,408.17L432.49,403.77L429.35,399.18L415.40,404.36L408.00,389.84L420.40,381.60L418.53,376.37L416.96,371.04L402.09,371.66L399.55,355.56L413.88,351.55L413.72,346.00L413.88,340.45L399.55,336.44L402.09,320.34L416.96,320.96L418.53,315.63L420.40,310.40L408.00,302.16L415.40,287.64L429.35,292.82L432.49,288.23L435.88,283.83L426.64,272.17L438.17,260.64L449.83,269.88L454.23,266.49L458.82,263.35L453.64,249.40L468.16,242.00L476.40,254.40L481.63,252.53L486.96,250.96L486.34,236.09L502.44,233.55L506.45,247.88L512.00,247.72L517.55,247.88L521.56,233.55L537.66,236.09L537.04,250.96L542.37,252.53L547.60,254.40L555.84,242.00L570.36,249.40L565.18,263.35L569.77,266.49L574.17,269.88L585.83,260.64L597.36,272.17L588.12,283.83L591.51,288.23L594.65,292.82L608.60,287.64L616.00,302.16L603.60,310.40Z" fill="#79e9ab" stroke="#261285" stroke-width="8.5" stroke-linejoin="round"/>
+    <circle cx="512" cy="346" r="74" fill="#fff9ed" fill-opacity="0.22" stroke="#fff9ed" stroke-opacity="0.7" stroke-width="8"/>
+    <circle cx="512" cy="346" r="35" fill="#fff9ed" stroke="#261285" stroke-width="7"/>
+    <path d="M517 324 L499 348 H512 L507 369 L526 344 H513 Z" fill="#261285"/>
+
+    <!-- Middle-left Lavender Gear -->
+    <path d="M488.60,536.00L488.36,541.14L496.07,544.83L492.18,559.39L483.64,558.73L481.28,563.30L478.51,567.63L483.34,574.69L472.69,585.34L465.63,580.51L461.30,583.28L456.73,585.64L457.39,594.18L442.83,598.07L439.14,590.36L434.00,590.60L428.86,590.36L425.17,598.07L410.61,594.18L411.27,585.64L406.70,583.28L402.37,580.51L395.31,585.34L384.66,574.69L389.49,567.63L386.72,563.30L384.36,558.73L375.82,559.39L371.93,544.83L379.64,541.14L379.40,536.00L379.64,530.86L371.93,527.17L375.82,512.61L384.36,513.27L386.72,508.70L389.49,504.37L384.66,497.31L395.31,486.66L402.37,491.49L406.70,488.72L411.27,486.36L410.61,477.82L425.17,473.93L428.86,481.64L434.00,481.40L439.14,481.64L442.83,473.93L457.39,477.82L456.73,486.36L461.30,488.72L465.63,491.49L472.69,486.66L483.34,497.31L478.51,504.37L481.28,508.70L483.64,513.27L492.18,512.61L496.07,527.17L488.36,530.86Z" fill="#a491f4" stroke="#6c56b8" stroke-width="6.5" stroke-linejoin="round"/>
+    <circle cx="434" cy="536" r="34" fill="#fff9ed" fill-opacity="0.18" stroke="#fff9ed" stroke-opacity="0.55" stroke-width="5"/>
+    <circle cx="434" cy="536" r="23" fill="#fff9ed" stroke="#6c56b8" stroke-width="6"/>
+    <circle cx="434" cy="536" r="9.5" fill="#a491f4" stroke="#6c56b8" stroke-width="4"/>
+
+    <!-- Bottom Yellow Output Gear -->
+    <path d="M581.20,662.21L582.25,667.84L593.08,669.60L593.08,686.40L582.25,688.16L581.20,693.79L579.70,699.33L588.69,705.61L581.40,720.74L570.88,717.63L567.49,722.26L563.74,726.59L569.12,736.15L555.98,746.62L547.86,739.26L542.80,741.95L537.54,744.23L538.23,755.17L521.85,758.91L517.73,748.75L512.00,748.98L506.27,748.75L502.15,758.91L485.77,755.17L486.46,744.23L481.20,741.95L476.14,739.26L468.02,746.62L454.88,736.15L460.26,726.59L456.51,722.26L453.12,717.63L442.60,720.74L435.31,705.61L444.30,699.33L442.80,693.79L441.75,688.16L430.92,686.40L430.92,669.60L441.75,667.84L442.80,662.21L444.30,656.67L435.31,650.39L442.60,635.26L453.12,638.37L456.51,633.74L460.26,629.41L454.88,619.85L468.02,609.38L476.14,616.74L481.20,614.05L486.46,611.77L485.77,600.83L502.15,597.09L506.27,607.25L512.00,607.02L517.73,607.25L521.85,597.09L538.23,600.83L537.54,611.77L542.80,614.05L547.86,616.74L555.98,609.38L569.12,619.85L563.74,629.41L567.49,633.74L570.88,638.37L581.40,635.26L588.69,650.39L579.70,656.67Z" fill="#ffe06d" stroke="#261285" stroke-width="8" stroke-linejoin="round"/>
+    <circle cx="512" cy="678" r="53" fill="#fff9ed" fill-opacity="0.22" stroke="#fff9ed" stroke-opacity="0.7" stroke-width="6"/>
+    <circle cx="512" cy="678" r="39" fill="#fff9ed" stroke="#261285" stroke-width="6.5"/>
+    <!-- Power icon inside yellow gear -->
+    <path d="M497 664 A21 21 0 1 0 527 664" fill="none" stroke="#261285" stroke-width="7.2" stroke-linecap="round"/>
+    <line x1="512" y1="653" x2="512" y2="676" stroke="#261285" stroke-width="7.2" stroke-linecap="round"/>
+
+    <!-- Clock Hands -->
+    <line x1="512" y1="512" x2="404" y2="378" stroke="#261285" stroke-width="18" stroke-linecap="round"/>
+    <line x1="512" y1="512" x2="604" y2="436" stroke="#261285" stroke-width="24" stroke-linecap="round"/>
+    <line x1="472" y1="484" x2="668" y2="622" stroke="#eb477f" stroke-width="8" stroke-linecap="round"/>
+    <circle cx="512" cy="512" r="22" fill="#ffcd59" stroke="#261285" stroke-width="7"/>
+  </g>
+
+  </g>
+  <rect x="28" y="28" width="968" height="968" rx="228" fill="none" stroke="#ff2145" stroke-width="56"/>
 </svg>

@@ -1,4 +1,4 @@
-import { settingsControlIcon, createGameHaptics, initGameShell, createRewardedSkip, addGameThemeSetting, renderCampaignPicker, bindCampaignPicker, finishGameSplash } from './game-shell.js';
+import { settingsControlIcon, createGameHaptics, initGameShell, createRewardedSkip, createPeekBank, addGameThemeSetting, addGamePlayServiceSettings, createPlayServicesSync, renderCampaignPicker, bindCampaignPicker, finishGameSplash, writeGameSave } from './game-shell.js';
 import {PLATFORM_CONFIG} from './platform-config.js';
 import {createGameAdController} from './ads.js';
 import {createPlatformRuntime} from './platform.js';
@@ -24,8 +24,28 @@ const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
 const useRewardedPeek = PLATFORM_CONFIG.sdk !== 'none' && location.protocol !== 'file:';
 const keyLog = new PlaytestLog(undefined, PLATFORM_CONFIG.attribution.storagePrefix + '-playtest-v1');
 const keyAttribution = new AttributionService(PLATFORM_CONFIG.attribution);
-const platform = createPlatformRuntime({config: PLATFORM_CONFIG, attribution: keyAttribution});
-const peekAds = createGameAdController(platform, {attribution: keyAttribution, onEvent: (type, detail) => keyLog.record(type, detail)});
+const platform = createPlatformRuntime({
+  config: PLATFORM_CONFIG,
+  attribution: keyAttribution,
+  onAudioSuspend: () => { sound.enabled = false; sound.context?.suspend?.(); },
+  onAudioResume: () => { sound.enabled = progress.sound && !platform.adapter?.isAudioMuted?.(); if (sound.enabled) sound.context?.resume?.(); }
+});
+const peekAds = createGameAdController(platform, {attribution: keyAttribution, onEvent: (type, detail) => keyLog.record(type, detail),
+  onPause: () => { sound.enabled = false; sound.context?.suspend?.(); },
+  onResume: () => { sound.enabled = progress.sound && !platform.adapter?.isAudioMuted?.(); if (sound.enabled) sound.context?.resume?.(); }});
+const keyPlayServices = createPlayServicesSync(platform, {
+  ads: peekAds,
+  cloudKey: storageKey,
+  readLocal: () => progress,
+  applyMerged: merged => {
+    progress.completed = Math.max(progress.completed, merged.completed ?? 0);
+    progress.highestUnlocked = Math.max(progress.highestUnlocked, merged.highestUnlocked ?? 1);
+    Object.assign(progress.stars, merged.stars ?? {});
+    if (merged.freePeek === 0 || merged.freePeek === 1) progress.freePeek = merged.freePeek;
+    if (Number.isInteger(merged.adPeeks)) progress.adPeeks = Math.min(3, Math.max(0, merged.adPeeks));
+    saveProgress();
+  }
+});
 const keySkip = createRewardedSkip({key: storageKey+'-skip-streak', ads: peekAds, total: KEY_LEVEL_COUNT,
   onSkip(level) {
     progress.highestUnlocked = Math.max(progress.highestUnlocked, level + 1);
@@ -41,11 +61,23 @@ try { saved = JSON.parse(localStorage.getItem(storageKey) ?? '{}') ?? {}; } catc
 const progress = {
   completed: Number.isInteger(saved.completed) ? Math.min(KEY_LEVEL_COUNT, Math.max(0, saved.completed)) : 0,
   highestUnlocked: Number.isInteger(saved.highestUnlocked) ? Math.min(KEY_LEVEL_COUNT, Math.max(1, saved.highestUnlocked)) : 1,
+  freePeek: saved.freePeek === 0 ? 0 : 1,
+  adPeeks: Number.isInteger(saved.adPeeks) && saved.adPeeks >= 0 ? Math.min(3, saved.adPeeks) : 0,
   sound: saved.sound !== false,
   vibration: saved.vibration !== false,
   stars: Object.fromEntries(Object.entries(saved.stars ?? {}).filter(([level, count]) =>
     Number.isInteger(Number(level)) && Number(level) >= 1 && Number(level) <= KEY_LEVEL_COUNT && [1, 2, 3].includes(count))),
 };
+
+const peekBank = createPeekBank({
+  maxAdPeeks: 3,
+  read: () => ({freePeek: progress.freePeek, adPeeks: progress.adPeeks}),
+  write: next => {
+    progress.freePeek = next.freePeek;
+    progress.adPeeks = next.adPeeks;
+    saveProgress();
+  }
+});
 
 const gameHaptics = createGameHaptics(platform.adapter, progress, saveProgress);
 
@@ -66,7 +98,7 @@ const tierClass = difficulty => difficulty.toLowerCase().replace(' ', '-');
 const icon = artIcon;
 
 function saveProgress() {
-  try { localStorage.setItem(storageKey, JSON.stringify(progress)); } catch {}
+  writeGameSave(storageKey, progress);
 }
 
 function starRow(count) {
@@ -80,7 +112,7 @@ function badge(level) {
 }
 
 function updateSound() {
-  sound.enabled = progress.sound;
+  sound.enabled = progress.sound && !platform.adapter?.isAudioMuted?.();
   for (const button of document.querySelectorAll('.sound-button')) {
     button.setAttribute('aria-pressed', String(progress.sound));
     button.querySelector('use').setAttribute('href', progress.sound ? '#i-sound-hud' : '#i-muted');
@@ -245,14 +277,20 @@ function renderPhase() {
       startClock(preview);
       break;
     }
-    case 'reconstruct':
+    case 'reconstruct': {
       title.textContent = 'Rebuild the key';
       copy.textContent = multiple ? `${keyLabel} · Press ✓ to confirm.` : '↓ Deeper · ↑ Shallower · ✓ Confirm';
       renderDevice();
+      const peeks = peekBank.total();
+      const canAdPeek = !peeks && useRewardedPeek && peekAds.rewardAllowed('hint', keyAttemptContext());
+      const peekLabel = canAdPeek ? 'Ad' : String(peeks);
       footer.innerHTML = `${index > 0 ? `<button type="button" class="modal-btn previous-key" data-command="back-key" aria-label="Previous key">${icon('arrow-left')}</button>` : ''}
-        ${action('peek', 'Peek', useRewardedPeek ? 'video' : 'eye', 'modal-primary')}${action('confirm', 'Enter', 'check-pad', 'modal-green')}`;
-      footer.querySelector('[data-command="peek"]').disabled = !round.canPeek;
+        ${action('peek', 'Peek', canAdPeek ? 'video' : 'eye', 'modal-primary peek-button', `<span class="hint-count">${peekLabel}</span>`)}${action('confirm', 'Enter', 'check-pad', 'modal-green')}`;
+      const peekBtn = footer.querySelector('[data-command="peek"]');
+      peekBtn.disabled = !peeks && !canAdPeek;
+      peekBtn.setAttribute('aria-label', canAdPeek ? 'Watch an ad for 3 peeks' : `Peek, ${peeks} remaining`);
       break;
+    }
     case 'manufacture':
       title.textContent = 'Printing the key';
       copy.textContent = multiple ? keyLabel : '';
@@ -284,17 +322,28 @@ function renderPhase() {
       platform.analytics.trackProgression('Complete', level.number, {score: round.stars});
       progress.highestUnlocked = Math.max(progress.highestUnlocked, level.number + (next ? 1 : 0));
       progress.stars[level.number] = Math.max(progress.stars[level.number] ?? 0, round.stars);
+      peekBank.onLevelComplete();
       saveProgress();
-      title.textContent = next ? 'Unlocked!' : 'Campaign complete!';
-      copy.textContent = next ? `Level ${labelLevel(level.number)} complete` : `All ${KEY_LEVEL_COUNT} levels complete`;
-      if (!lockStage || !scene.contains(lockStage.sceneEl)) {
-        destroyLockStage();
-        lockStage = new LockStage(scene, {onSound: (cue, val) => sound.play(cue, val), reducedMotion: reducedMotion.matches});
-      }
-      lockStage.configure(round);
-      footer.innerHTML = `<div class="result-actions">${starRow(round.stars)}${round.stars < 3 ? '<p class="key-star-help">Use fewer peeks or retries for 3 stars.</p>' : ''}
-        ${next ? action('next-level', 'Next Level', 'arrow', 'modal-green', badge(next)) : action('levels', 'Levels', 'grid', 'modal-green')}<div class="modal-btn-row">${action('replay', 'Replay', 'restart')}${action('home', 'Home', 'home')}</div></div>`;
-      live.textContent = `${title.textContent} ${round.stars} of 3 stars.`;
+      keyPlayServices.onLevelWin({level: level.number, score: round.stars, completedCount: progress.completed, reviewKey: 'bluhook-key-maker-review-v1'});
+      footer.innerHTML = '';
+      const nextBadge = next && ['Hard', 'Very Hard'].includes(next.difficulty)
+        ? `<span id="next-level-difficulty" class="next-diff-badge" data-difficulty="${tierClass(next.difficulty)}">${icon('flame')}<span>${next.difficulty}</span></span>`
+        : '';
+      showModal(`
+        <div class="modal-center">
+          <h2 id="modal-title" class="modal-heading win">${next ? 'LEVEL<br>COMPLETE!' : 'CAMPAIGN<br>COMPLETE!'}</h2>
+          ${starRow(round.stars)}
+          <p class="modal-caption">${next ? `Level ${labelLevel(level.number)} complete` : `All ${KEY_LEVEL_COUNT} levels complete`}${round.stars < 3 ? ' · Fewer peeks or retries for 3 stars' : ''}</p>
+          <div class="modal-stack">
+            ${next ? `<button type="button" class="modal-green" id="next-level" data-command="next-level">${icon('arrow')}<span>Next Level</span>${nextBadge}</button>` : ''}
+            <button type="button" class="modal-btn" data-command="levels">${icon('grid', 'grid-icon')}<span>Levels</span></button>
+            <div class="modal-btn-row">
+              <button type="button" class="modal-btn" data-command="replay">${icon('restart')}<span>Replay</span></button>
+              <button type="button" class="modal-btn" data-command="home">${icon('home')}<span>Home</span></button>
+            </div>
+          </div>
+        </div>`, {closable: false});
+      live.textContent = `${next ? 'Level complete!' : 'Campaign complete!'} ${round.stars} of 3 stars.`;
       sound.play('open');
       void gameHaptics.pulse('medium');
       break;
@@ -323,10 +372,15 @@ function renderPhase() {
   }
 }
 
-function showModal(html, wide = false) {
+function showModal(html, options = false) {
+  const {wide = false, closable = true} = typeof options === 'boolean' ? {wide: options} : (options ?? {});
   modal.classList.toggle('modal-wide', wide);
+  const closeBtn = modal.querySelector('.modal-close');
+  if (closeBtn) closeBtn.hidden = !closable;
   keyById('modal-content').innerHTML = html;
   if (!modal.open) modal.showModal();
+  const card = modal.querySelector('.modal-card');
+  if (card) card.scrollTop = 0;
   syncClock();
 }
 
@@ -352,6 +406,7 @@ function showSettings() {
     <div class="modal-stack">${action('levels', 'Levels', 'grid')}${round ? action('restart', 'Restart', 'restart') + action('home', 'Home', 'home') : ''}${action('rules', 'How to Play', 'help')}${action('about', 'About & Credits', '')}</div>`);
   gameHaptics.addSetting(modal.querySelector('.settings-toggles'));
   addGameThemeSetting(modal.querySelector('.settings-toggles'));
+  addGamePlayServiceSettings(modal.querySelector('.modal-stack'), platform);
 }
 
 function showAbout() {
@@ -364,14 +419,27 @@ function showAbout() {
 }
 
 function revealPeek() {
-  if (round.peek()) {
+  if (round.peek(true)) {
     renderPhase();
     title.focus({preventScroll: true});
   }
 }
 
+function updatePeekButton() {
+  const peekBtn = footer.querySelector('[data-command="peek"]');
+  if (!peekBtn || round?.phase !== 'reconstruct') return;
+  const peeks = peekBank.total();
+  const canAdPeek = !peeks && useRewardedPeek && peekAds.rewardAllowed('hint', keyAttemptContext());
+  peekBtn.disabled = !peeks && !canAdPeek;
+  const badgeEl = peekBtn.querySelector('.hint-count');
+  if (badgeEl) badgeEl.textContent = canAdPeek ? 'Ad' : String(peeks);
+  const useEl = peekBtn.querySelector('use');
+  if (useEl) useEl.setAttribute('href', canAdPeek ? '#i-video' : '#i-eye');
+  peekBtn.setAttribute('aria-label', canAdPeek ? 'Watch an ad for 3 peeks' : `Peek, ${peeks} remaining`);
+}
+
 async function watchForPeek() {
-  if (!useRewardedPeek || !round?.canPeek || peekAds.busy) return;
+  if (!useRewardedPeek || round?.phase !== 'reconstruct' || peekBank.canPeek() || peekAds.busy) return;
   const context = {level: round.level.number, attempt: attemptId, visible: !document.hidden};
   if (!peekAds.rewardAllowed('hint', context)) {
     showModal(`<h2 id="modal-title" class="modal-heading">PEEK</h2><p class="modal-caption">No rewarded ad is ready. Try again in a moment.</p>${action('close', 'Back to key', 'arrow-left')}`);
@@ -380,18 +448,23 @@ async function watchForPeek() {
   const activeRound = round;
   showModal('<h2 id="modal-title" class="modal-heading">PEEK</h2><p class="modal-caption" role="status">Opening rewarded ad…</p>');
   const result = await peekAds.reward('hint', context, () => {
-    if (round !== activeRound) return;
-    closeModal();
-    revealPeek();
+    peekBank.grantAd();
   });
-  if (!result.rewarded && round === activeRound) {
-    const copy = result.shown && !result.error ? 'Finish the ad to reveal the key.' : 'The ad couldn’t play. Try again in a moment.';
-    showModal(`<h2 id="modal-title" class="modal-heading">PEEK</h2><p class="modal-caption">${copy}</p>${action('close', 'Back to key', 'arrow-left')}`);
+  if (result.rewarded) {
+    closeModal();
+    if (round === activeRound) {
+      updatePeekButton();
+      copy.textContent = '+3 Peeks added. Tap Peek when ready.';
+      live.textContent = '3 peeks added. Tap Peek when ready.';
+    }
+  } else if (round === activeRound) {
+    const copyText = result.shown && !result.error ? 'Finish the ad to get +3 peeks.' : 'The ad couldn’t play. Try again in a moment.';
+    showModal(`<h2 id="modal-title" class="modal-heading">PEEK</h2><p class="modal-caption">${copyText}</p>${action('close', 'Back to key', 'arrow-left')}`);
   }
 }
 
 function showRules() {
-  const rules = ['Study the key’s cuts before the preview ends. Later levels show several keys in order.', 'Use ← and → to select a cut. Press ↓ to cut deeper or ↑ to make it shallower. Press ✓ to confirm.', 'Every key must fit. You get one Peek per attempt. From Level 9, a first-try clear without a Peek earns three stars.'];
+  const rules = ['Study the key’s cuts before the preview ends. Later levels show several keys in order.', 'Use ← and → to select a cut. Press ↓ to cut deeper or ↑ to make it shallower. Press ✓ to confirm.', 'Every key must fit. You earn 1 Peek per level (max 1 free, or up to 4 after ads). From Level 6, a first-try clear without a Peek earns three stars.'];
   showModal(`<h2 id="modal-title" class="modal-heading">HOW TO PLAY</h2><ol class="instruction-list">${rules.map((rule, index) => `<li><span>${index + 1}</span><div><small>${rule}</small></div></li>`).join('')}</ol>${action('close', 'Got it', '', 'modal-primary')}`);
 }
 
@@ -419,6 +492,18 @@ function gameCommand(command) {
     case 'restart-confirm':
       if (round) startLevel(round.level.number, round.retries + 1, round.peeks);
       return;
+    case 'replay':
+      if (round?.phase === 'success') startLevel(round.level.number);
+      return;
+    case 'next-level':
+      if (round?.phase === 'success') {
+        const level = round.level.number;
+        closeModal();
+        void peekAds.betweenLevels({...keyAttemptContext(), transition:'level_complete'}).then(() => {
+          if (round?.level.number === level && round.phase === 'success') startLevel(level + 1);
+        });
+      }
+      return;
   }
   if (!round || modal.open || document.hidden) return;
   switch (command) {
@@ -438,30 +523,21 @@ function gameCommand(command) {
       if (round.back()) { sound.play('swipe'); renderPhase(); title.focus({preventScroll: true}); }
       break;
     case 'peek':
-      if (!round.canPeek) break;
-      if (useRewardedPeek) {
-        showModal(`<h2 id="modal-title" class="modal-heading">PEEK</h2><p class="modal-caption">Watch an ad to see this key again.</p>${action('peek-ad', 'Watch Ad', 'video', 'modal-primary')}`);
-      } else revealPeek();
+      if (round.phase !== 'reconstruct') break;
+      if (peekBank.canPeek()) {
+        if (peekBank.consume()) revealPeek();
+      } else if (useRewardedPeek && peekAds.rewardAllowed('hint', keyAttemptContext())) {
+        showModal(`<h2 id="modal-title" class="modal-heading">PEEK</h2><p class="modal-caption">Watch an ad to get +3 peeks.</p>${action('peek-ad', 'Get +3 Peeks', 'video', 'modal-primary')}`);
+      }
       break;
     case 'retry':
       if (round.phase === 'failure') startLevel(round.level.number, round.retries + 1, round.peeks);
-      break;
-    case 'replay':
-      if (round.phase === 'success') startLevel(round.level.number);
-      break;
-    case 'next-level':
-      if (round.phase === 'success') {
-        const level = round.level.number;
-        void peekAds.betweenLevels({...keyAttemptContext(), transition:'level_complete'}).then(() => {
-          if (round?.level.number === level && round.phase === 'success') startLevel(level + 1);
-        });
-      }
       break;
   }
 }
 
 modal.addEventListener('close', syncClock);
-modal.addEventListener('cancel', event => { if (peekAds.busy) event.preventDefault(); });
+modal.addEventListener('cancel', event => { if (peekAds.busy || round?.phase === 'success') event.preventDefault(); });
 document.addEventListener('visibilitychange', syncClock);
 document.addEventListener('pointerdown', event => {
   sound.wake();

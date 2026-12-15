@@ -1,5 +1,5 @@
 // AUTO-SYNCED from packages/core/paper-game.js — edit the source in packages/ and run "npm run sync".
-import { gameHapticsSupported, settingsControlIcon, initGameShell, addGameThemeSetting, renderCampaignPicker, bindCampaignPicker } from './game-shell.js';
+import { gameHapticsSupported, settingsControlIcon, initGameShell, addGameThemeSetting, addGamePlayServiceSettings, createPlayServicesSync, renderCampaignPicker, bindCampaignPicker, createHintBank, writeGameSave } from './game-shell.js';
 import {BoardRenderer,el} from './renderer.js';
 import {createGameAdController} from './ads.js';
 import {AttributionService} from './attribution.js';
@@ -103,7 +103,7 @@ export function paperStarsEarned(level,moves){
   return moves<=three?3:moves<=two?2:1;
 }
 
-export function startPaperGame({id,levels,State,View,rules,campaignRevision=1,previousBoardFits=()=>false}) {
+export function startPaperGame({id,levels,State,View,rules,campaignRevision=1,previousBoardFits=()=>false,maxHints=3,rewardHints=maxHints}) {
   const $=id=>document.getElementById(id);
   const layout=document.querySelector('.play-layout'), modal=$('modal');
   const storageKey=`bluhook-${id}-progress-v1`;
@@ -121,10 +121,15 @@ export function startPaperGame({id,levels,State,View,rules,campaignRevision=1,pr
   const unlock=()=>Math.min(levels.length,progress.completed+1);
   let number=Number.isInteger(saved.number)&&saved.number>=1&&saved.number<=unlock()?saved.number:unlock();
   if(saved.board===null&&number===completed)number=unlock();
-  let state,hints,attempt=0,attemptId,adBusy=false,finishing=false,messageTimer,audio;
+  const hintBank=createHintBank({
+    maxHints,
+    rewardGrant:rewardHints,
+    read:()=>({hints:saved.hints,hintHalf:saved.hintHalf}),
+  });
+  let state,attempt=0,attemptId,winCredited=false,adBusy=false,finishing=false,messageTimer,audio;
   let inHome=true, modalCanClose=true;
   const reduced=()=>matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const icon=name=>`<svg aria-hidden="true"><use href="#i-${name}"/></svg>`;
+  const icon=(name,cls='')=>`<svg aria-hidden="true"${cls?` class="${cls}"`:''}><use href="#i-${name}"/></svg>`;
   const challengeBadge=(difficulty,id)=>['Hard','Very Hard'].includes(difficulty)?
     `<span id="${id}" class="next-diff-badge" data-difficulty="${difficulty.toLowerCase().replace(' ','-')}">${icon('flame')}<span>${difficulty}</span></span>`:'';
   const homePlay=$('home-play');
@@ -162,7 +167,7 @@ export function startPaperGame({id,levels,State,View,rules,campaignRevision=1,pr
   const platform=createPlatformRuntime({config:PLATFORM_CONFIG,attribution,
     externalProvider:globalThis.ArrowEscapeAdProvider??null,
     onAudioSuspend:()=>audio?.suspend?.(),
-    onAudioResume:()=>{if(progress.sound&&!adBusy)audio?.resume?.();},
+    onAudioResume:()=>{if(progress.sound&&!adBusy&&!platform.adapter?.isAudioMuted?.())audio?.resume?.();},
     onBackButton:()=>{
       if(adBusy||finishing)return true;
       if(modal.open){if(modalCanClose)close();return true;}
@@ -171,14 +176,25 @@ export function startPaperGame({id,levels,State,View,rules,campaignRevision=1,pr
     }});
   const ads=createGameAdController(platform,{attribution,
     onPause:()=>{adBusy=true;board.cancelDrag();close();audio?.suspend?.();update();},
-    onResume:()=>{adBusy=false;if(progress.sound)audio?.resume?.();update();},
+    onResume:()=>{adBusy=false;if(progress.sound&&!platform.adapter?.isAudioMuted?.())audio?.resume?.();update();},
     onEvent:(type,detail)=>log.record(type,{...detail,attempt:attemptId})});
+  const playServices=createPlayServicesSync(platform,{
+    ads,
+    cloudKey:storageKey,
+    readLocal:()=>({...progress,number,hints:hintBank.count(),hintHalf:hintBank.half()}),
+    applyMerged:merged=>{
+      progress.completed=Math.max(progress.completed,merged.completed??0);
+      Object.assign(progress.stars,merged.stars??{});
+      if(Number.isInteger(merged.hints))hintBank.syncFrom(merged);
+      save();update();
+    }
+  });
 
   function save(){
-    try {localStorage.setItem(storageKey,JSON.stringify({...progress,campaignRevision,number,hints,board:state.won?null:state.snapshot()}));} catch {}
+    writeGameSave(storageKey,{...progress,campaignRevision,number,hints:hintBank.count(),hintHalf:hintBank.half(),board:state.won?null:state.snapshot()});
   }
   function sound(frequencies,{gain:peak=0.045,dur=0.14}={}){
-    if(!progress.sound||adBusy)return;
+    if(!progress.sound||adBusy||platform.adapter?.isAudioMuted?.())return;
     try {
       audio??=new (window.AudioContext||window.webkitAudioContext)();
       if(audio.state==='suspended')audio.resume().catch(()=>{});
@@ -194,12 +210,14 @@ export function startPaperGame({id,levels,State,View,rules,campaignRevision=1,pr
   }
   function message(copy){
     clearTimeout(messageTimer);
+    if(copy)gestureTip.hidden=true;
     $('board-message').textContent=copy??'';
     $('board-message').classList.toggle('visible',Boolean(copy));
     if(copy)messageTimer=setTimeout(()=>$('board-message').classList.remove('visible'),3600);
   }
   function showCameraTutorial(){
     if(inHome||state.won||progress.zoomTutorialSeen||!board.cameraGesturesEnabled)return;
+    message(null);
     const glove=`<svg viewBox="0 0 30 36" aria-hidden="true"><path d="M8 19V6a3 3 0 0 1 6 0v10a3 3 0 0 1 5 -1 3 3 0 0 1 5 2c2 0 4 2 4 4v4l-4 7H11l-8-9a3 3 0 0 1 5-4Z"/><path d="M11 32h13v3H11zM14 19v4m5-4v4m5-3v4"/></svg>`;
     gestureTip.innerHTML=`<div class="board-gesture-hands">${glove}${glove}</div><strong>Pinch or scroll to zoom</strong><small>Drag empty space to move. Tap Fit to reset.</small>`;
     gestureTip.hidden=false;
@@ -224,10 +242,11 @@ export function startPaperGame({id,levels,State,View,rules,campaignRevision=1,pr
     $('level-title').style.setProperty('--progress',`${Math.round(state.progress*100)}%`);
     $('level-title').disabled=adBusy||finishing;
     $('undo-button').disabled=adBusy||finishing||state.won||!state.history.length;
+    const hints=hintBank.count();
     const reward=!hints&&ads.rewardAllowed('hint',context());
     $('hint-count').textContent=reward?'Ad':String(hints);
     $('hint-button').disabled=adBusy||finishing||state.won||!hints&&!reward;
-    $('hint-button').setAttribute('aria-label',reward?'Watch an ad for hints':`Hint, ${hints} remaining`);
+    $('hint-button').setAttribute('aria-label',reward?`Watch an ad for ${rewardHints} hints`:`Hint, ${hints} remaining`);
     for(const id of ['sound-button','home-sound-button']){
       $(id).setAttribute('aria-pressed',String(progress.sound));
       $(id).innerHTML=icon(progress.sound?'sound-hud':'muted');
@@ -248,6 +267,8 @@ export function startPaperGame({id,levels,State,View,rules,campaignRevision=1,pr
     $('modal-close').hidden=!closable;
     $('modal-content').innerHTML=html;
     if(!modal.open)modal.showModal();
+    const card=modal.querySelector('.modal-card');
+    if(card)card.scrollTop=0;
     update();
   }
   function close(){
@@ -267,13 +288,13 @@ export function startPaperGame({id,levels,State,View,rules,campaignRevision=1,pr
     if(active)gestureTip.hidden=true;
     else showCameraTutorial();
   }
-  function load(next,restore,restoreHints=3){
+  function load(next,restore){
     close();
     clearTimeout(gestureTimer);
     gestureTip.hidden=true;
     number=next;
+    winCredited=false;
     state=new State(levels[next-1],restore);
-    hints=restoreHints;
     attemptId=`${Date.now()}-${++attempt}`;
     board.load(state);
     platform.adapter.levelStart(number);
@@ -291,6 +312,16 @@ export function startPaperGame({id,levels,State,View,rules,campaignRevision=1,pr
       board.onWin?.();
       progress.completed=Math.max(progress.completed,number);
       stars[number]=Math.max(stars[number]??0,paperStarsEarned(state.level,state.moves));
+      if(!winCredited){
+        winCredited=true;
+        hintBank.onLevelComplete();
+        playServices.onLevelWin({
+          level:number,
+          score:paperStarsEarned(state.level,state.moves),
+          completedCount:progress.completed,
+          reviewKey:`bluhook-${id}-review-v1`
+        });
+      }
       ads.noteWin(number);
       platform.adapter.levelComplete(number);
       platform.analytics.trackProgression('Complete',number,{score:state.moves});
@@ -319,7 +350,10 @@ export function startPaperGame({id,levels,State,View,rules,campaignRevision=1,pr
       <p class="modal-caption">Level ${String(number).padStart(2,'0')} · ${moves} ${moves===1?'move':'moves'}${earned===3?'':` · 3 stars in ${target}`}</p>
       <div class="modal-stack"><button id="next-level" class="modal-green">${icon('arrow')}<span>${number===levels.length?'Explore Levels':'Next Level'}</span>${nextBadge}</button>
       <button id="win-levels" class="modal-btn">${icon('grid','grid-icon')}<span>Levels</span></button>
-      <div class="modal-btn-row"><button id="win-retry" class="modal-btn">${icon('restart')}<span>Replay</span></button><button id="win-home" class="modal-btn">${icon('home')}<span>Home</span></button></div></div></div>`,{closable:false});
+      <div class="modal-btn-row"><button id="win-retry" class="modal-btn">${icon('restart')}<span>Replay</span></button><button id="win-home" class="modal-btn">${icon('home')}<span>Home</span></button></div></div>
+      <div id="ad-banner" class="ad-banner" hidden aria-label="Advertisement"></div></div>`,{closable:false});
+    const slot=$('ad-banner');
+    if(slot)slot.hidden=!ads.mountBanner(slot,{...context(),screen:'results'});
     $('next-level').onclick=next;
     $('win-levels').onclick=()=>levelPicker();
     $('win-retry').onclick=()=>load(number);
@@ -356,6 +390,7 @@ export function startPaperGame({id,levels,State,View,rules,campaignRevision=1,pr
     </div>`);
     $('setting-sound').onclick=toggleSound;
     addGameThemeSetting($('modal-content').querySelector('.settings-toggles'));
+    addGamePlayServiceSettings($('modal-content').querySelector('.modal-stack'),platform,{onStatus:msg=>{close();message(msg);}});
     $('settings-restart').hidden=$('settings-home').hidden=inHome;
     $('setting-vibration').onclick=toggleVibration;
     $('settings-levels').onclick=()=>levelPicker();
@@ -380,20 +415,28 @@ export function startPaperGame({id,levels,State,View,rules,campaignRevision=1,pr
   }
   function hint(){
     if(inHome||modal.open||state.won||adBusy||finishing)return;
-    if(!hints){
+    if(!hintBank.count()){
       if(!ads.rewardAllowed('hint',context()))return;
-      open(`<h2 id="modal-title" class="modal-heading">NEED HINTS?</h2><p class="modal-caption">Watch an ad for 3 hints.</p>
-        <button id="reward-hint" class="modal-primary">${icon('video')}Get +3 Hints</button>`);
+      open(`<h2 id="modal-title" class="modal-heading">NEED HINTS?</h2><p class="modal-caption">Watch an ad for ${rewardHints} hints.</p>
+        <button id="reward-hint" class="modal-primary">${icon('video')}Get +${rewardHints} Hints</button>`);
       $('reward-hint').onclick=async()=>{
+        const targetAttempt=attemptId;
         close();
-        await ads.reward('hint',context(),()=>{hints+=3;save();});
-        update();
+        const result=await ads.reward('hint',context(),()=>{
+          const sameAttempt=attemptId===targetAttempt&&!state.won;
+          const option=sameAttempt?state.nextHint():null;
+          hintBank.grantAdAndConsume({activate:Boolean(option)});
+          if(option){board.showHint(option);sound([660]);log.record('hint_used',{attempt:attemptId,level:number});}
+          save();
+        });
+        if(result.rewarded)update();
+        else update();
       };
       return;
     }
     const option=state.nextHint();
     if(!option){message('Undo a move or restart to try another route.');return;}
-    hints--;board.showHint(option);sound([660]);save();update();
+    hintBank.consume();board.showHint(option);sound([660]);save();update();
     log.record('hint_used',{attempt:attemptId,level:number});
   }
   function undo(){
@@ -423,7 +466,7 @@ export function startPaperGame({id,levels,State,View,rules,campaignRevision=1,pr
     if(event.key.toLowerCase()==='u')undo();
   });
   const restoreAttempt=resumeBoard&&saved.number===number;
-  load(number,restoreAttempt?saved.board:null,restoreAttempt&&Number.isSafeInteger(saved.hints)&&saved.hints>=0?saved.hints:3);
+  load(number,restoreAttempt?saved.board:null);
   setHome(true);
   const splash=$('tbh-splash');
   if(reduced())splash.hidden=true;

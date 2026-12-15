@@ -1,3 +1,4 @@
+// AUTO-SYNCED from packages/puzzle-engine/levels.js — edit the source in packages/ and run "npm run sync".
 import {CAMPAIGN_RECORDS} from './campaign-data.js';
 import {unpackLevel} from './level-codec.js';
 import {CAMPAIGN_SIZE} from './progression.js';

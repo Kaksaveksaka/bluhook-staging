@@ -345,3 +345,41 @@
   .maze-frame svg { border-radius: 10px; }
   .maze-cue { font-size: clamp(13px, 2.8cqh, 18px); }
 }
+
+body[data-theme="zen-dark"] .maze-frame {
+  background: #1b203d;
+  border-color: #65739e;
+  box-shadow: inset 0 2px #2f3864, 0 4px #090c1c, 0 8px #0b0e20;
+}
+body[data-theme="zen-dark"] .maze-frame svg { border-color: #566184; }
+body[data-theme="zen-dark"] .maze-start { stroke: #5a6791; }
+body[data-theme="zen-dark"] .maze-joystick {
+  background: #252c52;
+  border-color: #8e9dd0;
+  box-shadow: inset 0 3px #3a4475, 0 3px #0c1028, 0 6px #0b0e20;
+}
+body[data-theme="zen-dark"] .maze-recenter,
+body[data-theme="zen-dark"] .world-tab.active {
+  color: #160b83;
+  border-color: #160b83;
+}
+body[data-theme="zen-dark"] .home-tilt[aria-pressed="true"] {
+  background: #24483a;
+  border-color: #7ce8a6;
+  color: #e8ecff;
+}
+body[data-theme="zen-dark"] .maze-health svg.lost { fill: #2a3154; stroke: #566184; }
+body[data-theme="zen-dark"] .maze-keys { background: #1e2d4f; border-color: #7bbbe6; color: #dbe4ff; }
+body[data-theme="zen-dark"] .maze-keys.ready { background: #1e3f35; border-color: #7ce8a6; color: #e8ecff; }
+body[data-theme="zen-dark"] .maze-pulse-pad { fill: #282f52; stroke: #6e7eb3; }
+body[data-theme="zen-dark"] .maze-pulse-grate { fill: #37406d; }
+body[data-theme="zen-dark"] .maze-patrol-track-outer { stroke: #4d588a; }
+body[data-theme="zen-dark"] .maze-patrol-track { stroke: #222847; }
+body[data-theme="zen-dark"] .maze-heart-halo { fill: #4d2236; stroke: #d45b87; }
+body[data-theme="zen-dark"] .maze-key-halo { fill: #4a3f1d; stroke: #d4a635; }
+@media (pointer: coarse), (max-width: 768px) {
+  .maze-feedback {
+    inset: auto 0 calc(100% + 10px);
+    z-index: 4;
+  }
+}

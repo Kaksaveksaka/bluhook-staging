@@ -14,7 +14,7 @@ const find = id => document.getElementById(id);
 const progressKey = 'bluhook-unroll-it-v1';
 const fabricAttemptKey = progressKey + '-attempt';
 const progress = loadProgress(undefined, progressKey);
-const audio = createFabricAudio(() => progress.sound);
+const audio = createFabricAudio(() => progress.sound && !fabricPlatform.adapter?.isAudioMuted?.());
 const motionPreference = matchMedia('(prefers-reduced-motion: reduce)');
 const modal = find('modal');
 const fabricLog = new PlaytestLog(undefined, PLATFORM_CONFIG.attribution.storagePrefix + '-playtest-v1');
@@ -25,6 +25,7 @@ const fabricAds = createGameAdController(fabricPlatform, {attribution: fabricAtt
   onPause: () => { find('game').inert = true; }, onResume: () => { find('game').inert = false; }});
 const fabricPlayServices = createPlayServicesSync(fabricPlatform, {
   ads: fabricAds,
+  cloudKey: progressKey,
   readLocal: () => progress,
   applyMerged: merged => {
     Object.assign(progress.completed, merged.completed ?? {});

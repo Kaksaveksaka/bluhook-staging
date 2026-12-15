@@ -1,6 +1,6 @@
 export function keyStars(number, retries, peeks) {
   const mistakes = retries + peeks;
-  const grace = number <= 8 ? 1 : 0;
+  const grace = number <= 5 ? 1 : 0;
   if (mistakes <= grace) return 3;
   return mistakes === grace + 1 ? 2 : 1;
 }
@@ -27,6 +27,7 @@ export class KeyRound {
   get count() { return this.level.keys.length; }
   get matches() { return matchingKey(this.target, this.blank); }
   get canPeek() { return this.phase === 'reconstruct' && !this.#peekUsed; }
+  canPeekWith(banked = 0) { return this.phase === 'reconstruct' && banked > 0; }
   get stars() { return keyStars(this.level.number, this.retries, this.peeks); }
 
   advance() {
@@ -88,8 +89,8 @@ export class KeyRound {
     return true;
   }
 
-  peek() {
-    if (!this.canPeek) return false;
+  peek(force = false) {
+    if (this.phase !== 'reconstruct' || (!force && this.#peekUsed)) return false;
     this.#peekUsed = true;
     this.peeks++;
     this.phase = 'peek';

@@ -124,9 +124,11 @@
 
 <template id="win-view">
   <div class="modal-center">
-    <h2 class="modal-heading win" id="modal-title">Level Complete!</h2>
+    <h2 class="modal-heading win" id="modal-title">LEVEL<br>COMPLETE!</h2>
+    <p class="modal-caption" id="win-caption"></p>
     <div class="modal-stack result-actions">
       <button class="modal-green" id="next-level" type="button" autofocus><svg aria-hidden="true"><use href="#i-arrow"/></svg><span id="next-label">Next Level</span><span class="next-diff-badge" id="next-tier" hidden></span></button>
+      <button class="modal-btn" id="win-levels" type="button"><svg class="grid-icon" aria-hidden="true"><use href="#i-grid"/></svg><span>Levels</span></button>
       <div class="modal-btn-row">
         <button class="modal-btn" id="win-retry" type="button"><svg aria-hidden="true"><use href="#i-restart"/></svg><span>Replay</span></button>
         <button class="modal-btn" id="win-home" type="button"><svg aria-hidden="true"><use href="#i-home"/></svg><span>Home</span></button>

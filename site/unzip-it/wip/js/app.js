@@ -1,4 +1,4 @@
-import { gameHapticsSupported, settingsControlIcon, initGameShell, createRewardedSkip, addGameThemeSetting, renderCampaignPicker, bindCampaignPicker } from './game-shell.js';
+import { gameHapticsSupported, settingsControlIcon, initGameShell, createRewardedSkip, addGameThemeSetting, addGamePlayServiceSettings, createPlayServicesSync, renderCampaignPicker, bindCampaignPicker, creditHintOnLevelComplete } from './game-shell.js';
 import {ZipperState} from './zipper.js';
 import {generateLevel,levelConfig,CAMPAIGN_SIZE} from './levels.js';
 import {CAMPAIGN_VERSION} from './progression.js';
@@ -39,17 +39,29 @@ const platform=createPlatformRuntime({
   attribution,
   externalProvider:globalThis.ArrowEscapeAdProvider??null,
   onAudioSuspend:()=>audioContext?.suspend?.(),
-  onAudioResume:()=>{if(progress.sound&&!adBusy)audioContext?.resume?.();},
+  onAudioResume:()=>{if(progress.sound&&!adBusy&&!platform.adapter?.isAudioMuted?.())audioContext?.resume?.();},
   onBackButton:handleBackButton
 });
 const ads=new AdsController({provider:platform.adProvider,attribution,policy:platform.adPolicy,
   onPause: placement => {renderer.cancelPull();adBusy=true;renderer.inputLocked=true;ads.hideBanner();if(placement!=='skip_level')closeModal();audioContext?.suspend?.();updateUI();},
-  onResume:()=>{adBusy=false;renderer.inputLocked=false;if(progress.sound)audioContext?.resume?.();updateUI();},
+  onResume:()=>{adBusy=false;renderer.inputLocked=false;if(progress.sound&&!platform.adapter?.isAudioMuted?.())audioContext?.resume?.();updateUI();},
   onEvent:(type,detail)=>{
     playtest.record(type,{...detail,attempt:attemptId});
     if(type==='ad_impression')platform.analytics.trackAdEvent('Show',detail.format==='rewarded'?'RewardedVideo':'Interstitial',detail.placement,detail.network??'unknown');
     if(type==='reward_granted')platform.analytics.trackAdEvent('RewardReceived','RewardedVideo',detail.placement,detail.network??'unknown');
   }});
+const playServices=createPlayServicesSync(platform,{
+  ads,
+  cloudKey:ZIP_PROGRESS_KEY,
+  readLocal:()=>progress,
+  applyMerged:merged=>{
+    Object.assign(progress.completed,merged.completed??{});
+    progress.level=Math.max(progress.level,merged.level??1);
+    if(Number.isInteger(merged.unlocked))progress.unlocked=Math.max(progress.unlocked??1,merged.unlocked);
+    if(Number.isInteger(merged.hints)){progress.hints=Math.min(3,Math.max(0,merged.hints));progress.hintHalf=merged.hintHalf===1?1:0;if(state&&!state.level.custom)state.hints=progress.hints;}
+    persist();updateUI();
+  }
+});
 if (PLATFORM_CONFIG.ads?.useTestAds) globalThis.ArrowEscapePlatform = {platform, attribution, ads};
 const adContext=()=>({level:state.level.number,custom:!!state.level.custom,attempt:attemptId,visible:!document.hidden});
 const rewardedSkip = createRewardedSkip({key: PLATFORM_CONFIG.attribution.storagePrefix + '-skip-streak', ads, total: CAMPAIGN_SIZE,
@@ -68,7 +80,7 @@ function stopReviveCountdown(){
 }
 
 function wakeAudio() {
-  if(!progress.sound||adBusy)return;
+  if(!progress.sound||adBusy||platform.adapter?.isAudioMuted?.())return;
   try {
     audioContext??=new (window.AudioContext||window.webkitAudioContext)();
     if(audioContext.state==='suspended')audioContext.resume().catch(()=>{});
@@ -191,6 +203,8 @@ function scheduleFitCue(delay=fitCueCount===0?FIT_CUE_DELAY_MS:FIT_CUE_REPEAT_MS
 function persist(){saveProgress(progress,undefined,ZIP_PROGRESS_KEY);}
 function syncBoardProgress(){
   if(!state||state.level.custom)return;
+  progress.hints=Math.min(3,Math.max(0,state.hints));
+  if(progress.hints>=3)progress.hintHalf=0;
   if(state.won||state.lost){
     progress.board=null;
   }else{
@@ -297,6 +311,7 @@ function startLevel(number,customLevel=null,{stayHome=false,restore=null}={}) {
   if(!stayHome)hideHome(false);
   if(state&&!outcomeLogged)playtest.record('level_abandon',{attempt:attemptId,level:state.level.number,custom:!!state.level.custom,moves:moveCount});
   state=new ZipperState(customLevel??generateLevel(Math.max(1,Math.min(CAMPAIGN_SIZE,number))));
+  if(!state.level.custom)state.hints=progress.hints??3;
   if(restore?.openingRevision!==state.level.openingRevision)restore=null;
   if(restore&&!state.level.custom&&restore.level===state.level.number){
     const byId=new Map(state.level.arrows.map(a=>[a.id,a]));
@@ -308,7 +323,7 @@ function startLevel(number,customLevel=null,{stayHome=false,restore=null}={}) {
       state.remaining=state.level.arrows.filter(a=>!clearedSet.has(a.id));
       state.hearts=restore.hearts;
       state.mistakes=restore.mistakes;
-      state.hints=restore.hints;
+      state.hints=Math.min(3,restore.hints);
       state.deletes=restore.deletes??state.deletes;
       state.pulls=new Map((restore.pulls??[]).filter(([id,,start])=>{
         if(!byId.has(id)||clearedSet.has(id))return false;
@@ -412,7 +427,7 @@ async function attempt(id) {
     if(escapePromises.size>0)await Promise.all(escapePromises.values());
     if(state===attemptedState&&!outcomeLogged){
       outcomeLogged=true;
-      if(!state.level.custom){progress.completed[state.level.number]=Math.max(progress.completed[state.level.number]??0,state.hearts);persist();ads.noteWin(state.level.number);platform.adapter.levelComplete(state.level.number);platform.analytics.trackProgression('Complete',state.level.number,{score:state.hearts});}
+      if(!state.level.custom){progress.completed[state.level.number]=Math.max(progress.completed[state.level.number]??0,state.hearts);creditHintOnLevelComplete(progress,3);persist();ads.noteWin(state.level.number);platform.adapter.levelComplete(state.level.number);platform.analytics.trackProgression('Complete',state.level.number,{score:state.hearts});playServices.onLevelWin({level:state.level.number,score:state.hearts,completedCount:Object.keys(progress.completed).length,reviewKey:'bluhook-unzip-it-review-v1'});}
       if (!state.level.custom) rewardedSkip.clear(state.level.number);
       playtest.record('level_complete',{campaignRevision:CAMPAIGN_VERSION,attempt:attemptId,level:state.level.number,custom:!!state.level.custom,moves:moveCount,mistakes:state.mistakes,hints:hintsUsed,elapsedMs:Math.round(performance.now()-attemptStartedAt)});
       sound('win');await renderer.complete(reducedMotion());
@@ -438,7 +453,8 @@ function showModal(html,{wide=false,closable=true,dismissible=closable}={}){
   $('modal-close').hidden=!closable;
   $('modal-content').innerHTML=html;
   if(!modal.open)modal.showModal();
-  $('modal-content').scrollTop=0;
+  const card=modal.querySelector('.modal-card');
+  if(card)card.scrollTop=0;
 }
 
 function closeModal(){
@@ -557,6 +573,7 @@ function showSettings(){
   const onHome = document.getElementById('home-screen').closest('.home-mode');
   for (const id of ['settings-restart', 'settings-home']) $(id).hidden = Boolean(onHome);
   addGameThemeSetting($('modal-content').querySelector('.settings-toggles'));
+  addGamePlayServiceSettings($('modal-content').querySelector('.modal-stack'),platform,{onStatus:msg=>{closeModal();message(msg);}});
   for(const [id,name] of [['sound','sound'],['vibration','vibration']]){
     $(`setting-${id}`).onclick=()=>{
       progress[name]=!progress[name];persist();
@@ -713,17 +730,21 @@ function showHintReward(tool='hint'){
   $('skip-hint-ad').onclick=closeModal;
   $(`reward-${tool}`).onclick=async()=>{
     const current=state;closeModal();
+    let free=[];
     const result=await ads.reward(tool,adContext(),()=>{
       if(state===current&&!state.won&&!state.lost){
         if(isDelete)state.deletes+=3;
-        else state.hints+=3;
+        else{
+          free=state.available().slice(0,3);
+          const granted=Math.min(3,Math.max(0,state.hints)+3);
+          state.hints=free.length?Math.max(0,granted-1):granted;
+        }
         syncBoardProgress();
       }
     });
     updateUI();
     if(result.rewarded&&state===current&&!state.won&&!state.lost){
       if(isDelete){setDeleteMode(true);return;}
-      const free=state.available().slice(0,3);
       if(free.length){
         state.lastHintId=free[0].id;
         renderer.highlightMany(free.map(a=>a.id));

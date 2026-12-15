@@ -118,8 +118,7 @@
 
 #modal .level-grid { grid-template-columns: repeat(6, minmax(0, 1fr)); }
 #previous-levels svg { transform: rotate(180deg); }
-#modal .score-stars { margin-bottom: .5rem; }
-#modal .level-option .score-stars { margin-bottom: 0; }
+#modal .level-option .score-stars { margin: 0; }
 #modal .level-option .score-stars svg {
   width: calc(var(--frame) * .025);
   height: calc(var(--frame) * .025);
@@ -152,6 +151,26 @@
 }
 @media (max-height: 540px) and (orientation: landscape) {
   :root { --frame: min(100vw, 350px); }
+  #modal { --frame: min(100vw, 56.45dvh); }
   html, body { overflow-y: auto; }
   .roll-game { height: 550px; }
+}
+body[data-theme="zen-dark"] .fabric-mat,
+body[data-theme="zen-dark"] .home-mat {
+  box-shadow: 0 3px #0b0e20;
+}
+body[data-theme="zen-dark"] .home-mat {
+  box-shadow: 0 5px #0c1028, 0 10px #0b0e20;
+}
+body[data-theme="zen-dark"] .fabric-guides i {
+  background: #212747;
+  border-color: #3f4a75;
+}
+body[data-theme="zen-dark"] .fabric-guides .guide-area {
+  background: #283056;
+  border-color: #4a5788;
+}
+body[data-theme="zen-dark"] .target-preview > svg {
+  background: #283058;
+  color: #dbe4ff;
 }

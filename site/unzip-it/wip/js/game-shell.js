@@ -8,6 +8,13 @@ export function writeGameSave(key, value) {
     if (value === null) localStorage.removeItem(key);
     else localStorage.setItem(key, JSON.stringify(value));
   } catch {}
+  try {
+    const cloud = globalThis.__bluhookCloudStorage;
+    if (cloud) {
+      if (value === null) cloud.removeItem?.(key);
+      else cloud.setItem?.(key, JSON.stringify(value));
+    }
+  } catch {}
 }
 
 export function applyGameTheme(theme) {
@@ -30,6 +37,276 @@ export function initGameShell() {
   }, true);
   if (!document.body.dataset.theme) {
     applyGameTheme(readGameSave('bluhook-theme') === 'zen-dark' ? 'zen-dark' : 'paper');
+  }
+}
+
+export function maybeRequestReview(platform, {key = 'bluhook-review-v1', level, score = 3, milestones = [10, 25, 50, 100]} = {}) {
+  if (!platform?.adapter?.isNativeAndroid?.() || !platform?.adapter?.requestReview) return false;
+  if (!milestones.includes(level) || score < 2) return false;
+  const record = readGameSave(key);
+  const now = Date.now();
+  if (record?.lastPromptAt && now - record.lastPromptAt < 30 * 24 * 60 * 60 * 1000) return false;
+  writeGameSave(key, {lastPromptAt: now, level});
+  void platform.adapter.requestReview();
+  return true;
+}
+
+export function mergeCloudProgress(local, remote) {
+  if (!remote || typeof remote !== 'object') return local;
+  if (!local || typeof local !== 'object') return remote;
+  const merged = {...local};
+
+  // Schema A/C: completed is a map { "1": 3, ... }
+  // Schema B/D: completed is an int + optional stars map { "1": 3, ... }
+  if (typeof local.completed === 'number' || typeof remote.completed === 'number') {
+    const localComp = Number.isInteger(local.completed) ? local.completed : 0;
+    const remoteComp = Number.isInteger(remote.completed) ? remote.completed : 0;
+    merged.completed = Math.max(localComp, remoteComp);
+    const stars = {...(local.stars && typeof local.stars === 'object' ? local.stars : {})};
+    if (remote.stars && typeof remote.stars === 'object') {
+      for (const [lvl, val] of Object.entries(remote.stars)) {
+        if (Number.isInteger(val)) stars[lvl] = Math.max(stars[lvl] ?? 0, val);
+      }
+    }
+    if (Object.keys(stars).length || local.stars || remote.stars) merged.stars = stars;
+  } else {
+    const completed = {...(local.completed && typeof local.completed === 'object' ? local.completed : {})};
+    if (remote.completed && typeof remote.completed === 'object') {
+      for (const [lvl, val] of Object.entries(remote.completed)) {
+        if (Number.isInteger(val)) completed[lvl] = Math.max(completed[lvl] ?? 0, val);
+      }
+    }
+    merged.completed = completed;
+  }
+
+  for (const field of ['level', 'number', 'unlocked', 'rewardedThrough', 'highestUnlocked']) {
+    if (Number.isInteger(local[field]) || Number.isInteger(remote[field])) {
+      merged[field] = Math.max(Number(local[field]) || 0, Number(remote[field]) || 0);
+    }
+  }
+
+  const countCompleted = obj => {
+    if (!obj || typeof obj !== 'object') return 0;
+    if (typeof obj.completed === 'number') return obj.completed;
+    if (obj.completed && typeof obj.completed === 'object') return Object.keys(obj.completed).length;
+    return 0;
+  };
+  const remoteAhead = countCompleted(remote) > countCompleted(local);
+  if (remoteAhead) {
+    if (Number.isInteger(remote.hints)) merged.hints = remote.hints;
+    if (remote.hintHalf === 0 || remote.hintHalf === 1) merged.hintHalf = remote.hintHalf;
+    if (remote.freePeek === 0 || remote.freePeek === 1) merged.freePeek = remote.freePeek;
+    if (Number.isInteger(remote.adPeeks)) merged.adPeeks = remote.adPeeks;
+  }
+
+  const remoteNewer = (Number(remote.updatedAt) || 0) > (Number(local.updatedAt) || 0);
+  if (remoteNewer) {
+    for (const pref of ['sound', 'vibration', 'guides', 'reducedMotion', 'theme']) {
+      if (remote[pref] !== undefined) merged[pref] = remote[pref];
+    }
+  }
+  merged.updatedAt = Math.max(Number(local.updatedAt) || 0, Number(remote.updatedAt) || 0);
+  return merged;
+}
+
+const playServiceIcons = {
+  leaderboard: '<svg class="play-service-icon" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" stroke="none" d="m12 2.2.8 1.7 1.8.3-1.3 1.3.3 1.8-1.6-.9-1.6.9.3-1.8L9.4 4.2l1.8-.3z"/><rect x="2.2" y="12.2" width="5.4" height="8.6" rx="1.4" fill="currentColor" stroke="none"/><rect x="9.3" y="8.4" width="5.4" height="12.4" rx="1.4" fill="currentColor" stroke="none"/><rect x="16.4" y="14.2" width="5.4" height="6.6" rx="1.4" fill="currentColor" stroke="none"/></svg>',
+  achievements: '<svg class="play-service-icon" viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" d="M7.5 4.5h9v5.2a4.5 4.5 0 0 1-9 0zm0 1.4H4.4a1.6 1.6 0 0 0-1.6 1.6v1.2a3.3 3.3 0 0 0 4.7 3m9-5.8h3.1a1.6 1.6 0 0 1 1.6 1.6v1.2a3.3 3.3 0 0 1-4.7 3M12 14.3v4m-3.6 1.8h7.2"/></svg>',
+  noAds: '<svg class="play-service-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9.4" fill="none" stroke="currentColor" stroke-width="2.2"/><path fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" d="M6.4 14.9 8.5 9.1l2.1 5.8M7.1 13.1h2.8M12.6 9.1v5.8h1.7a2.9 2.9 0 0 0 0-5.8z"/><path fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" d="M5.5 5.5 18.5 18.5"/></svg>',
+  restore: '<svg class="play-service-icon" viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" d="M4.6 12a7.4 7.4 0 1 1 2.1 5.2M4.6 12V7.4M4.6 12h4.6"/></svg>',
+  privacy: '<svg class="play-service-icon" viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" d="M12 3.2 19 6.2v5.4c0 4.5-3 8.1-7 9.4-4-1.3-7-4.9-7-9.4V6.2z"/><path fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" d="m9.2 12 2 2 3.8-4"/></svg>'
+};
+
+export function playServiceIcon(name) {
+  return playServiceIcons[name] ?? '';
+}
+
+export function createPlayServicesSync(platform, {ads = null, snapshotName = 'progress', cloudKey = null, readLocal, applyMerged, onStatus} = {}) {
+  let saveTimer = null;
+  let startedAt = Date.now();
+
+  function syncHomeServiceBar() {
+    if (typeof document === 'undefined') return;
+    const adapter = platform?.adapter;
+    const homeActions = document.querySelector('.home-actions');
+    if (!homeActions) return;
+    const showLeaderboard = Boolean(adapter?.isNativeAndroid?.() && adapter?.isPlayGamesEnabled?.());
+    const showNoAds = Boolean(adapter?.isNativeAndroid?.() && adapter?.isBillingAvailable?.() && !adapter?.isAdsRemoved?.());
+    let bar = homeActions.querySelector('.home-service-bar');
+    if (!showLeaderboard && !showNoAds) {
+      bar?.remove();
+      return;
+    }
+    if (!bar) {
+      bar = document.createElement('div');
+      bar.className = 'home-service-bar';
+      homeActions.append(bar);
+    }
+    bar.innerHTML = [
+      showLeaderboard ? `<button id="home-leaderboard" class="modal-btn home-service-btn" type="button" aria-label="Leaderboard">${playServiceIcon('leaderboard')}<span>Leaderboard</span></button>` : '',
+      showNoAds ? `<button id="home-remove-ads" class="modal-primary home-service-btn" type="button" aria-label="No Ads">${playServiceIcon('noAds')}<span>No Ads</span></button>` : ''
+    ].join('');
+    const lbBtn = bar.querySelector('#home-leaderboard');
+    if (lbBtn) {
+      lbBtn.onclick = async () => {
+        if (!adapter.isPlayGamesAuthenticated?.()) {
+          const res = await adapter.signInPlayGames();
+          if (!res?.authenticated) { onStatus?.('Sign in to Google Play Games to view leaderboards.'); return; }
+        }
+        await adapter.showLeaderboard('levels_completed');
+      };
+    }
+    const adsBtn = bar.querySelector('#home-remove-ads');
+    if (adsBtn) {
+      adsBtn.onclick = async () => {
+        adsBtn.disabled = true;
+        const res = await adapter.purchaseRemoveAds();
+        if (res?.purchased || adapter.isAdsRemoved?.()) {
+          syncHomeServiceBar();
+          onStatus?.('Ads removed. Thank you for supporting us!');
+        } else if (res?.pending) {
+          onStatus?.('Purchase pending approval.');
+        } else if (res?.error && res.error !== 'cancelled') {
+          onStatus?.('Purchase unavailable right now.');
+        }
+        if (adsBtn.isConnected) adsBtn.disabled = false;
+      };
+    }
+  }
+
+  if (ads && platform?.adapter) {
+    if (platform.adapter.isAdsRemoved?.()) ads.setAdsRemoved?.(true);
+    platform.adapter.onEntitlementsChanged?.(({adsRemoved}) => {
+      ads.setAdsRemoved?.(Boolean(adsRemoved));
+      syncHomeServiceBar();
+    });
+  }
+
+  async function pullAndMerge() {
+    const adapter = platform?.adapter;
+    const usePlayGames = Boolean(adapter?.isPlayGamesAuthenticated?.());
+    const useCloudData = Boolean(!usePlayGames && cloudKey && adapter?.hasSdkData?.());
+    if (!usePlayGames && !useCloudData) return false;
+    const remote = await adapter.loadCloudSnapshot(usePlayGames ? snapshotName : cloudKey);
+    if (!remote) return false;
+    const merged = mergeCloudProgress(readLocal?.(), remote);
+    applyMerged?.(merged);
+    return true;
+  }
+
+  platform?.adapter?.onPlayGamesChanged?.(({authenticated}) => {
+    syncHomeServiceBar();
+    if (authenticated) void pullAndMerge();
+  });
+
+  platform?.adapter?.onReady?.(() => {
+    void pullAndMerge();
+  });
+
+  syncHomeServiceBar();
+
+  return {
+    pullAndMerge,
+    syncHomeServiceBar,
+    onLevelWin({level, score = 3, completedCount = 0, reviewKey = 'bluhook-review-v1'} = {}) {
+      maybeRequestReview(platform, {key: reviewKey, level, score});
+      const adapter = platform?.adapter;
+      if (!adapter) return;
+      if (cloudKey && adapter.hasSdkData?.()) {
+        const payload = {...(readLocal?.() ?? {}), updatedAt: Date.now()};
+        delete payload.board;
+        void adapter.saveCloudSnapshot(cloudKey, payload);
+      }
+      if (!adapter.isNativeAndroid?.()) return;
+      if (adapter.isPlayGamesAuthenticated?.()) {
+        if (completedCount >= 1) void adapter.unlockAchievement('first_win');
+        if (completedCount >= 10) void adapter.unlockAchievement('levels_10');
+        if (completedCount >= 50) void adapter.unlockAchievement('levels_50');
+        if (completedCount >= 100) void adapter.unlockAchievement('levels_100');
+        if (completedCount > 0) void adapter.submitLeaderboardScore?.('levels_completed', completedCount);
+        clearTimeout(saveTimer);
+        saveTimer = setTimeout(() => {
+          const payload = {...(readLocal?.() ?? {}), updatedAt: Date.now()};
+          delete payload.board;
+          void adapter.saveCloudSnapshot(snapshotName, payload, Math.max(0, Date.now() - startedAt), `Level ${level}`);
+          startedAt = Date.now();
+          onStatus?.('synced');
+        }, 1200);
+      }
+    }
+  };
+}
+
+export function addGamePlayServiceSettings(container, platform, {onStatus = () => {}} = {}) {
+  const adapter = platform?.adapter;
+  if (!container || !adapter?.isNativeAndroid?.()) return;
+
+  if (adapter.isPrivacyOptionsRequired?.() && !container.querySelector('#setting-privacy')) {
+    container.insertAdjacentHTML('beforeend', `<button id="setting-privacy" class="modal-btn" type="button">${playServiceIcon('privacy')}<span>Privacy Settings</span></button>`);
+    container.querySelector('#setting-privacy').onclick = async () => {
+      await adapter.showPrivacyOptions();
+    };
+  }
+
+  if (adapter.isPlayGamesEnabled?.() && !container.querySelector('#setting-leaderboard')) {
+    container.insertAdjacentHTML('beforeend', `
+      <button id="setting-leaderboard" class="modal-btn" type="button">${playServiceIcon('leaderboard')}<span>Leaderboard</span></button>
+      <button id="setting-achievements" class="modal-btn" type="button">${playServiceIcon('achievements')}<span>Achievements</span></button>
+    `);
+    container.querySelector('#setting-leaderboard').onclick = async () => {
+      if (!adapter.isPlayGamesAuthenticated?.()) {
+        const res = await adapter.signInPlayGames();
+        if (!res?.authenticated) { onStatus('Sign in to Google Play Games to view leaderboards.'); return; }
+      }
+      await adapter.showLeaderboard('levels_completed');
+    };
+    container.querySelector('#setting-achievements').onclick = async () => {
+      if (!adapter.isPlayGamesAuthenticated?.()) {
+        const res = await adapter.signInPlayGames();
+        if (!res?.authenticated) { onStatus('Sign in to Google Play Games to view achievements.'); return; }
+      }
+      await adapter.showAchievements();
+    };
+  }
+
+  if (adapter.isBillingAvailable?.() && !container.querySelector('#setting-restore-iap')) {
+    if (!adapter.isAdsRemoved?.()) {
+      container.insertAdjacentHTML('beforeend', `<button id="setting-remove-ads" class="modal-primary" type="button">${playServiceIcon('noAds')}<span>Remove Ads</span></button>`);
+      const removeBtn = container.querySelector('#setting-remove-ads');
+      void adapter.queryProducts().then(products => {
+        const item = products?.[0];
+        if (item?.price && removeBtn.isConnected) {
+          removeBtn.querySelector('span').textContent = `Remove Ads (${item.price})`;
+        }
+      });
+      removeBtn.onclick = async () => {
+        removeBtn.disabled = true;
+        const res = await adapter.purchaseRemoveAds();
+        if (res?.purchased || adapter.isAdsRemoved?.()) {
+          removeBtn.remove();
+          onStatus('Ads removed. Thank you for supporting us!');
+        } else if (res?.pending) {
+          onStatus('Purchase pending approval.');
+        } else if (res?.error && res.error !== 'cancelled') {
+          onStatus('Purchase unavailable right now.');
+        }
+        if (removeBtn.isConnected) removeBtn.disabled = false;
+      };
+    }
+
+    container.insertAdjacentHTML('beforeend', `<button id="setting-restore-iap" class="modal-btn" type="button">${playServiceIcon('restore')}<span>Restore Purchases</span></button>`);
+    const restoreBtn = container.querySelector('#setting-restore-iap');
+    restoreBtn.onclick = async () => {
+      restoreBtn.disabled = true;
+      const res = await adapter.restorePurchases();
+      if (res?.adsRemoved) {
+        container.querySelector('#setting-remove-ads')?.remove();
+        onStatus('Purchases restored — ads removed.');
+      } else {
+        onStatus('No previous purchases found.');
+      }
+      if (restoreBtn.isConnected) restoreBtn.disabled = false;
+    };
   }
 }
 
@@ -211,40 +488,151 @@ export function createRewardedSkip({key, ads, total, onSkip}) {
   };
 }
 
-export function createRewardedHints(ads, button, getContext) {
+export function normalizeHintBank(raw, maxHints = 3) {
+  const cap = Number.isInteger(maxHints) && maxHints > 0 ? maxHints : 3;
+  const hints = Number.isInteger(raw?.hints) && raw.hints >= 0 ? Math.min(cap, raw.hints) : cap;
+  const hintHalf = hints >= cap ? 0 : (raw?.hintHalf === 1 || raw?.hintHalf === true ? 1 : 0);
+  return {hints, hintHalf};
+}
+
+export function creditHintOnLevelComplete(bank, maxHints = 3) {
+  const cap = Number.isInteger(maxHints) && maxHints > 0 ? maxHints : 3;
+  if (bank.hints >= cap) {
+    bank.hints = cap;
+    bank.hintHalf = 0;
+    return bank;
+  }
+  bank.hintHalf = (bank.hintHalf || 0) + 1;
+  if (bank.hintHalf >= 2) {
+    bank.hints = Math.min(cap, bank.hints + 1);
+    bank.hintHalf = 0;
+  }
+  return bank;
+}
+
+export function createHintBank({read, write, maxHints = 3, rewardGrant = maxHints} = {}) {
+  const cap = Number.isInteger(maxHints) && maxHints > 0 ? maxHints : 3;
+  const grant = Number.isInteger(rewardGrant) && rewardGrant > 0 ? rewardGrant : cap;
+  let state = normalizeHintBank(read?.(), cap);
+  const persist = () => { write?.({...state}); };
+  return {
+    count: () => state.hints,
+    half: () => state.hintHalf,
+    max: () => cap,
+    rewardGrant: () => grant,
+    syncFrom(raw) {
+      state = normalizeHintBank(raw, cap);
+      return state.hints;
+    },
+    consume() {
+      if (state.hints <= 0) return false;
+      state.hints--;
+      persist();
+      return true;
+    },
+    onLevelComplete() {
+      creditHintOnLevelComplete(state, cap);
+      persist();
+      return state.hints;
+    },
+    grantAdAndConsume({activate = true} = {}) {
+      const gained = Math.min(cap, Math.max(0, state.hints) + grant);
+      state.hints = activate ? Math.max(0, gained - 1) : gained;
+      if (state.hints >= cap) state.hintHalf = 0;
+      persist();
+      return state.hints;
+    }
+  };
+}
+
+export function normalizePeekBank(raw, maxAdPeeks = 3) {
+  const adCap = Number.isInteger(maxAdPeeks) && maxAdPeeks > 0 ? maxAdPeeks : 3;
+  const freePeek = raw?.freePeek === 0 ? 0 : 1;
+  const adPeeks = Number.isInteger(raw?.adPeeks) && raw.adPeeks >= 0 ? Math.min(adCap, raw.adPeeks) : 0;
+  return {freePeek, adPeeks};
+}
+
+export function createPeekBank({read, write, maxAdPeeks = 3} = {}) {
+  const adCap = Number.isInteger(maxAdPeeks) && maxAdPeeks > 0 ? maxAdPeeks : 3;
+  let state = normalizePeekBank(read?.(), adCap);
+  const persist = () => { write?.({...state}); };
+  return {
+    free: () => state.freePeek,
+    ad: () => state.adPeeks,
+    total: () => state.freePeek + state.adPeeks,
+    canPeek: () => state.freePeek + state.adPeeks > 0,
+    consume() {
+      if (state.freePeek > 0) state.freePeek--;
+      else if (state.adPeeks > 0) state.adPeeks--;
+      else return false;
+      persist();
+      return true;
+    },
+    onLevelComplete() {
+      state.freePeek = 1;
+      state.adPeeks = Math.min(adCap, Math.max(0, state.adPeeks));
+      persist();
+      return state.freePeek + state.adPeeks;
+    },
+    grantAd() {
+      state.adPeeks = adCap;
+      persist();
+      return state.freePeek + state.adPeeks;
+    }
+  };
+}
+
+export function createRewardedHints(ads, button, getContext, {maxHints = 3, rewardGrant = maxHints, read, write, onEmpty = () => {}} = {}) {
   const count = button.querySelector('.hint-count');
-  let remaining = 3;
+  let memory = {hints: maxHints, hintHalf: 0};
+  const bank = createHintBank({
+    maxHints,
+    rewardGrant,
+    read: read ?? (() => memory),
+    write: write ?? (next => { memory = next; })
+  });
   const available = () => ads.rewardAllowed('hint', getContext());
-  const limited = () => ads.provider && !getContext().custom;
+  const limited = () => !getContext().custom;
   const update = () => {
+    const remaining = bank.count();
     const hasAd = !remaining && available();
     count.hidden = !limited();
     count.textContent = hasAd ? 'Ad' : String(remaining);
-    button.setAttribute('aria-label', hasAd ? 'Watch an ad for three hints' :
+    button.setAttribute('aria-label', hasAd ? `Watch an ad for ${rewardGrant} hints` :
       limited() ? `Get a hint. ${remaining} hints remaining` : 'Get a hint');
   };
 
   return {
     update,
-    remaining: () => remaining,
-    reset(value = 3) {
-      remaining = Number.isInteger(value) && value >= 0 && value <= 3 ? value : 3;
+    remaining: () => bank.count(),
+    half: () => bank.half(),
+    onLevelComplete() {
+      if (!limited()) return bank.count();
+      const next = bank.onLevelComplete();
+      update();
+      return next;
+    },
+    reset(value) {
+      if (Number.isInteger(value) && value >= 0) bank.syncFrom({hints: value, hintHalf: bank.half()});
       update();
     },
-    async use(reveal, onChange) {
+    async use(reveal, onChange = () => {}) {
       if (ads.busy) return;
-      if (!limited() || remaining > 0) {
+      if (!limited() || bank.count() > 0) {
         if (reveal() && limited()) {
-          remaining--;
+          bank.consume();
           onChange();
         }
       } else if (available()) {
         const context = getContext();
         await ads.reward('hint', context, () => {
-          if (context.attempt !== getContext().attempt) return;
-          remaining = 3;
+          const sameAttempt = context.attempt === getContext().attempt;
+          const activated = sameAttempt && Boolean(reveal());
+          bank.grantAdAndConsume({activate: activated});
           onChange();
         });
+      } else {
+        onEmpty();
       }
       update();
     }

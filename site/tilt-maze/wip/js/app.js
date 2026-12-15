@@ -3,7 +3,7 @@ import {createGameAdController} from './ads.js';
 import {createPlatformRuntime} from './platform.js';
 import {AttributionService} from './attribution.js';
 import {PlaytestLog} from './telemetry.js';
-import { settingsControlIcon, createGameHaptics, initGameShell, createRewardedSkip, addGameThemeSetting, renderCampaignPicker, bindCampaignPicker, campaignUnlocked, finishGameSplash, readGameSave, writeGameSave } from './game-shell.js';
+import { settingsControlIcon, createGameHaptics, initGameShell, createRewardedSkip, addGameThemeSetting, addGamePlayServiceSettings, createPlayServicesSync, renderCampaignPicker, bindCampaignPicker, campaignUnlocked, finishGameSplash, readGameSave, writeGameSave } from './game-shell.js';
 import { MAZE_LEVELS } from './campaign.js';
 import { WORLDS } from './maze-generator.js';
 import { createMarble, isMarblePinned, MAX_HEALTH, MAZE_STEP, stepMaze } from './maze-engine.js';
@@ -31,11 +31,27 @@ const neutralTilt = {x: 0, y: 0};
 const keys = new Set();
 const mazeLog = new PlaytestLog(undefined, PLATFORM_CONFIG.attribution.storagePrefix + '-playtest-v1');
 const mazeAttribution = new AttributionService(PLATFORM_CONFIG.attribution);
-const mazePlatform = createPlatformRuntime({config: PLATFORM_CONFIG, attribution: mazeAttribution});
+const mazePlatform = createPlatformRuntime({
+  config: PLATFORM_CONFIG,
+  attribution: mazeAttribution,
+  onAudioSuspend: () => mazeAudio.setEnabled(false),
+  onAudioResume: () => mazeAudio.setEnabled(progress.sound && !mazeAds.busy && !mazePlatform.adapter?.isAudioMuted?.())
+});
 const gameHaptics = createGameHaptics(mazePlatform.adapter, progress, () => saveProgress(progress, undefined, progressKey));
 const mazeAds = createGameAdController(mazePlatform, {attribution: mazeAttribution, onEvent: (type, detail) => mazeLog.record(type, detail),
   onPause: () => { clearInput(); mazeAudio.setEnabled(false); },
-  onResume: () => mazeAudio.setEnabled(progress.sound)});
+  onResume: () => mazeAudio.setEnabled(progress.sound && !mazePlatform.adapter?.isAudioMuted?.())});
+const mazePlayServices = createPlayServicesSync(mazePlatform, {
+  ads: mazeAds,
+  cloudKey: progressKey,
+  readLocal: () => progress,
+  applyMerged: merged => {
+    Object.assign(progress.completed, merged.completed ?? {});
+    progress.level = Math.max(progress.level, merged.level ?? 1);
+    if (Number.isInteger(merged.rewardedThrough)) progress.rewardedThrough = Math.max(progress.rewardedThrough ?? 1, merged.rewardedThrough);
+    saveProgress(progress, undefined, progressKey);
+  }
+});
 const keyDirections = {ArrowLeft: [-1,0], a: [-1,0], ArrowRight: [1,0], d: [1,0], ArrowUp: [0,-1], w: [0,-1], ArrowDown: [0,1], s: [0,1]};
 let levelIndex = Math.min(progress.level, mazeUnlocked()) - 1;
 let level, marble, scene;
@@ -209,6 +225,8 @@ function openView(name) {
       : 'Hold and drag on the board, use arrow keys or WASD, or connect a controller (stick, D-pad, or Enable Controller Gyro).';
   }
   if (!modal.open) modal.showModal();
+  const card = modal.querySelector('.modal-card');
+  if (card) card.scrollTop = 0;
   (name === 'win' ? byId('next-level') : byId('close-modal')).focus({preventScroll: true});
 }
 
@@ -261,7 +279,7 @@ function updateSettings() {
 
 function toggleSound() {
   progress.sound = !progress.sound;
-  mazeAudio.setEnabled(progress.sound);
+  mazeAudio.setEnabled(progress.sound && !mazePlatform.adapter?.isAudioMuted?.());
   soundReady();
   updateSettings();
   saveProgress(progress, undefined, progressKey);
@@ -315,6 +333,7 @@ function showSettings() {
   byId('sound-label').innerHTML = settingsControlIcon('sound') + '<span>Sound</span>';
   gameHaptics.addSetting(modal.querySelector('.settings-toggles'));
   addGameThemeSetting(modal.querySelector('.settings-toggles'));
+  addGamePlayServiceSettings(modal.querySelector('.modal-stack'), mazePlatform);
   byId('sound-switch').onclick = toggleSound;
   byId('joystick-switch').onclick = () => {
     joystickEnabled = !joystickEnabled;
@@ -373,10 +392,13 @@ function showWin() {
   progress.completed[levelIndex + 1] = 1;
   progress.level = next ? levelIndex + 2 : levelIndex + 1;
   saveProgress(progress, undefined, progressKey);
+  mazePlayServices.onLevelWin({level: levelIndex + 1, score: marble.health, completedCount: Object.keys(progress.completed).length, reviewKey: 'bluhook-tilt-maze-review-v1'});
   byId('level-pill').style.setProperty('--progress', '100%');
   openView('win');
+  byId('win-caption').textContent = `Level ${String(levelIndex + 1).padStart(2, '0')} cleared`;
   byId('next-label').textContent = next ? 'Next Level' : 'Explore Levels';
   difficultyBadge(byId('next-tier'), next?.difficulty);
+  byId('win-levels').onclick = () => showLevels();
   byId('next-level').onclick = async event => {
     if (!next) return showLevels();
     const button = event.currentTarget;

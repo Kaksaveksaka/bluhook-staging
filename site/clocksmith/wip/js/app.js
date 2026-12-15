@@ -1,4 +1,4 @@
-import { gameHapticsSupported, settingsControlIcon, initGameShell, createRewardedHints, addGameThemeSetting, renderCampaignPicker, bindCampaignPicker, campaignUnlocked, finishGameSplash, readGameSave, writeGameSave } from './game-shell.js';
+import { gameHapticsSupported, settingsControlIcon, initGameShell, createRewardedHints, addGameThemeSetting, addGamePlayServiceSettings, createPlayServicesSync, renderCampaignPicker, bindCampaignPicker, campaignUnlocked, finishGameSplash, readGameSave, writeGameSave } from './game-shell.js';
 import { PLATFORM_CONFIG } from './platform-config.js';
 import { createGameAdController } from './ads.js';
 import { createPlatformRuntime } from './platform.js';
@@ -58,10 +58,27 @@ const clockPlatform = createPlatformRuntime({
 });
 const clockAds = createGameAdController(clockPlatform, {attribution: clockAttribution, onPause: () => { clockLayout.inert = true; cancelClockDrag(); pauseClock(); },
   onResume: () => { clockLayout.inert = false; resumeClock(); }, onEvent: clockRecord});
+const clockPlayServices = createPlayServicesSync(clockPlatform, {
+  ads: clockAds,
+  cloudKey: clockStorage,
+  readLocal: () => clockProgress,
+  applyMerged: merged => {
+    Object.assign(clockProgress.completed, merged.completed ?? {});
+    clockProgress.level = Math.max(clockProgress.level, merged.level ?? 1);
+    if (Number.isInteger(merged.hints)) clockHints.reset(merged.hints);
+    clockStore();
+  }
+});
 
 const clockHints = createRewardedHints(clockAds, clockFind('clock-hint'), () => ({
   level: clockRound.level.id, attempt: clockAttempt, custom: clockRound.level.id <= 2, visible: !document.hidden
-}));
+}), {
+  maxHints: 3,
+  rewardGrant: 3,
+  read: () => ({ hints: clockProgress.hints, hintHalf: clockProgress.hintHalf }),
+  write: next => { clockProgress.hints = next.hints; clockProgress.hintHalf = next.hintHalf; clockStore(); },
+  onEmpty: () => clockExplain('No hints left. Complete levels to earn more.', true, 2400)
+});
 const clockTierClass = label => label.toLowerCase().replace(' ', '-');
 const clockLabel = number => String(number).padStart(2, '0');
 const clockStore = () => saveProgress(clockProgress, undefined, clockStorage);
@@ -90,7 +107,7 @@ function clockStarsMarkup(stars) {
 }
 
 function syncClockSound() {
-  clockAudio.enabled = clockProgress.sound;
+  clockAudio.enabled = clockProgress.sound && !clockPlatform.adapter?.isAudioMuted?.();
   for (const id of ['game-sound', 'home-sound']) {
     const button = clockFind(id);
     button.setAttribute('aria-pressed', String(clockProgress.sound));
@@ -102,7 +119,7 @@ function syncClockSound() {
 function toggleClockSound() {
   clockProgress.sound = !clockProgress.sound;
   syncClockSound();
-  if (clockProgress.sound) clockAudio.warm();
+  if (clockAudio.enabled) clockAudio.warm();
   else clockAudio.suspend();
   clockStore();
 }
@@ -195,7 +212,6 @@ function restoreClockAttempt() {
       (!level.shafts[index].fixed && Number.isInteger(item) && item >= 0 && item < level.tray.length)) &&
     placement.filter(item => item !== null).length === new Set(placement.filter(item => item !== null)).size;
   if (saved?.puzzle !== JSON.stringify(level) || !valid(saved.placement)) return;
-  clockHints.reset(saved.hints);
   clockRound.placement = saved.placement;
   clockRound.history = Array.isArray(saved.history) ? saved.history.filter(valid) : [];
   clockMoves = Number.isSafeInteger(saved.moves) && saved.moves >= 0 ? saved.moves : 0;
@@ -365,11 +381,13 @@ function checkClockRepair(result) {
   const stars = clockFailed === 0 ? 3 : clockFailed < 3 ? 2 : 1;
   clockProgress.completed[level.id] = Math.max(stars, clockProgress.completed[level.id] || 0);
   clockProgress.level = Math.min(level.id + 1, CLOCK_LEVELS.length);
+  clockHints.onLevelComplete();
   clockStore();
   clockRecord('level_complete', { moves: clockMoves, errors: clockFailed, elapsedMs: Math.round(performance.now() - clockStartedAt), stars });
   clockAds.noteWin(level.id);
   clockPlatform.analytics.trackProgression('Complete', level.id, { score: stars });
   clockPlatform.adapter.levelComplete(level.id);
+  clockPlayServices.onLevelWin({ level: level.id, score: stars, completedCount: Object.keys(clockProgress.completed).length, reviewKey: 'bluhook-clocksmith-review-v1' });
   clockWin = { elapsed: 0, stars, phase: 'drive', end: level.milestone ? 4.0 : 2.95 };
   clockLayout.classList.remove('clock-revealed');
   clockLayout.classList.add('clock-cinematic');
@@ -437,13 +455,15 @@ function animateClock(timestamp) {
 
 function pauseClock() {
   clockSuspended = true;
+  clockAudio.enabled = false;
   stopClockMotion();
   clockAudio.suspend();
 }
 
 function resumeClock() {
   clockSuspended = false;
-  if (clockProgress.sound) clockAudio.warm();
+  clockAudio.enabled = clockProgress.sound && !clockPlatform.adapter?.isAudioMuted?.();
+  if (clockAudio.enabled) clockAudio.warm();
   syncClockMotion();
 }
 
@@ -451,8 +471,10 @@ function openClockDialog(view, content) {
   clockDialog.dataset.view = view;
   clockDialog.classList.toggle('modal-wide', view === 'levels');
   clockFind('clock-close').hidden = view === 'win';
-  clockFind('clock-dialog-content').innerHTML = content;
+  const card = clockFind('clock-dialog-content');
+  card.innerHTML = content;
   if (!clockDialog.open) clockDialog.showModal();
+  card.scrollTop = 0;
   syncClockMotion();
 }
 
@@ -473,13 +495,14 @@ function showClockLevels(page, focusPage = false) {
 function showClockResult(stars) {
   const number = clockRound.level.id;
   const last = number === CLOCK_LEVELS.length;
-  openClockDialog('win', `<div class="modal-center"><h2 id="clock-dialog-title" class="modal-heading win">Clock Fixed!</h2>
+  openClockDialog('win', `<div class="modal-center"><h2 id="clock-dialog-title" class="modal-heading win">LEVEL<br>COMPLETE!</h2>
     ${clockStarsMarkup(stars)}<p class="modal-caption">Level ${clockLabel(number)} · ${clockMoves} ${clockMoves === 1 ? 'move' : 'moves'}</p>
     <div class="modal-stack"><button class="modal-green" id="clock-advance" type="button" autofocus>${clockIcon('arrow')}
-      ${last ? 'Explore Levels' : 'Next Level'}${clockBadgeMarkup(CLOCK_LEVELS[number])}</button>
+      <span>${last ? 'Explore Levels' : 'Next Level'}</span>${clockBadgeMarkup(CLOCK_LEVELS[number])}</button>
+      <button id="clock-win-levels" class="modal-btn" type="button">${clockIcon('grid', 'grid-icon')}<span>Levels</span></button>
       <div class="modal-btn-row">
-        <button id="clock-replay" class="modal-btn" type="button">${clockIcon('restart')}Replay</button>
-        <button id="clock-win-home" class="modal-btn" type="button">${clockIcon('home')}Home</button>
+        <button id="clock-replay" class="modal-btn" type="button">${clockIcon('restart')}<span>Replay</span></button>
+        <button id="clock-win-home" class="modal-btn" type="button">${clockIcon('home')}<span>Home</span></button>
       </div></div></div>`);
   clockFind('clock-advance').onclick = async event => {
     if (clockAds.busy) return;
@@ -488,6 +511,7 @@ function showClockResult(stars) {
     await clockAds.betweenLevels({ level: number, transition: 'level_complete', visible: !document.hidden });
     if (clockRound?.level.id === number && clockRound.locked) beginClock(number + 1);
   };
+  clockFind('clock-win-levels').onclick = () => { if (!clockAds.busy) showClockLevels(); };
   clockFind('clock-replay').onclick = () => { if (!clockAds.busy) beginClock(number); };
   clockFind('clock-win-home').onclick = () => { if (!clockAds.busy) homeClock(); };
 }
@@ -505,6 +529,7 @@ function showClockSettings() {
     </div>`);
   clockFind('clock-sound-switch').onclick = toggleClockSound;
   addGameThemeSetting(clockDialog.querySelector('.settings-toggles'));
+  addGamePlayServiceSettings(clockDialog.querySelector('.modal-stack'), clockPlatform, { onStatus: msg => { closeClockDialog(); clockExplain(msg, false, 2800); } });
   clockFind('clock-vibration-switch').onclick = event => {
     clockProgress.vibration = !clockProgress.vibration;
     event.currentTarget.setAttribute('aria-checked', String(clockProgress.vibration));
@@ -643,6 +668,10 @@ clockFind('home-settings').onclick = clockFind('clock-settings').onclick = showC
 clockFind('game-sound').onclick = clockFind('home-sound').onclick = toggleClockSound;
 bindClockControl('clock-skip', skipClockRepair);
 bindClockControl('clock-hint', () => {
+  if (clockHintActive) {
+    showClockGuide();
+    return;
+  }
   void clockHints.use(() => {
     clockHintActive = true;
     showClockGuide();

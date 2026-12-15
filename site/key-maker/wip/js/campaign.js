@@ -1,28 +1,32 @@
 // Start level, keys per round, teeth per key, tallest tooth, seconds per preview.
 const lessons = [
-  [1, 1, 1, 3, 5],
-  [4, 1, 2, 2, 5],
-  [9, 1, 3, 3, 4.6],
-  [16, 1, 4, 3, 4.4],
-  [24, 1, 5, 3, 4.3],
-  [26, 2, 2, 3, 4.8],
-  [33, 2, 3, 3, 4.4],
-  [41, 2, 4, 3, 4.1],
-  [52, 2, 5, 3, 4.0],
-  [61, 2, 4, 4, 3.9],
-  [71, 3, 3, 3, 4.4],
-  [81, 3, 4, 4, 4.1],
-  [91, 3, 5, 4, 3.9],
-  [101, 3, 5, 4, 3.7],
-  [111, 4, 4, 4, 4.0],
+  [1, 1, 2, 2, 4.6],
+  [3, 1, 3, 3, 4.4],
+  [6, 2, 2, 2, 4.4],
+  [10, 2, 3, 3, 4.2],
+  [15, 1, 4, 4, 4.0],
+  [21, 2, 3, 3, 4.1],
+  [28, 2, 4, 4, 3.9],
+  [35, 1, 5, 4, 3.8],
+  [41, 2, 4, 4, 3.8],
+  [48, 2, 5, 4, 3.7],
+  [55, 1, 6, 4, 3.5],
+  [61, 3, 3, 3, 4.2],
+  [71, 2, 5, 4, 3.7],
+  [77, 3, 4, 4, 3.9],
+  [85, 2, 5, 4, 3.6],
+  [91, 3, 5, 4, 3.7],
+  [101, 2, 6, 4, 3.5],
+  [106, 4, 3, 4, 4.1],
+  [113, 4, 4, 4, 3.8],
 ];
 
-const introPatterns = [[2], [1], [3], [1, 2], [2, 0], [0, 1], [2, 1], [1, 1]];
+const introPatterns = [[1, 2], [2, 0], [1, 2, 0], [2, 0, 3], [3, 1, 2]];
 export const KEY_LEVEL_COUNT = 120;
 
 export function keyDifficulty(number) {
-  if (number <= 8) return 'Easy';
-  if (number >= 20 && number % 10 === 0) return 'Very Hard';
+  if (number <= 5) return 'Easy';
+  if (number >= 10 && number % 10 === 0) return 'Very Hard';
   if (number === 12 || number % 10 === 5) return 'Hard';
   return 'Normal';
 }
@@ -67,8 +71,7 @@ export function makeKeyCampaign(seed = 0x6b657931) {
     const veryHard = difficulty === 'Very Hard';
     if (hard || veryHard) teeth = Math.min(6, teeth + 1);
     if (veryHard) maxHeight = Math.min(4, maxHeight + 1);
-    if (number === 110) keyCount = 4;
-    if (number === 13 || (number >= 31 && number % 10 === 1 && number !== 71 && number !== 111)) {
+    if (number >= 21 && number % 10 === 1 && ! [61, 71, 91, 101].includes(number)) {
       teeth = Math.max(2, teeth - 1);
     }
     let keys;

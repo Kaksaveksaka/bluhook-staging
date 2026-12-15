@@ -1,3 +1,4 @@
+// AUTO-SYNCED from packages/puzzle-engine/custom-levels.js — edit the source in packages/ and run "npm run sync".
 import {DIFFICULTIES,validateLevel,analyzeLevel} from './analysis.js';
 const CUSTOM_KEY='arrow-escape-editor-v1';
 export const newCustomId=()=>`custom-${Date.now().toString(36)}-${Math.random().toString(36).slice(2,7)}`;
@@ -22,12 +23,12 @@ export function exportCustomDocument(doc){
   const metrics=analyzeLevel(doc);if(!metrics.solvable)throw new Error(metrics.errors.join(' '));
   return JSON.stringify({...customDocument(doc,doc),measured:{difficulty:metrics.difficulty,score:metrics.score}},null,2);
 }
-export function loadCustomLevels(storage){try{storage??=globalThis.localStorage;const raw=JSON.parse(storage.getItem(CUSTOM_KEY))??[];if(!Array.isArray(raw))return [];return raw.slice(0,20).flatMap(x=>{try{return [readCustomDocument(JSON.stringify(x),{allowEmpty:true})];}catch{return [];}});}catch{return [];}}
-export function saveCustomLevel(doc,storage){
-  try{storage??=globalThis.localStorage;const list=loadCustomLevels(storage).filter(x=>x.id!==doc.id);list.unshift(customDocument(doc,doc));storage.setItem(CUSTOM_KEY,JSON.stringify(list.slice(0,20)));return true;}catch{return false;}
+export function loadCustomLevels(storage,storageKey=CUSTOM_KEY){try{storage??=globalThis.localStorage;const raw=JSON.parse(storage.getItem(storageKey))??[];if(!Array.isArray(raw))return [];return raw.slice(0,20).flatMap(x=>{try{return [readCustomDocument(JSON.stringify(x),{allowEmpty:true})];}catch{return [];}});}catch{return [];}}
+export function saveCustomLevel(doc,storage,storageKey=CUSTOM_KEY){
+  try{storage??=globalThis.localStorage;const list=loadCustomLevels(storage,storageKey).filter(x=>x.id!==doc.id);list.unshift(customDocument(doc,doc));storage.setItem(storageKey,JSON.stringify(list.slice(0,20)));return true;}catch{return false;}
 }
-export function loadPlayableCustom(id,storage){
-  const doc=loadCustomLevels(storage).find(x=>x.id===id);if(!doc)throw new Error('This puzzle is not saved in this browser.');
+export function loadPlayableCustom(id,storage,storageKey=CUSTOM_KEY){
+  const doc=loadCustomLevels(storage,storageKey).find(x=>x.id===id);if(!doc)throw new Error('This puzzle is not saved in this browser.');
   const metrics=analyzeLevel(doc);if(!metrics.solvable)throw new Error(metrics.errors.join(' '));
   return {...doc,number:0,difficulty:metrics.difficulty,metrics,presentationScale:1,minCellPixels:Math.max(doc.cols,doc.rows)>14?24:0,custom:true};
 }

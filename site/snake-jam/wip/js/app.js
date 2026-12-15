@@ -1,4 +1,4 @@
-import { gameHapticsSupported, settingsControlIcon, initGameShell, createRewardedSkip, addGameThemeSetting, renderCampaignPicker, bindCampaignPicker } from './game-shell.js';
+import { gameHapticsSupported, settingsControlIcon, initGameShell, createRewardedSkip, addGameThemeSetting, addGamePlayServiceSettings, createPlayServicesSync, renderCampaignPicker, bindCampaignPicker, creditHintOnLevelComplete } from './game-shell.js';
 import {SnakeJamState, SNAKE_PALETTE, TRAY_CAPACITY, MAX_TRAY_CAPACITY, snakeLevelConfig, generateSnakeLevel, SNAKE_CAMPAIGN_SIZE} from './snake.js';
 import {SnakeRenderer, miniSnakeMarkup} from './snake-renderer.js';
 import {CAMPAIGN_VERSION} from './progression.js';
@@ -45,7 +45,7 @@ const platform = createPlatformRuntime({
   attribution,
   externalProvider: globalThis.SnakeJamAdProvider ?? globalThis.ArrowEscapeAdProvider ?? null,
   onAudioSuspend: () => audioContext?.suspend?.(),
-  onAudioResume: () => { if (progress.sound && !adBusy) audioContext?.resume?.(); },
+  onAudioResume: () => { if (progress.sound && !adBusy && !platform.adapter?.isAudioMuted?.()) audioContext?.resume?.(); },
   onBackButton: handleBackButton
 });
 
@@ -54,11 +54,24 @@ const ads = new AdsController({
   attribution,
   policy: platform.adPolicy,
   onPause: placement => { adBusy = true; renderer.inputLocked = true; ads.hideBanner(); if(placement!=='skip_level')closeModal(); audioContext?.suspend?.(); updateUI(); },
-  onResume: () => { adBusy = false; renderer.inputLocked = false; if (progress.sound) audioContext?.resume?.(); updateUI(); },
+  onResume: () => { adBusy = false; renderer.inputLocked = false; if (progress.sound && !platform.adapter?.isAudioMuted?.()) audioContext?.resume?.(); updateUI(); },
   onEvent: (type, detail) => {
     playtest.record(type, {...detail, attempt: attemptId});
     if (type === 'ad_impression') platform.analytics.trackAdEvent('Show', detail.format === 'rewarded' ? 'RewardedVideo' : 'Interstitial', detail.placement, detail.network ?? 'unknown');
     if (type === 'reward_granted') platform.analytics.trackAdEvent('RewardReceived', 'RewardedVideo', detail.placement, detail.network ?? 'unknown');
+  }
+});
+const playServices = createPlayServicesSync(platform, {
+  ads,
+  cloudKey: SNAKE_PROGRESS_KEY,
+  readLocal: () => progress,
+  applyMerged: merged => {
+    Object.assign(progress.completed, merged.completed ?? {});
+    progress.level = Math.max(progress.level, merged.level ?? 1);
+    if (Number.isInteger(merged.unlocked)) progress.unlocked = Math.max(progress.unlocked ?? 1, merged.unlocked);
+    if (Number.isInteger(merged.hints)) { progress.hints = Math.min(3, Math.max(0, merged.hints)); progress.hintHalf = merged.hintHalf === 1 ? 1 : 0; if (state && !state.level.custom) state.hints = progress.hints; }
+    persist();
+    updateUI();
   }
 });
 
@@ -84,7 +97,7 @@ function stopReviveCountdown() {
 }
 
 function sound(type) {
-  if (!progress.sound || adBusy) return;
+  if (!progress.sound || adBusy || platform.adapter?.isAudioMuted?.()) return;
   try {
     audioContext ??= new (window.AudioContext || window.webkitAudioContext)();
     if (audioContext.state === 'suspended') audioContext.resume();
@@ -195,6 +208,8 @@ function scheduleFitCue(delay = fitCueCount === 0 ? FIT_CUE_DELAY_MS : FIT_CUE_R
 function persist() { saveProgress(progress, undefined, SNAKE_PROGRESS_KEY); }
 function syncBoardProgress() {
   if (!state || state.level.custom) return;
+  progress.hints = Math.min(3, Math.max(0, state.hints));
+  if (progress.hints >= 3) progress.hintHalf = 0;
   if (state.won || state.lost) {
     progress.board = null;
   } else {
@@ -219,8 +234,8 @@ function starsForRun() {
   if (state.mistakes <= 2 && state.revives === 0) return 2;
   return 1;
 }
-function starsMarkup(count) {
-  return Array.from({length: 3}, (_, i) => `<svg class="heart ${i >= count ? 'empty' : ''}" aria-hidden="true"><use href="#i-star"/></svg>`).join('');
+function starsMarkup(count, cls = 'heart') {
+  return Array.from({length: 3}, (_, i) => `<svg class="${cls} ${i >= count ? 'empty' : ''}" aria-hidden="true"><use href="#i-star"/></svg>`).join('');
 }
 
 function updateSoundButton() {
@@ -376,8 +391,10 @@ function startLevel(number, customLevel = null, {stayHome = false, restore = nul
 
   const base = customLevel ?? generateSnakeLevel(Math.max(1, Math.min(SNAKE_CAMPAIGN_SIZE, number)));
   state = new SnakeJamState(base);
+  if (!state.level.custom) state.hints = progress.hints ?? 3;
   if (restore && !state.level.custom && restore.level === state.level.number) {
     state.restoreSaved(restore);
+    state.hints = Math.min(3, state.hints);
   }
   inFlight.clear();
   escapePromises.clear();
@@ -531,10 +548,12 @@ async function attempt(id) {
       const stars = starsForRun();
       if (!state.level.custom) {
         progress.completed[state.level.number] = Math.max(progress.completed[state.level.number] ?? 0, stars);
+        creditHintOnLevelComplete(progress, 3);
         persist();
         ads.noteWin(state.level.number);
         platform.adapter.levelComplete(state.level.number);
         platform.analytics.trackProgression('Complete', state.level.number, {score: stars});
+        playServices.onLevelWin({level: state.level.number, score: stars, completedCount: Object.keys(progress.completed).length, reviewKey: 'bluhook-snake-jam-review-v1'});
       }
       if (!state.level.custom) rewardedSkip.clear(state.level.number);
       playtest.record('level_complete', {campaignRevision: CAMPAIGN_VERSION, attempt: attemptId, level: state.level.number, custom: !!state.level.custom, moves: moveCount, mistakes: state.mistakes, hints: hintsUsed, stars, elapsedMs: Math.round(performance.now() - attemptStartedAt)});
@@ -559,7 +578,8 @@ function showModal(html, {wide = false, closable = true, dismissible = closable}
   $('modal-close').hidden = !closable;
   $('modal-content').innerHTML = html;
   if (!modal.open) modal.showModal();
-  $('modal-content').scrollTop = 0;
+  const card = modal.querySelector('.modal-card');
+  if (card) card.scrollTop = 0;
 }
 
 function closeModal() {
@@ -685,6 +705,7 @@ function showSettings() {
     };
   }
   addGameThemeSetting($('modal-content').querySelector('.settings-toggles'));
+  addGamePlayServiceSettings($('modal-content').querySelector('.modal-stack'), platform, {onStatus: msg => { closeModal(); message(msg); }});
   $('settings-restart').hidden = $('settings-home').hidden = Boolean($('home-screen').closest('.home-mode'));
   $('settings-how').onclick = () => showHow();
   $('settings-levels').disabled = isBusy();
@@ -716,7 +737,7 @@ function showWon() {
   showModal(`
     <div class="modal-center">
       <h2 id="modal-title" class="modal-heading win">LEVEL<br>COMPLETE!</h2>
-      <div class="result-hearts">${starsMarkup(starsForRun())}</div>
+      <div class="result-hearts result-stars">${starsMarkup(starsForRun(), 'star')}</div>
       <div class="modal-stack">
         <button class="modal-green" id="next-level">${icon('arrow')}<span>${nextLabel}</span>${nextBadge}</button>
         <button class="modal-btn" id="win-levels">${icon('grid', 'grid-icon')}<span>Levels</span></button>
@@ -835,12 +856,17 @@ function showHintReward() {
   $('reward-hint').onclick = async () => {
     const current = state;
     closeModal();
+    let picks = [];
     const result = await ads.reward('hint', adContext(), () => {
-      if (state === current && !state.won && !state.lost) { state.hints += 3; syncBoardProgress(); }
+      if (state === current && !state.won && !state.lost) {
+        picks = state.bestHintCandidates(3);
+        const granted = Math.min(3, Math.max(0, state.hints) + 3);
+        state.hints = picks.length ? Math.max(0, granted - 1) : granted;
+        syncBoardProgress();
+      }
     });
     updateUI();
     if (result.rewarded && state === current && !state.won && !state.lost) {
-      const picks = state.bestHintCandidates(3);
       if (picks.length) {
         state.lastHintId = picks[0].id;
         renderer.highlightMany(picks.map(s => s.id));
@@ -977,10 +1003,12 @@ async function rewardRevive() {
       const stars = starsForRun();
       if (!state.level.custom) {
         progress.completed[state.level.number] = Math.max(progress.completed[state.level.number] ?? 0, stars);
+        creditHintOnLevelComplete(progress, 3);
         persist();
         ads.noteWin(state.level.number);
         platform.adapter.levelComplete(state.level.number);
         platform.analytics.trackProgression('Complete', state.level.number, {score: stars});
+        playServices.onLevelWin({level: state.level.number, score: stars, completedCount: Object.keys(progress.completed).length, reviewKey: 'bluhook-snake-jam-review-v1'});
       }
       sound('win');
       celebrate();

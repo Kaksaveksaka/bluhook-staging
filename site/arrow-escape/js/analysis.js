@@ -1,3 +1,4 @@
+// AUTO-SYNCED from packages/puzzle-engine/analysis.js — edit the source in packages/ and run "npm run sync".
 import {DIRECTIONS,key,direction,occupancyFor} from './engine.js';
 
 export const DIFFICULTIES=['Easy','Normal','Hard','Very Hard','Extreme'];

@@ -1,4 +1,51 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
-  <rect x="2" y="2" width="60" height="60" rx="16" fill="#c8b7ff" stroke="#272052" stroke-width="4"/>
-  <g transform="translate(7 6) scale(1.6)" fill="none" stroke="#272052" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M13 10h12a5 5 0 0 1 0 10H11l-3 5H3l4-7"/><ellipse cx="11" cy="15" rx="5" ry="5"/><path d="M11 13.5a1.5 1.5 0 1 0 1.5 1.5M19 13h6"/></g>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">
+  <defs>
+    <clipPath id="badgeClip">
+      <rect x="50" y="50" width="924" height="924" rx="204"/>
+    </clipPath>
+    
+    <linearGradient id="purpleStrip" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#9e84f7"/>
+      <stop offset="55%" stop-color="#8565e8"/>
+      <stop offset="100%" stop-color="#6b4ccf"/>
+    </linearGradient>
+    <linearGradient id="pinkRoller" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#c9285e"/>
+      <stop offset="22%" stop-color="#ff4e82"/>
+      <stop offset="46%" stop-color="#ffa3bf"/>
+      <stop offset="72%" stop-color="#ff4279"/>
+      <stop offset="100%" stop-color="#bf2256"/>
+    </linearGradient>
+  </defs>
+  <rect x="46" y="46" width="932" height="932" rx="206" fill="#fff9ed"/>
+  <g clip-path="url(#badgeClip)">
+    
+  <g transform="translate(512 508) scale(1.24) translate(-512 -508)">
+    <!-- 1. Bottom Vertical Yellow Strip -->
+    <rect x="358" y="198" width="188" height="504" rx="18" fill="#ffe454" stroke="#24148c" stroke-width="11"/>
+    <line x1="382" y1="222" x2="382" y2="678" stroke="#fff8c4" stroke-width="5" stroke-dasharray="14 14" stroke-linecap="round"/>
+    <line x1="522" y1="222" x2="522" y2="678" stroke="#fff8c4" stroke-width="5" stroke-dasharray="14 14" stroke-linecap="round"/>
+
+    <!-- 2. Middle Horizontal Purple Strip -->
+    <rect x="184" y="414" width="656" height="198" rx="18" fill="#24148c" opacity="0.14"/>
+    <rect x="184" y="398" width="656" height="198" rx="18" fill="url(#purpleStrip)" stroke="#24148c" stroke-width="11"/>
+    <rect x="195" y="408" width="634" height="18" rx="8" fill="#cfc0ff" opacity="0.45"/>
+    <line x1="208" y1="428" x2="816" y2="428" stroke="#d5c7ff" stroke-width="5" stroke-dasharray="14 14" stroke-linecap="round"/>
+    <line x1="208" y1="570" x2="816" y2="570" stroke="#d5c7ff" stroke-width="5" stroke-dasharray="14 14" stroke-linecap="round"/>
+
+    <!-- 3. Top Vertical Pink Strip -->
+    <rect x="536" y="302" width="204" height="444" rx="18" fill="#24148c" opacity="0.14"/>
+    <rect x="544" y="298" width="188" height="444" rx="18" fill="#ff3e78" stroke="#24148c" stroke-width="11"/>
+    <rect x="556" y="308" width="164" height="14" rx="6" fill="#ff9bb9" opacity="0.4"/>
+    <line x1="568" y1="322" x2="568" y2="718" stroke="#ffb4c8" stroke-width="5" stroke-dasharray="14 14" stroke-linecap="round"/>
+    <line x1="708" y1="322" x2="708" y2="718" stroke="#ffb4c8" stroke-width="5" stroke-dasharray="14 14" stroke-linecap="round"/>
+
+    <!-- 4. Pink Fabric Roller Head -->
+    <rect x="504" y="754" width="268" height="44" rx="14" fill="#ff477c" stroke="#24148c" stroke-width="11"/>
+    <rect x="524" y="732" width="228" height="88" rx="22" fill="url(#pinkRoller)" stroke="#24148c" stroke-width="11"/>
+    <path d="M614 786 L638 764 L662 786" fill="none" stroke="#24148c" stroke-width="11" stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
+
+  </g>
+  <rect x="28" y="28" width="968" height="968" rx="228" fill="none" stroke="#ff2145" stroke-width="56"/>
 </svg>

@@ -480,16 +480,16 @@ button svg {
 .grid-layer { opacity: 1; transition: opacity .45s ease .15s; }
 .guide-layer { opacity: 1; transition: opacity .45s ease .15s; }
 .grid-dot {
-  fill: #d6c9e9;
+  fill: var(--grid-dot, #d6c9e9);
   transform-box: fill-box;
   transform-origin: center;
 }
 .effects, .juice-burst { pointer-events: none; }
 .arrow-piece { cursor: pointer; outline: none; transition: filter .12s; }
 .arrow-hit { fill: none; stroke: transparent; stroke-width: 28; stroke-linecap: round; stroke-linejoin: round; pointer-events: stroke; }
-.arrow-outline { fill: none; stroke: var(--ink); stroke-width: 9; stroke-linecap: round; stroke-linejoin: round; pointer-events: none; }
+.arrow-outline { fill: none; stroke: var(--art-ink, #160b83); stroke-width: 9; stroke-linecap: round; stroke-linejoin: round; pointer-events: none; }
 .arrow-color { fill: none; stroke-width: 5.5; stroke-linecap: round; stroke-linejoin: round; pointer-events: none; }
-.arrow-head { stroke: var(--ink); stroke-width: 1.5; stroke-linejoin: round; pointer-events: none; }
+.arrow-head { stroke: var(--art-ink, #160b83); stroke-width: 1.5; stroke-linejoin: round; pointer-events: none; }
 .arrow-piece:focus-visible .arrow-outline, .arrow-piece:hover .arrow-outline { stroke: #5851b0; stroke-width: 11; }
 .arrow-piece:focus-visible .arrow-head, .arrow-piece:hover .arrow-head { stroke: #5851b0; stroke-width: 2.5; }
 .arrow-piece.pressed .arrow-outline { stroke-width: 12; stroke: #5949b9; }
@@ -503,7 +503,7 @@ button svg {
 .arrow-piece.blocking .arrow-head { stroke: var(--pink); stroke-width: 6; paint-order: stroke fill; }
 .arrow-piece.escaping .arrow-color { filter: none; }
 .guide-line, .guide-outline { stroke-dasharray: 6 10; stroke-linecap: round; pointer-events: none; }
-.guide-outline { stroke: var(--ink); stroke-width: 6; opacity: .35; }
+.guide-outline { stroke: var(--art-ink, #160b83); stroke-width: 6; opacity: .35; }
 .guide-line { stroke-width: 4.2; opacity: .8; }
 .fit-pulse { animation: fit-pulse .5s ease; }
 
@@ -568,6 +568,7 @@ dialog {
   color: var(--ui-ink);
   width: calc(var(--frame) * 0.845);
   max-width: calc(var(--frame) * 0.845);
+  height: fit-content;
   max-height: 88dvh;
   overflow: visible;
   user-select: none;
@@ -1462,3 +1463,18 @@ dialog::backdrop {
 }
 .reduced-motion .moving-arrows { animation: none !important; }
 .reduced-motion .settings-button:hover svg { transform: none; }
+@media (pointer: coarse), (max-width: 768px) {
+  .board-message {
+    top: 12px;
+    bottom: auto;
+    transform: translate(-50%, -8px);
+    white-space: normal;
+    text-align: center;
+    width: max-content;
+    max-width: 92%;
+    z-index: 8;
+  }
+  .board-message.visible {
+    transform: translate(-50%, 0);
+  }
+}

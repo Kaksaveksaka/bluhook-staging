@@ -37,7 +37,7 @@
   inset: 0;
   display: block;
   width: 100%;
-  height: calc(100% - clamp(17px, 4cqw, 21px));
+  height: calc(100% - clamp(34px, 7.5cqw, 44px));
   overflow: visible;
 }
 .clock-case { fill: #f0e8d5; stroke: #231084; stroke-width: 4; stroke-linejoin: round; }
@@ -150,11 +150,12 @@
 #clock-dialog .settings-toggles { margin-bottom: .9em; }
 #clock-dialog .clock-guide { margin: 0; padding-left: 1.4em; font-weight: 700; line-height: 1.48; }
 #clock-dialog .clock-guide li + li { margin-top: .65em; }
-#clock-dialog .score-stars { margin-bottom: .65em; }
+#clock-advance > svg { width: calc(var(--frame) * 0.09); height: calc(var(--frame) * 0.074); }
 .clock-layout .next-diff-badge svg, #clock-dialog .next-diff-badge svg { inset: auto; }
 
 @media (orientation: landscape) and (max-height: 490px) {
   :root { --frame: min(70vw, 385px); }
+  #clock-dialog { --frame: min(100vw, 56.45dvh); }
   .clock-layout { width: min(96vw, 700px); }
   .clock-layout .game-topbar, .clock-layout .home-topbar { top: max(8px, env(safe-area-inset-top)); }
   .clock-layout .sound-button, .clock-layout .settings-button { width: 40px; height: 40px; padding: 5px; border: 2px solid var(--ui-ink); border-radius: 12px; }
@@ -181,4 +182,24 @@
 @media (prefers-reduced-motion: reduce) {
   .clock-world, .clock-bezel { transition-duration: .01ms !important; }
   .clock-impact, .clock-stage[data-jam] .clock-world, .clock-belt-moving { animation: none; }
+}
+body[data-theme="zen-dark"] {
+  --clock-plate: #353b5c;
+  --clock-hardware-stroke: #8e9dd0;
+  --clock-pace-ink: #d4dcff;
+}
+body[data-theme="zen-dark"] .clock-shaft .shaft-ring { fill: #252b48; stroke: #6e7db3; }
+body[data-theme="zen-dark"] .clock-shaft .shaft-pivot { fill: #1b203d; stroke: #8e9dd0; }
+body[data-theme="zen-dark"] .clock-tray { box-shadow: 0 .95cqw var(--shadow-lilac), inset 0 1.2px #3c4673; }
+body[data-theme="zen-dark"] .clock-tray button { border-color: #566184; }
+@media (pointer: coarse), (max-width: 768px) {
+  #clock-mechanism {
+    top: clamp(34px, 7.5cqw, 44px);
+    bottom: 0;
+  }
+  .clock-feedback {
+    top: 1%;
+    bottom: auto;
+    z-index: 4;
+  }
 }

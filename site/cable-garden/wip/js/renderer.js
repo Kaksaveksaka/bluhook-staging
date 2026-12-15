@@ -314,15 +314,16 @@ export class BoardRenderer {
   reactDots(kind,origin,reducedMotion=false){
     const all=kind==='complete',radius=kind==='wrong'?105:150;
     const maxDistance=all?Math.max(1,...(this.dots??[]).map(({x,y})=>Math.hypot(x-origin[0],y-origin[1]))):radius;
+    const dotFill=this.svg?.ownerDocument?.defaultView?.getComputedStyle?.(this.svg).getPropertyValue('--grid-dot').trim()||'#d6c9e9';
     for(const {dot,x,y} of this.dots??[]){
       const distance=Math.hypot(x-origin[0],y-origin[1]);if(!all&&distance>radius)continue;
       const fill=kind==='wrong'?'#d798ac':all?'#9c88dc':'#b7a7d0';
       const duration=all?950:kind==='wrong'?550:950,delay=reducedMotion?0:all?(distance/maxDistance)*620:Math.min(700,distance*1.25);
       dot.getAnimations?.().forEach(a=>a.cancel());
-      const frames=reducedMotion?[{fill:'#d6c9e9'},{fill},{fill:'#d6c9e9'}]:[
-        {fill:'#d6c9e9',transform:'scale(1)',opacity:.85},
+      const frames=reducedMotion?[{fill:dotFill},{fill},{fill:dotFill}]:[
+        {fill:dotFill,transform:'scale(1)',opacity:.85},
         {fill,transform:`scale(${all?2.05:kind==='wrong'?1.65:1.5})`,opacity:1,offset:.38},
-        {fill:'#d6c9e9',transform:'scale(1)',opacity:.85}
+        {fill:dotFill,transform:'scale(1)',opacity:.85}
       ];
       dot.animate?.(frames,{duration:reducedMotion?200:duration,delay,easing:'cubic-bezier(.37,0,.3,1)'});
     }
@@ -339,13 +340,14 @@ export class BoardRenderer {
     arrow.cells.forEach(([x,y],i)=>add(x,y,i*SPACING));
     for(let step=1,x=head[0]+dx,y=head[1]+dy;x>=0&&y>=0&&x<cols&&y<rows;step++,x+=dx,y+=dy)add(x,y,step*SPACING);
     const total=Math.max(1,distance);
+    const dotFill=this.svg?.ownerDocument?.defaultView?.getComputedStyle?.(this.svg).getPropertyValue('--grid-dot').trim()||'#d6c9e9';
     for(const {dot,travel} of entries){
       const delay=reducedMotion?0:Math.min(duration*.85,duration*Math.sqrt(travel/total));
       dot.getAnimations?.().forEach(a=>a.cancel());
-      const frames=reducedMotion?[{fill:'#d6c9e9'},{fill:'#9c88dc'},{fill:'#d6c9e9'}]:[
-        {fill:'#d6c9e9',transform:'scale(1)',opacity:.85},
+      const frames=reducedMotion?[{fill:dotFill},{fill:'#9c88dc'},{fill:dotFill}]:[
+        {fill:dotFill,transform:'scale(1)',opacity:.85},
         {fill:'#9c88dc',transform:'scale(1.85)',opacity:1,offset:.35},
-        {fill:'#d6c9e9',transform:'scale(1)',opacity:.85}
+        {fill:dotFill,transform:'scale(1)',opacity:.85}
       ];
       dot.animate?.(frames,{duration:reducedMotion?200:620,delay,easing:'cubic-bezier(.37,0,.3,1)'});
     }

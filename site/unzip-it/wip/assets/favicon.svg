@@ -1,18 +1,78 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">
   <defs>
-    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+    <linearGradient id="bg" x1="0.15" y1="0.1" x2="0.88" y2="0.92">
       <stop offset="0%" stop-color="#ff3e62"/>
       <stop offset="55%" stop-color="#ff2145"/>
       <stop offset="100%" stop-color="#d91237"/>
     </linearGradient>
+    <clipPath id="badgeClip">
+      <path d="M254 34 H768 C908 34 990 116 990 256 V768 C990 908 908 990 768 990 H256 C116 990 34 908 34 768 V244 Q210 272 340 364 Q264 218 254 34 Z"/>
+    </clipPath>
   </defs>
-  <rect x="2.5" y="2.5" width="59" height="59" rx="16.5" fill="url(#bg)" stroke="#160b83" stroke-width="3.5"/>
-  <g fill="#fff9e9" opacity="0.28">
-    <circle cx="32" cy="17" r="2.2"/><circle cx="44" cy="17" r="2.2"/>
-    <circle cx="32" cy="29" r="2.2"/><circle cx="44" cy="29" r="2.2"/>
+
+  <!-- Crimson rounded-square badge with top-left unzipped notch -->
+  <path d="M254 34 H768 C908 34 990 116 990 256 V768 C990 908 908 990 768 990 H256 C116 990 34 908 34 768 V244 Q210 272 340 364 Q264 218 254 34 Z" fill="url(#bg)"/>
+
+  <g clip-path="url(#badgeClip)">
+    <!-- 4 faint paper-tint board dots -->
+    <g fill="#fff9e9" opacity="0.28">
+      <circle cx="516" cy="262" r="32"/>
+      <circle cx="704" cy="262" r="32"/>
+      <circle cx="312" cy="466" r="32"/>
+      <circle cx="312" cy="652" r="32"/>
+    </g>
+
+    <!-- YELLOW ZIPPER (underneath): chunkier 5-layer closed ribbon -->
+    <g fill="none" stroke-linejoin="round">
+      <path d="M900 956 L348 368" stroke="#160b83" stroke-width="130" stroke-linecap="round" opacity="0.25" transform="translate(0, 14)"/>
+      <path d="M900 956 L348 368" stroke="#272376" stroke-width="126" stroke-linecap="round"/>
+      <path d="M900 956 L348 368" stroke="#ffe454" stroke-width="102" stroke-linecap="round"/>
+      <path d="M880 935 L356 376" stroke="#272376" stroke-width="54" stroke-dasharray="20 22" stroke-linecap="butt"/>
+      <path d="M880 935 L356 376" stroke="#fff5df" stroke-width="34" stroke-dasharray="12 30" stroke-dashoffset="-4" stroke-linecap="butt"/>
+    </g>
+
+    <!-- OVERLAPPING INDIGO ZIPPER (#6750cc, ON TOP): chunkier crossing + 5-layer closed ribbon -->
+    <g fill="none" stroke-linejoin="round">
+      <path d="M342 780 C456 680 470 508 606 456 C742 404 834 358 968 250" stroke="#160b83" stroke-width="134" stroke-linecap="round" opacity="0.30" transform="translate(8, 18)"/>
+      <path d="M342 780 C456 680 470 508 606 456 C742 404 834 358 968 250" stroke="#4b3ca6" stroke-width="128" stroke-linecap="round" transform="translate(6, 12)"/>
+      <path d="M342 780 C456 680 470 508 606 456 C742 404 834 358 968 250" stroke="#272376" stroke-width="126" stroke-linecap="round"/>
+      <path d="M342 780 C456 680 470 508 606 456 C742 404 834 358 968 250" stroke="#6750cc" stroke-width="102" stroke-linecap="round"/>
+      <path d="M342 780 C456 680 470 508 606 456 C742 404 834 358 968 250" stroke="#272376" stroke-width="54" stroke-dasharray="20 22" stroke-linecap="butt"/>
+      <path d="M342 780 C456 680 470 508 606 456 C742 404 834 358 968 250" stroke="#fff5df" stroke-width="34" stroke-dasharray="12 30" stroke-dashoffset="-4" stroke-linecap="butt"/>
+    </g>
+
+    <!-- Overlapping indigo zipper's game pull-tab at bottom-left -->
+    <g transform="translate(318, 800) rotate(138) scale(8.8)">
+      <rect x="-5" y="-6.6" width="10" height="13.2" rx="2.5" fill="#fff1b0" stroke="#272376" stroke-width="1.7"/>
+      <path d="M-4,-7 H5 Q9,-7 10,-3 V3 Q9,7 5,7 H-4 Q-7,7 -7,4 V-4 Q-7,-7 -4,-7Z M2,-3 H5 Q6,-3 6,-2 V2 Q6,3 5,3 H2 Q1,3 1,2 V-2 Q1,-3 2,-3Z" fill="#ffe454" fill-rule="evenodd" stroke="#272376" stroke-width="1.7" stroke-linejoin="round"/>
+    </g>
   </g>
-  <path d="M19 19 V38 Q19 46 27 46 H48" fill="none" stroke="#160b83" stroke-width="14" stroke-linecap="round"/>
-  <path d="M19 19 V38 Q19 46 27 46 H48" fill="none" stroke="#ffe454" stroke-width="10" stroke-linecap="round"/>
-  <path d="M19 21 V38 Q19 46 27 46 H47" fill="none" stroke="#160b83" stroke-width="5" stroke-dasharray="2 2"/>
-  <path d="M12 15 Q12 10 17 10 H21 Q26 10 26 15 V23 Q26 27 22 27 H16 Q12 27 12 23 Z M17 14 H21 V19 H17 Z" fill="#fff3b1" fill-rule="evenodd" stroke="#160b83" stroke-width="2"/>
+
+  <!-- Clean, curve-following teeth along the top-left unzipped opening -->
+  <g fill="none" stroke-linecap="butt">
+    <!-- Top unzipped arm teeth -->
+    <path d="M312 320 Q232 214 226 60" stroke="#272376" stroke-width="38" stroke-dasharray="20 22"/>
+    <path d="M312 320 Q232 214 226 60" stroke="#fff5df" stroke-width="22" stroke-dasharray="10 32" stroke-dashoffset="-5"/>
+    <!-- Left unzipped arm teeth -->
+    <path d="M314 324 Q202 242 60 218" stroke="#272376" stroke-width="38" stroke-dasharray="20 22"/>
+    <path d="M314 324 Q202 242 60 218" stroke="#fff5df" stroke-width="22" stroke-dasharray="10 32" stroke-dashoffset="-5"/>
+  </g>
+
+  <!-- Two unzipped split arms (chunkier to match widened zippers) -->
+  <g fill="none" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M342 362 Q262 238 258 46" stroke="#272376" stroke-width="68"/>
+    <path d="M342 362 Q262 238 258 46" stroke="#ffe454" stroke-width="48"/>
+    <path d="M342 362 Q222 272 46 250" stroke="#272376" stroke-width="68"/>
+    <path d="M342 362 Q222 272 46 250" stroke="#ffe454" stroke-width="48"/>
+  </g>
+
+  <!-- Yellow zipper's game pull-tab at the unzip fork -->
+  <g transform="translate(340, 358) rotate(47) scale(8.8)">
+    <rect x="-5" y="-6.6" width="10" height="13.2" rx="2.5" fill="#fff1b0" stroke="#272376" stroke-width="1.7"/>
+    <path d="M-4,-7 H5 Q9,-7 10,-3 V3 Q9,7 5,7 H-4 Q-7,7 -7,4 V-4 Q-7,-7 -4,-7Z M2,-3 H5 Q6,-3 6,-2 V2 Q6,3 5,3 H2 Q1,3 1,2 V-2 Q1,-3 2,-3Z" fill="#ffe454" fill-rule="evenodd" stroke="#272376" stroke-width="1.7" stroke-linejoin="round"/>
+  </g>
+
+  <!-- Outer thick UI-ink border around badge (open at top-left split) -->
+  <path d="M254 34 H768 C908 34 990 116 990 256 V768 C990 908 908 990 768 990 H256 C116 990 34 908 34 768 V244"
+        fill="none" stroke="#160b83" stroke-width="44" stroke-linecap="round" stroke-linejoin="round"/>
 </svg>

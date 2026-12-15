@@ -1,4 +1,4 @@
-import { gameHapticsSupported, settingsControlIcon, initGameShell, addGameThemeSetting, renderCampaignPicker, bindCampaignPicker, applyGameTheme, readGameSave } from './game-shell.js';
+import { gameHapticsSupported, settingsControlIcon, initGameShell, addGameThemeSetting, addGamePlayServiceSettings, createPlayServicesSync, renderCampaignPicker, bindCampaignPicker, applyGameTheme, readGameSave, writeGameSave, creditHintOnLevelComplete } from './game-shell.js';
 import {LoopState} from './loop-engine.js';
 import {generateLoopLevel, loopLevelConfig, LOOP_CAMPAIGN_SIZE} from './loop-levels.js';
 import {loadLoopProgress, saveLoopProgress, LOOP_PROGRESS_KEY} from './loop-storage.js';
@@ -67,7 +67,7 @@ const platform = createPlatformRuntime({
   externalProvider: globalThis.ArrowEscapeAdProvider ?? null,
   onAudioSuspend: () => audioCtx?.suspend?.(),
   onAudioResume: () => {
-    if (progress.sound && !adBusy) audioCtx?.resume?.();
+    if (progress.sound && !adBusy && !platform.adapter?.isAudioMuted?.()) audioCtx?.resume?.();
   },
   onBackButton: handleBackButton
 });
@@ -87,7 +87,7 @@ const ads = new AdsController({
   onResume: () => {
     adBusy = false;
     renderer.inputLocked = state?.won || finishing ? true : false;
-    if (progress.sound) audioCtx?.resume?.();
+    if (progress.sound && !platform.adapter?.isAudioMuted?.()) audioCtx?.resume?.();
     updateUI();
   },
   onEvent: (type, detail) => {
@@ -103,6 +103,18 @@ const ads = new AdsController({
     if (type === 'reward_granted') {
       platform.analytics.trackAdEvent('RewardReceived', 'RewardedVideo', detail.placement, detail.network ?? 'unknown');
     }
+  }
+});
+const playServices = createPlayServicesSync(platform, {
+  ads,
+  cloudKey: LOOP_PROGRESS_KEY,
+  readLocal: () => progress,
+  applyMerged: merged => {
+    Object.assign(progress.completed, merged.completed ?? {});
+    progress.level = Math.max(progress.level, merged.level ?? 1);
+    if (Number.isInteger(merged.hints)) { progress.hints = Math.min(3, Math.max(0, merged.hints)); progress.hintHalf = merged.hintHalf === 1 ? 1 : 0; if (state) state.hints = progress.hints; }
+    persist();
+    updateUI();
   }
 });
 
@@ -130,13 +142,15 @@ function applyTheme() {
 }
 
 function syncBoardProgress() {
-  if (!state || state.won) return;
-  progress.board = state.snapshot();
+  if (!state) return;
+  progress.hints = Math.min(3, Math.max(0, state.hints));
+  if (progress.hints >= 3) progress.hintHalf = 0;
+  if (!state.won) progress.board = state.snapshot();
   persist();
 }
 
 function wakeAudio() {
-  if (!progress.sound || adBusy) return null;
+  if (!progress.sound || adBusy || platform.adapter?.isAudioMuted?.()) return null;
   try {
     audioCtx ??= new (window.AudioContext || window.webkitAudioContext)();
     if (audioCtx.state === 'suspended') audioCtx.resume().catch(() => {});
@@ -321,6 +335,8 @@ function openModal(html, {wide = false, closable = true, dismissible = true} = {
   modalDismissible = dismissible;
   $('modal-content').innerHTML = html;
   if (!modal.open) modal.showModal();
+  const card = modal.querySelector('.modal-card');
+  if (card) card.scrollTop = 0;
 }
 
 function closeModal() {
@@ -374,7 +390,11 @@ function startLevel(number, {stayHome = false, restore = null} = {}) {
 
   const level = generateLoopLevel(number);
   state = new LoopState(level);
-  if (restore) state.restore(restore);
+  state.hints = progress.hints ?? 3;
+  if (restore) {
+    state.restore(restore);
+    state.hints = Math.min(3, state.hints);
+  }
 
   attemptSerial++;
   attemptId = `loop-${level.number}-${attemptSerial}`;
@@ -406,12 +426,14 @@ async function completeLevel(originId = null) {
 
   const lvl = state.level;
   progress.completed[lvl.number] = 3;
+  creditHintOnLevelComplete(progress, 3);
   if (lvl.number < LOOP_CAMPAIGN_SIZE && progress.level <= lvl.number) {
     progress.level = lvl.number + 1;
   }
   progress.board = null;
   persist();
   updateUI();
+  playServices.onLevelWin({level: lvl.number, score: 3, completedCount: Object.keys(progress.completed).length, reviewKey: 'bluhook-infinity-loop-review-v1'});
 
   if (!outcomeLogged) {
     outcomeLogged = true;
@@ -534,15 +556,27 @@ function showHintReward() {
   $('reward-hint').onclick = async () => {
     const current = state;
     closeModal();
+    let hintRes = null;
     const res = await ads.reward('hint', adContext(), () => {
       if (state === current && !state.won) {
-        state.hints += 3;
+        state.hints = Math.min(3, Math.max(0, state.hints) + 3);
+        hintRes = state.hint();
         syncBoardProgress();
       }
     });
     updateUI();
-    if (res.rewarded && state === current && !state.won) {
-      showMessage('+3 hints added. Tap Hint anytime.');
+    if (res.rewarded && state === current) {
+      if (hintRes) {
+        hintsUsed++;
+        playtest.record('hint_used', {attempt: attemptId, level: state.level.number});
+        renderer.syncTile(hintRes.tile);
+        renderer.syncClosedStates(state.analysis);
+        renderer.highlightHint(hintRes.tile.id);
+        if (hintRes.won) {
+          completeLevel(hintRes.tile.id);
+          return;
+        }
+      }
       playLoopSound('subloop');
     } else if (!res.rewarded) {
       showMessage('No reward earned. Take your time.');
@@ -635,6 +669,7 @@ function showSettings() {
   const onHome = document.getElementById('home-screen').closest('.home-mode');
   for (const id of ['settings-restart', 'settings-home']) $(id).hidden = Boolean(onHome);
   addGameThemeSetting($('modal-content').querySelector('.settings-toggles'));
+  addGamePlayServiceSettings($('modal-content').querySelector('.modal-stack'), platform, {onStatus: msg => { closeModal(); showMessage(msg); }});
   $('setting-sound').onclick = () => {
     progress.sound = !progress.sound;
     persist();
@@ -720,6 +755,7 @@ function toggleVibration() {
 function toggleTheme() {
   if (adBusy) return;
   progress.theme = progress.theme === 'zen-dark' ? 'paper' : 'zen-dark';
+  writeGameSave('bluhook-theme', progress.theme);
   persist();
   applyTheme();
   playLoopSound(progress.theme === 'zen-dark' ? 'ui-toggle-on' : 'ui-toggle-off');

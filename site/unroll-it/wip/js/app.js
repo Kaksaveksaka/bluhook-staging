@@ -3,7 +3,7 @@ import {createGameAdController} from './ads.js';
 import {createPlatformRuntime} from './platform.js';
 import {AttributionService} from './attribution.js';
 import {PlaytestLog} from './telemetry.js';
-import { settingsControlIcon, createGameHaptics, initGameShell, createRewardedHints, addGameThemeSetting, renderCampaignPicker, bindCampaignPicker, campaignUnlocked, finishGameSplash, readGameSave, writeGameSave } from './game-shell.js';
+import { settingsControlIcon, createGameHaptics, initGameShell, createRewardedHints, addGameThemeSetting, addGamePlayServiceSettings, createPlayServicesSync, renderCampaignPicker, bindCampaignPicker, campaignUnlocked, finishGameSplash, readGameSave, writeGameSave } from './game-shell.js';
 import { CAMPAIGN } from './campaign.js';
 import { FABRICS, analyzePuzzle, compilePuzzle, measurePattern, nextFabricHint, puzzleFromHash, puzzleHash, scorePattern } from './fabric-engine.js';
 import { createFabricBoard, drawGuides, fabricIcon } from './fabric-view.js';
@@ -14,7 +14,7 @@ const find = id => document.getElementById(id);
 const progressKey = 'bluhook-unroll-it-v1';
 const fabricAttemptKey = progressKey + '-attempt';
 const progress = loadProgress(undefined, progressKey);
-const audio = createFabricAudio(() => progress.sound);
+const audio = createFabricAudio(() => progress.sound && !fabricPlatform.adapter?.isAudioMuted?.());
 const motionPreference = matchMedia('(prefers-reduced-motion: reduce)');
 const modal = find('modal');
 const fabricLog = new PlaytestLog(undefined, PLATFORM_CONFIG.attribution.storagePrefix + '-playtest-v1');
@@ -23,6 +23,17 @@ const fabricPlatform = createPlatformRuntime({config: PLATFORM_CONFIG, attributi
 const gameHaptics = createGameHaptics(fabricPlatform.adapter, progress, () => saveProgress(progress, undefined, progressKey));
 const fabricAds = createGameAdController(fabricPlatform, {attribution: fabricAttribution, onEvent: (type, detail) => fabricLog.record(type, detail),
   onPause: () => { find('game').inert = true; }, onResume: () => { find('game').inert = false; }});
+const fabricPlayServices = createPlayServicesSync(fabricPlatform, {
+  ads: fabricAds,
+  cloudKey: progressKey,
+  readLocal: () => progress,
+  applyMerged: merged => {
+    Object.assign(progress.completed, merged.completed ?? {});
+    progress.level = Math.max(progress.level, merged.level ?? 1);
+    if (Number.isInteger(merged.hints)) fabricHints.reset(merged.hints);
+    saveProgress(progress, undefined, progressKey);
+  }
+});
 const draft = puzzleFromHash();
 const fabricUnlocked = () => campaignUnlocked(CAMPAIGN.length, progress);
 const tierLabels = { Easy: 'Easy', Medium: 'Normal', Hard: 'Hard', Expert: 'Very Hard' };
@@ -38,7 +49,12 @@ let busy = false;
 let revision = 0;
 const fabricHints = createRewardedHints(fabricAds, find('hint'), () => ({
   level: currentLevel + 1, attempt: fabricAttempt, custom: Boolean(draft), visible: !document.hidden
-}));
+}), {
+  maxHints: 3,
+  rewardGrant: 3,
+  read: () => ({ hints: progress.hints, hintHalf: progress.hintHalf }),
+  write: next => { progress.hints = next.hints; progress.hintHalf = next.hintHalf; saveProgress(progress, undefined, progressKey); }
+});
 
 function levelNumber(index) {
   return String(index + 1).padStart(2, '0');
@@ -71,7 +87,6 @@ function restoreFabricAttempt() {
     order.every(index => Number.isInteger(index) && index >= 0 && index < model.puzzle.rolls.length);
   if (draft || saved?.level !== currentLevel || saved.puzzle !== JSON.stringify(model.puzzle) || !valid(saved.stack)) return;
   if (measurePattern(model, saved.stack).solved) return;
-  fabricHints.reset(saved.hints);
   stack = saved.stack;
   history = Array.isArray(saved.history) ? saved.history.filter(valid) : [];
   moves = Number.isSafeInteger(saved.moves) && saved.moves >= 0 ? saved.moves : 0;
@@ -187,7 +202,9 @@ function completeLevel(generation) {
     fabricPlatform.analytics.trackProgression('Complete', id, {score: stars});
     progress.completed[id] = Math.max(stars, progress.completed[id] || 0);
     progress.level = Math.min(id + 1, CAMPAIGN.length);
+    fabricHints.onLevelComplete();
     saveProgress(progress, undefined, progressKey);
+    fabricPlayServices.onLevelWin({level: id, score: stars, completedCount: Object.keys(progress.completed).length, reviewKey: 'bluhook-unroll-it-review-v1'});
   }
   audio.cue('win');
   void gameHaptics.pulse('medium');
@@ -216,6 +233,8 @@ function openView(view) {
   modal.classList.toggle('modal-wide', view === 'levels' || view === 'target');
   if (!modal.open) modal.showModal();
   else (view === 'win' ? find('next-level') : close).focus();
+  const card = modal.querySelector('.modal-card');
+  if (card) card.scrollTop = 0;
 }
 
 function setHome(home) {
@@ -232,6 +251,7 @@ function showSettings() {
   find('sound-label').innerHTML = settingsControlIcon('sound') + '<span>Sound</span>';
   gameHaptics.addSetting(modal.querySelector('.settings-toggles'));
   addGameThemeSetting(modal.querySelector('.settings-toggles'));
+  addGamePlayServiceSettings(modal.querySelector('.modal-stack'), fabricPlatform);
   const home = find('fabric-stage').hidden;
   find('reset').hidden = find('settings-home').hidden = home;
   find('sound-switch').onclick = toggleSound;
@@ -277,6 +297,8 @@ function showResult(stars) {
   find('next-label').textContent = draft ? 'Back to Workshop' : next ? 'Next Level' : 'Explore Levels';
   challengeBadge(find('next-tier'), draft ? undefined : next?.tier);
   find('next-level').onclick = advanceLevel;
+  find('win-levels').hidden = Boolean(draft);
+  find('win-levels').onclick = () => showBook();
   find('win-retry').onclick = restart;
   find('win-home').onclick = () => {
     if (!draft && next) setupLevel(currentLevel + 1);

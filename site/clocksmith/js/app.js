@@ -60,6 +60,7 @@ const clockAds = createGameAdController(clockPlatform, {attribution: clockAttrib
   onResume: () => { clockLayout.inert = false; resumeClock(); }, onEvent: clockRecord});
 const clockPlayServices = createPlayServicesSync(clockPlatform, {
   ads: clockAds,
+  cloudKey: clockStorage,
   readLocal: () => clockProgress,
   applyMerged: merged => {
     Object.assign(clockProgress.completed, merged.completed ?? {});
@@ -106,7 +107,7 @@ function clockStarsMarkup(stars) {
 }
 
 function syncClockSound() {
-  clockAudio.enabled = clockProgress.sound;
+  clockAudio.enabled = clockProgress.sound && !clockPlatform.adapter?.isAudioMuted?.();
   for (const id of ['game-sound', 'home-sound']) {
     const button = clockFind(id);
     button.setAttribute('aria-pressed', String(clockProgress.sound));
@@ -118,7 +119,7 @@ function syncClockSound() {
 function toggleClockSound() {
   clockProgress.sound = !clockProgress.sound;
   syncClockSound();
-  if (clockProgress.sound) clockAudio.warm();
+  if (clockAudio.enabled) clockAudio.warm();
   else clockAudio.suspend();
   clockStore();
 }
@@ -454,13 +455,15 @@ function animateClock(timestamp) {
 
 function pauseClock() {
   clockSuspended = true;
+  clockAudio.enabled = false;
   stopClockMotion();
   clockAudio.suspend();
 }
 
 function resumeClock() {
   clockSuspended = false;
-  if (clockProgress.sound) clockAudio.warm();
+  clockAudio.enabled = clockProgress.sound && !clockPlatform.adapter?.isAudioMuted?.();
+  if (clockAudio.enabled) clockAudio.warm();
   syncClockMotion();
 }
 

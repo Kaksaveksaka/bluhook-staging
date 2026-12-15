@@ -50,6 +50,13 @@ export function loadProgress(storage, storageKey=STORAGE_KEY) {
   } catch { return defaults(); }
 }
 export function saveProgress(progress,storage,storageKey=STORAGE_KEY) {
-  try { storage??=globalThis.localStorage; storage.setItem(storageKey,JSON.stringify(progress)); return true; }
-  catch { return false; }
+  const serialized=JSON.stringify(progress);
+  const syncCloud=!storage;
+  let saved=false;
+  try { storage??=globalThis.localStorage; storage.setItem(storageKey,serialized); saved=true; }
+  catch { if (!syncCloud) return false; }
+  if(syncCloud){
+    try { if(globalThis.__bluhookCloudStorage?.setItem){ globalThis.__bluhookCloudStorage.setItem(storageKey,serialized); saved=true; } } catch {}
+  }
+  return saved;
 }

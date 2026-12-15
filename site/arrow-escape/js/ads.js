@@ -1,3 +1,4 @@
+// AUTO-SYNCED from packages/core/ads.js — edit the source in packages/ and run "npm run sync".
 // Ad pacing and consent enforcement. Supports both the default legacy policy
 // (preserved for standalone unit tests) and the segmented time-interval policy
 // used across Web, Playgama, and Android Play Store builds (with zero in-house ads).
@@ -72,6 +73,7 @@ export class AdsController {
     this.seenWins = new Set();
     this.rewards = new Map();
     this.busy = false;
+    this.adsRemoved = false;
     this.banner = null;
 
     if (this.attribution?.subscribe) {
@@ -85,6 +87,11 @@ export class AdsController {
 
   setProvider(provider) {
     this.provider = provider;
+  }
+
+  setAdsRemoved(removed) {
+    this.adsRemoved = Boolean(removed);
+    if (this.adsRemoved) this.hideBanner();
   }
 
   isSegmented() {
@@ -122,10 +129,10 @@ export class AdsController {
   }
 
   rewardAllowed(placement, context) {
-    if (!['hint', 'revive'].includes(placement) || this.busy || context.custom || context.visible === false) return false;
+    if (!['hint', 'delete', 'undo', 'revive', 'extra_slot', 'skip_level'].includes(placement) || this.busy || context.custom || context.visible === false) return false;
     if (!this.isSegmented() && context.level < this.policy.firstAdLevel) return false;
     const used = this.rewards.get(`${context.attempt}:${placement}`) ?? 0;
-    const cap = placement === 'hint' ? this.policy.maxHintRewards : this.policy.maxRevives;
+    const cap = placement === 'skip_level' ? 1 : (placement === 'revive' || placement === 'extra_slot') ? this.policy.maxRevives : this.policy.maxHintRewards;
     const cooldownMs = this.isSegmented()
       ? Number(this.policy.rewardCooldownSec ?? 30) * 1000
       : this.policy.rewardCooldownMs;
@@ -133,7 +140,7 @@ export class AdsController {
   }
 
   interstitialAllowed(context) {
-    if (this.busy || context.custom || context.visible === false || context.transition !== 'level_complete') return false;
+    if (this.adsRemoved || this.busy || context.custom || context.visible === false || context.transition !== 'level_complete') return false;
     if (!this.ready('interstitial', 'level_complete')) return false;
 
     if (this.isSegmented()) {
@@ -155,7 +162,7 @@ export class AdsController {
 
   bannerAllowed(context) {
     const screens = this.policy.bannerScreens ?? ['levels', 'results'];
-    if (this.busy || context.custom || !screens.includes(context.screen)) return false;
+    if (this.adsRemoved || this.busy || context.custom || !screens.includes(context.screen)) return false;
     if (this.isSegmented()) {
       const allowedForSegment = this.isOrganic(context)
         ? Boolean(this.policy.bannerForOrganic)
@@ -172,7 +179,7 @@ export class AdsController {
     this.hideBanner();
     let earned = false, shown = false, network = null;
     try {
-      this.onPause();
+      this.onPause(placement);
       return await new Promise(resolve => {
         let done = false;
         const finish = (error, meta = {}) => {
@@ -244,4 +251,27 @@ export class AdsController {
     try { this.banner?.destroy?.(); } catch {}
     this.banner = null;
   }
+}
+
+export function createGameAdController(platform, options = {}) {
+  const {onEvent, ...hooks} = options;
+  const controller = new AdsController({
+    provider: platform.adProvider,
+    policy: platform.adPolicy,
+    ...hooks,
+    onEvent(type, detail) {
+      onEvent?.(type, detail);
+      if (type === 'ad_impression') platform.analytics.trackAdEvent('Show',
+        detail.format === 'rewarded' ? 'RewardedVideo' : 'Interstitial', detail.placement, detail.network ?? 'unknown');
+      if (type === 'reward_granted') platform.analytics.trackAdEvent('RewardReceived',
+        'RewardedVideo', detail.placement, detail.network ?? 'unknown');
+    }
+  });
+  if (platform.adapter?.isAdsRemoved?.()) {
+    controller.setAdsRemoved(true);
+  }
+  platform.adapter?.onEntitlementsChanged?.(({adsRemoved}) => {
+    controller.setAdsRemoved(Boolean(adsRemoved));
+  });
+  return controller;
 }

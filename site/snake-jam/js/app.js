@@ -45,7 +45,7 @@ const platform = createPlatformRuntime({
   attribution,
   externalProvider: globalThis.SnakeJamAdProvider ?? globalThis.ArrowEscapeAdProvider ?? null,
   onAudioSuspend: () => audioContext?.suspend?.(),
-  onAudioResume: () => { if (progress.sound && !adBusy) audioContext?.resume?.(); },
+  onAudioResume: () => { if (progress.sound && !adBusy && !platform.adapter?.isAudioMuted?.()) audioContext?.resume?.(); },
   onBackButton: handleBackButton
 });
 
@@ -54,7 +54,7 @@ const ads = new AdsController({
   attribution,
   policy: platform.adPolicy,
   onPause: placement => { adBusy = true; renderer.inputLocked = true; ads.hideBanner(); if(placement!=='skip_level')closeModal(); audioContext?.suspend?.(); updateUI(); },
-  onResume: () => { adBusy = false; renderer.inputLocked = false; if (progress.sound) audioContext?.resume?.(); updateUI(); },
+  onResume: () => { adBusy = false; renderer.inputLocked = false; if (progress.sound && !platform.adapter?.isAudioMuted?.()) audioContext?.resume?.(); updateUI(); },
   onEvent: (type, detail) => {
     playtest.record(type, {...detail, attempt: attemptId});
     if (type === 'ad_impression') platform.analytics.trackAdEvent('Show', detail.format === 'rewarded' ? 'RewardedVideo' : 'Interstitial', detail.placement, detail.network ?? 'unknown');
@@ -63,6 +63,7 @@ const ads = new AdsController({
 });
 const playServices = createPlayServicesSync(platform, {
   ads,
+  cloudKey: SNAKE_PROGRESS_KEY,
   readLocal: () => progress,
   applyMerged: merged => {
     Object.assign(progress.completed, merged.completed ?? {});
@@ -96,7 +97,7 @@ function stopReviveCountdown() {
 }
 
 function sound(type) {
-  if (!progress.sound || adBusy) return;
+  if (!progress.sound || adBusy || platform.adapter?.isAudioMuted?.()) return;
   try {
     audioContext ??= new (window.AudioContext || window.webkitAudioContext)();
     if (audioContext.state === 'suspended') audioContext.resume();

@@ -1,3 +1,4 @@
+// AUTO-SYNCED from packages/puzzle-engine/motion.js — edit the source in packages/ and run "npm run sync".
 import {direction} from './engine.js';
 
 // Stop the moving arrow's tip at the first blocking stroke, not at its center.

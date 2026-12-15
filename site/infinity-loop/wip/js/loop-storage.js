@@ -4,6 +4,8 @@ export const loopDefaults = () => ({
   level: 1,
   completed: {},
   board: null,
+  hints: 3,
+  hintHalf: 0,
   sound: true,
   vibration: true,
   theme: 'paper',
@@ -39,12 +41,18 @@ export function loadLoopProgress(storage, storageKey = LOOP_PROGRESS_KEY) {
         completed[level] = score;
       }
     }
+    const board = sanitizeLoopBoard(saved.board);
+    const hints = Number.isInteger(saved.hints) && saved.hints >= 0 ? Math.min(3, saved.hints)
+      : (board ? Math.min(3, board.hints) : 3);
+    const hintHalf = hints >= 3 ? 0 : (saved.hintHalf === 1 || saved.hintHalf === true ? 1 : 0);
     const theme = saved.theme === 'zen-dark' ? 'zen-dark' : 'paper';
     return {
       ...loopDefaults(),
       completed,
       level: Number.isInteger(saved.level) && saved.level > 0 && saved.level <= 999999 ? saved.level : 1,
-      board: sanitizeLoopBoard(saved.board),
+      board,
+      hints,
+      hintHalf,
       sound: typeof saved.sound === 'boolean' ? saved.sound : true,
       vibration: typeof saved.vibration === 'boolean' ? saved.vibration : true,
       theme,
@@ -56,11 +64,18 @@ export function loadLoopProgress(storage, storageKey = LOOP_PROGRESS_KEY) {
 }
 
 export function saveLoopProgress(progress, storage, storageKey = LOOP_PROGRESS_KEY) {
+  const serialized = JSON.stringify(progress);
+  const syncCloud = !storage;
+  let saved = false;
   try {
     storage ??= globalThis.localStorage;
-    storage.setItem(storageKey, JSON.stringify(progress));
-    return true;
+    storage.setItem(storageKey, serialized);
+    saved = true;
   } catch {
-    return false;
+    if (!syncCloud) return false;
   }
+  if (syncCloud) {
+    try { if (globalThis.__bluhookCloudStorage?.setItem) { globalThis.__bluhookCloudStorage.setItem(storageKey, serialized); saved = true; } } catch {}
+  }
+  return saved;
 }

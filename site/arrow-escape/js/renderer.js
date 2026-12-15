@@ -1,3 +1,4 @@
+// AUTO-SYNCED from packages/puzzle-engine/renderer.js — edit the source in packages/ and run "npm run sync".
 import {direction} from './engine.js';
 import {BoardCamera,detailZoomForViewport} from './camera.js';
 import {collisionTravel,trailSampler} from './motion.js';
@@ -12,18 +13,23 @@ export function el(tag,attrs={}) {
 export const toPoint=([x,y])=>[x*SPACING+MARGIN,y*SPACING+MARGIN];
 const dist=(a,b)=>Math.hypot(b[0]-a[0],b[1]-a[1]);
 
-export function roundedPath(points) {
-  if (points.length<2) return '';
-  let d=`M${points[0][0]},${points[0][1]}`;
+export function roundedCorners(points, bendRadius=6) {
+  const corners=[];
   for (let i=1;i<points.length-1;i++) {
     const [prev,p,next]=[points[i-1],points[i],points[i+1]];
     const a=dist(prev,p),b=dist(p,next);
     if (!a||!b) continue;
-    const radius=Math.min(6,a/2,b/2);
+    const radius=Math.min(bendRadius,a/2,b/2);
     const enter=[p[0]-(p[0]-prev[0])/a*radius,p[1]-(p[1]-prev[1])/a*radius];
     const leave=[p[0]+(next[0]-p[0])/b*radius,p[1]+(next[1]-p[1])/b*radius];
-    d+=`L${enter[0]},${enter[1]}Q${p[0]},${p[1]} ${leave[0]},${leave[1]}`;
+    corners.push({enter,control:p,leave});
   }
+  return corners;
+}
+export function roundedPath(points) {
+  if (points.length<2) return '';
+  let d=`M${points[0][0]},${points[0][1]}`;
+  for(const {enter,control,leave} of roundedCorners(points))d+=`L${enter}Q${control} ${leave}`;
   return d+`L${points.at(-1)[0]},${points.at(-1)[1]}`;
 }
 export function headPoints([x,y],[dx,dy]) {
@@ -37,8 +43,8 @@ function drawGeometry(group,points,dir) {
 }
 
 export class BoardRenderer {
-  constructor(svg) {
-    this.svg=svg;this.groups=new Map();this.highlightedIds=new Set();this.camera=new BoardCamera(1,1,{panPadX:.42,panPadY:.26});this.pointers=new Map();this.dragged=false;this.ignoreClick=false;
+  constructor(svg,{showGrid=true}={}) {
+    this.svg=svg;this.showGrid=showGrid;this.groups=new Map();this.highlightedIds=new Set();this.camera=new BoardCamera(1,1,{panPadX:.42,panPadY:.26});this.pointers=new Map();this.dragged=false;this.ignoreClick=false;
     this.escapeLayer=el('svg',{class:'escape-layer','aria-hidden':'true',preserveAspectRatio:svg.getAttribute('preserveAspectRatio')||'xMidYMid meet'});
     svg.after?.(this.escapeLayer);
     this.bindGestures();
@@ -131,6 +137,8 @@ export class BoardRenderer {
       this.cancelCameraAnim();
       this.pendingDetailZoom=false;
       if(e.button!==0&&e.pointerType==='mouse')return;
+      if(this.onPiecePointerDown?.(e))return;
+      if(this.cameraGesturesEnabled===false)return;
       if(!points.size){this.dragged=false;this.ignoreClick=false;this.origin={x:e.clientX,y:e.clientY};this.last={...this.origin};}
       points.set(e.pointerId,{x:e.clientX,y:e.clientY});
       if(points.size===1){
@@ -142,7 +150,7 @@ export class BoardRenderer {
       }
     });
     const onMove=e=>{
-      if(this.inputLocked)return;
+      if(this.inputLocked||this.cameraGesturesEnabled===false)return;
       this.pendingDetailZoom=false;
       if(!points.has(e.pointerId))return;
       points.set(e.pointerId,{x:e.clientX,y:e.clientY});
@@ -189,14 +197,14 @@ export class BoardRenderer {
     svg.addEventListener('click',e=>{if(this.ignoreClick){e.preventDefault();e.stopImmediatePropagation();} },true);
     svg.addEventListener('dragstart',e=>e.preventDefault());
     svg.addEventListener('wheel',e=>{
-      if(this.inputLocked)return;
+      if(this.inputLocked||this.cameraGesturesEnabled===false)return;
       this.cancelCameraAnim();
       this.pendingDetailZoom=false;
       e.preventDefault();const delta=e.deltaY*(e.deltaMode===1?16:1),point=this.worldPoint(e.clientX,e.clientY);
       this.camera.zoomAt(Math.exp(-Math.max(-500,Math.min(500,delta))*.002),...point,this.viewportAspect());this.applyCamera();
     },{passive:false});
     const handleKey=e=>{
-      if(this.inputLocked)return;
+      if(this.inputLocked||this.cameraGesturesEnabled===false)return;
       this.pendingDetailZoom=false;
       if(['+','=','-','0','ArrowLeft','ArrowRight','ArrowUp','ArrowDown'].includes(e.key)){
         if(['INPUT','TEXTAREA','SELECT'].includes(e.target?.tagName))return;
@@ -227,6 +235,15 @@ export class BoardRenderer {
     }
     setTimeout(()=>burst.remove(),550);
   }
+  orderedPieces(state){return state.remaining;}
+  pieceAnchor(arrow){return toPoint(arrow.cells.at(-1));}
+  makePiece(arrow){
+    const dir=direction(arrow),dirName=dir[0]>0?'right':dir[0]<0?'left':dir[1]>0?'down':'up';
+    const group=el('g',{class:'arrow-piece','data-id':arrow.id,role:'button',tabindex:0,'aria-label':`Arrow ${arrow.id+1}, pointing ${dirName}. Press Enter to release.`});
+    group.append(el('path',{class:'arrow-outline'}),el('path',{class:'arrow-color',stroke:COLORS[arrow.color]}),el('polygon',{class:'arrow-head',fill:COLORS[arrow.color]}),el('path',{class:'arrow-hit'}));
+    drawGeometry(group,arrow.cells.map(toPoint),dir);
+    return group;
+  }
   render(state,guides=false) {
     const newLevel=this.state?.level!==state.level;
     this.state=state;
@@ -236,20 +253,19 @@ export class BoardRenderer {
     if(newLevel){this.camera.reset(this.width,this.height,state.level.presentationScale??1);this.pendingDetailZoom=!!state.level.minCellPixels;if(this.pendingDetailZoom)this.startDetailView();}
     this.applyCamera();
     this.svg.replaceChildren(); this.escapeLayer?.replaceChildren(); this.groups.clear(); this.highlightedIds.clear();
-    const grid=el('g',{class:'grid-layer','aria-hidden':'true'});this.dots=[];this.dotMap=new Map();
-    const cells=state.level.mask??Array.from({length:cols*rows},(_,i)=>[i%cols,Math.floor(i/cols)]);
-    for (const [x,y] of cells) {
-      const [cx,cy]=toPoint([x,y]),dot=el('circle',{cx,cy,r:1.8,class:'grid-dot'});
-      grid.append(dot);const entry={dot,x:cx,y:cy};this.dots.push(entry);this.dotMap.set(`${x},${y}`,entry);
+    if(this.showGrid){
+      const grid=el('g',{class:'grid-layer','aria-hidden':'true'});this.dots=[];this.dotMap=new Map();
+      const cells=state.level.mask??Array.from({length:cols*rows},(_,i)=>[i%cols,Math.floor(i/cols)]);
+      for (const [x,y] of cells) {
+        const [cx,cy]=toPoint([x,y]),dot=el('circle',{cx,cy,r:1.8,class:'grid-dot'});
+        grid.append(dot);const entry={dot,x:cx,y:cy};this.dots.push(entry);this.dotMap.set(`${x},${y}`,entry);
+      }
+      this.svg.append(grid);
     }
-    this.svg.append(grid);
     this.guideLayer=el('g',{class:'guide-layer','aria-hidden':'true'});this.svg.append(this.guideLayer);
     const pieces=el('g',{class:'pieces'});this.svg.append(pieces);
-    for (const arrow of state.remaining) {
-      const dir=direction(arrow),dirName=dir[0]>0?'right':dir[0]<0?'left':dir[1]>0?'down':'up';
-      const group=el('g',{class:'arrow-piece','data-id':arrow.id,role:'button',tabindex:0,'aria-label':`Arrow ${arrow.id+1}, pointing ${dirName}. Press Enter to release.`});
-      group.append(el('path',{class:'arrow-outline'}),el('path',{class:'arrow-color',stroke:COLORS[arrow.color]}),el('polygon',{class:'arrow-head',fill:COLORS[arrow.color]}),el('path',{class:'arrow-hit'}));
-      drawGeometry(group,arrow.cells.map(toPoint),dir);
+    for (const arrow of this.orderedPieces(state)) {
+      const group=this.makePiece(arrow);
       pieces.append(group);this.groups.set(arrow.id,group);
     }
     this.effects=el('g',{'aria-hidden':'true',class:'effects'});this.svg.append(this.effects);
@@ -282,7 +298,7 @@ export class BoardRenderer {
     }
     firstGroup?.focus({preventScroll:true});
     if(firstArrow){
-      const [x,y]=toPoint(firstArrow.cells.at(-1)),v=this.camera.view;
+      const [x,y]=this.pieceAnchor(firstArrow),v=this.camera.view;
       if(x<v.x+20||y<v.y+20||x>v.x+v.width-20||y>v.y+v.height-20){this.camera.cx=x;this.camera.cy=y;this.camera.clamp(this.viewportAspect());this.applyCamera();}
     }
   }
@@ -298,15 +314,16 @@ export class BoardRenderer {
   reactDots(kind,origin,reducedMotion=false){
     const all=kind==='complete',radius=kind==='wrong'?105:150;
     const maxDistance=all?Math.max(1,...(this.dots??[]).map(({x,y})=>Math.hypot(x-origin[0],y-origin[1]))):radius;
+    const dotFill=this.svg?.ownerDocument?.defaultView?.getComputedStyle?.(this.svg).getPropertyValue('--grid-dot').trim()||'#d6c9e9';
     for(const {dot,x,y} of this.dots??[]){
       const distance=Math.hypot(x-origin[0],y-origin[1]);if(!all&&distance>radius)continue;
       const fill=kind==='wrong'?'#d798ac':all?'#9c88dc':'#b7a7d0';
       const duration=all?950:kind==='wrong'?550:950,delay=reducedMotion?0:all?(distance/maxDistance)*620:Math.min(700,distance*1.25);
       dot.getAnimations?.().forEach(a=>a.cancel());
-      const frames=reducedMotion?[{fill:'#d6c9e9'},{fill},{fill:'#d6c9e9'}]:[
-        {fill:'#d6c9e9',transform:'scale(1)',opacity:.85},
+      const frames=reducedMotion?[{fill:dotFill},{fill},{fill:dotFill}]:[
+        {fill:dotFill,transform:'scale(1)',opacity:.85},
         {fill,transform:`scale(${all?2.05:kind==='wrong'?1.65:1.5})`,opacity:1,offset:.38},
-        {fill:'#d6c9e9',transform:'scale(1)',opacity:.85}
+        {fill:dotFill,transform:'scale(1)',opacity:.85}
       ];
       dot.animate?.(frames,{duration:reducedMotion?200:duration,delay,easing:'cubic-bezier(.37,0,.3,1)'});
     }
@@ -323,13 +340,14 @@ export class BoardRenderer {
     arrow.cells.forEach(([x,y],i)=>add(x,y,i*SPACING));
     for(let step=1,x=head[0]+dx,y=head[1]+dy;x>=0&&y>=0&&x<cols&&y<rows;step++,x+=dx,y+=dy)add(x,y,step*SPACING);
     const total=Math.max(1,distance);
+    const dotFill=this.svg?.ownerDocument?.defaultView?.getComputedStyle?.(this.svg).getPropertyValue('--grid-dot').trim()||'#d6c9e9';
     for(const {dot,travel} of entries){
       const delay=reducedMotion?0:Math.min(duration*.85,duration*Math.sqrt(travel/total));
       dot.getAnimations?.().forEach(a=>a.cancel());
-      const frames=reducedMotion?[{fill:'#d6c9e9'},{fill:'#9c88dc'},{fill:'#d6c9e9'}]:[
-        {fill:'#d6c9e9',transform:'scale(1)',opacity:.85},
+      const frames=reducedMotion?[{fill:dotFill},{fill:'#9c88dc'},{fill:dotFill}]:[
+        {fill:dotFill,transform:'scale(1)',opacity:.85},
         {fill:'#9c88dc',transform:'scale(1.85)',opacity:1,offset:.35},
-        {fill:'#d6c9e9',transform:'scale(1)',opacity:.85}
+        {fill:dotFill,transform:'scale(1)',opacity:.85}
       ];
       dot.animate?.(frames,{duration:reducedMotion?200:620,delay,easing:'cubic-bezier(.37,0,.3,1)'});
     }

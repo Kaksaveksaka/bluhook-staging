@@ -1,6 +1,71 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
-  <rect width="64" height="64" rx="16" fill="#fff9ed" stroke="#160b83" stroke-width="4"/>
-  <path d="M18 32c0-7.7 6.3-14 14-14 7.4 0 11.4 5.8 14 14 2.6 8.2 6.6 14 14 14" fill="none"/>
-  <path d="M22.5 42c-5.8 0-10.5-4.5-10.5-10s4.7-10 10.5-10c4.7 0 7.6 3.5 9.5 10 1.9 6.5 4.8 10 9.5 10 5.8 0 10.5-4.5 10.5-10s-4.7-10-10.5-10c-4.7 0-7.6 3.5-9.5 10-1.9 6.5-4.8 10-9.5 10Z" fill="none" stroke="#160b83" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/>
-  <path d="M22.5 42c-5.8 0-10.5-4.5-10.5-10s4.7-10 10.5-10c4.7 0 7.6 3.5 9.5 10 1.9 6.5 4.8 10 9.5 10 5.8 0 10.5-4.5 10.5-10s-4.7-10-10.5-10c-4.7 0-7.6 3.5-9.5 10-1.9 6.5-4.8 10-9.5 10Z" fill="none" stroke="#0ec49a" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">
+  <defs>
+    <clipPath id="badgeClip">
+      <rect x="50" y="50" width="924" height="924" rx="204"/>
+    </clipPath>
+    
+    <filter id="loopGlow" x="-35%" y="-35%" width="170%" height="170%">
+      <feGaussianBlur stdDeviation="16" result="b"/>
+      <feMerge>
+        <feMergeNode in="b"/>
+        <feMergeNode in="SourceGraphic"/>
+      </feMerge>
+    </filter>
+  </defs>
+  <rect x="46" y="46" width="932" height="932" rx="206" fill="#fff9ed"/>
+  <g clip-path="url(#badgeClip)">
+    
+  <g transform="translate(512 512) scale(1.22) translate(-512 -512)">
+    <!-- Subtle translucent bokeh glow dots -->
+    <g fill="#4df2c5" opacity="0.24">
+      <circle cx="315" cy="145" r="22"/>
+      <circle cx="145" cy="272" r="24"/>
+      <circle cx="322" cy="488" r="22"/>
+      <circle cx="468" cy="340" r="20"/>
+      <circle cx="515" cy="540" r="18"/>
+      <circle cx="695" cy="505" r="22"/>
+      <circle cx="852" cy="672" r="20"/>
+      <circle cx="675" cy="848" r="22"/>
+    </g>
+
+    <g transform="translate(512 512) rotate(45)">
+      <!-- Soft outer neon mint glow -->
+      <g filter="url(#loopGlow)" opacity="0.72" fill="none" stroke="#3bf2c2" stroke-width="118" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M -50,114 C 36,114 78,42 126,-42 C 150,-84 182,-112 224,-112 A 112,112 0 1 1 224,112 C 182,112 150,84 126,42 M 126,42 C 78,-42 36,-114 -50,-114 L -226,-114 A 114,114 0 0 0 -226,114 L -50,114"/>
+      </g>
+
+      <!-- Crisp translucent mint aura -->
+      <g fill="none" stroke="#38f0c0" stroke-width="114" stroke-linecap="round" stroke-linejoin="round" opacity="0.52">
+        <path d="M -50,114 C 36,114 78,42 126,-42 C 150,-84 182,-112 224,-112 A 112,112 0 1 1 224,112 C 182,112 150,84 126,42 M 126,42 C 78,-42 36,-114 -50,-114 L -226,-114 A 114,114 0 0 0 -226,114 L -50,114"/>
+      </g>
+
+      <!-- Seamless outer dark indigo outlines -->
+      <g fill="none" stroke="#160b83" stroke-width="80" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M -50,114 C 36,114 78,42 126,-42 C 150,-84 182,-112 224,-112 A 112,112 0 1 1 224,112 C 182,112 150,84 126,42"/>
+        <path d="M 126,42 C 78,-42 36,-114 -50,-114 L -226,-114 A 114,114 0 0 0 -226,114 L -50,114"/>
+      </g>
+
+      <!-- Seamless emerald-teal body -->
+      <g fill="none" stroke="#0ec49a" stroke-width="52" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M -50,114 C 36,114 78,42 126,-42 C 150,-84 182,-112 224,-112 A 112,112 0 1 1 224,112 C 182,112 150,84 126,42"/>
+        <path d="M 126,42 C 78,-42 36,-114 -50,-114 L -226,-114 A 114,114 0 0 0 -226,114 L -50,114"/>
+      </g>
+
+      <!-- Clean butt-capped overpass crossing across waist -->
+      <path d="M -50,-114 C 36,-114 78,-42 126,42" fill="none" stroke="#160b83" stroke-width="80" stroke-linecap="butt"/>
+      <path d="M -50,-114 C 36,-114 78,-42 126,42" fill="none" stroke="#0ec49a" stroke-width="52" stroke-linecap="round"/>
+
+      <!-- Luminous cream-yellow energy pulse segments -->
+      <g fill="none" stroke="#fff9c4" stroke-width="20" stroke-linecap="round">
+        <path d="M -292,-94 A 114,114 0 0 1 -202,-114"/>
+        <path d="M -318,74 A 114,114 0 0 1 -340,-14"/>
+        <path d="M 278,-98 A 112,112 0 0 1 330,36"/>
+        <path d="M 164,94 A 112,112 0 0 0 272,102"/>
+        <path d="M 74,-34 Q 102,4 134,54"/>
+      </g>
+    </g>
+  </g>
+
+  </g>
+  <rect x="28" y="28" width="968" height="968" rx="228" fill="none" stroke="#ff2145" stroke-width="56"/>
 </svg>

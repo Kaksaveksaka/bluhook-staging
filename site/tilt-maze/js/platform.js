@@ -1,6 +1,22 @@
 // AUTO-SYNCED from packages/core/platform.js — edit the source in packages/ and run "npm run sync".
 import {PLATFORM_CONFIG} from './platform-config.js';
 
+export function isSdkAudioMuted() {
+  return Boolean(globalThis.__bluhookSdkMuted);
+}
+
+function setSdkAudioMuted(muted) {
+  globalThis.__bluhookSdkMuted = Boolean(muted);
+}
+
+export function getCloudDataBridge() {
+  return globalThis.__bluhookCloudStorage ?? null;
+}
+
+function setCloudDataBridge(bridge) {
+  globalThis.__bluhookCloudStorage = bridge ?? null;
+}
+
 function loadExternalScript(src) {
   if (typeof document === 'undefined' || !src) return Promise.resolve(false);
   const existing = document.querySelector(`script[src="${src}"]`);
@@ -27,6 +43,7 @@ export class NoOpPlatformAdapter {
   levelFail() {}
   getAdProvider() { return null; }
   async haptic() { return false; }
+  isAudioMuted() { return isSdkAudioMuted(); }
   isNativeAndroid() { return false; }
   isAdsRemoved() { return false; }
   isPrivacyOptionsRequired() { return false; }
@@ -48,6 +65,228 @@ export class NoOpPlatformAdapter {
   async incrementAchievement() { return false; }
   async loadCloudSnapshot() { return null; }
   async saveCloudSnapshot() { return false; }
+  recordError() {}
+}
+
+export class CrazyGamesPlatformAdapter {
+  constructor(config = PLATFORM_CONFIG, {attribution = null, onAudioSuspend = () => {}, onAudioResume = () => {}} = {}) {
+    this.config = config;
+    this.id = 'crazygames';
+    this.attribution = attribution;
+    this.onAudioSuspend = onAudioSuspend;
+    this.onAudioResume = onAudioResume;
+    this.sdk = null;
+    this.ready = false;
+    this.gameplayActive = false;
+    this.loadingStopped = false;
+    this.muted = false;
+    this.adActive = false;
+    this.readyListeners = new Set();
+    this.settingsListener = null;
+  }
+
+  hasSdkData() {
+    return Boolean(this.ready && this.sdk?.data);
+  }
+
+  onReady(listener) {
+    if (typeof listener !== 'function') return () => {};
+    if (this.ready) {
+      try { listener(); } catch {}
+    }
+    this.readyListeners.add(listener);
+    return () => this.readyListeners.delete(listener);
+  }
+
+  syncMuteState(muted) {
+    this.muted = Boolean(muted);
+    setSdkAudioMuted(this.muted || this.adActive);
+    if (this.muted || this.adActive) this.onAudioSuspend();
+    else this.onAudioResume();
+  }
+
+  readInitialMuteParam() {
+    try {
+      return typeof globalThis.location?.search === 'string'
+        && new URLSearchParams(globalThis.location.search).get('muteAudio') === 'true';
+    } catch {
+      return false;
+    }
+  }
+
+  async init() {
+    const url = this.config.crazygames?.scriptUrl ?? 'https://sdk.crazygames.com/crazygames-sdk-v3.js';
+    if (!globalThis.CrazyGames?.SDK && url) {
+      await loadExternalScript(url);
+    }
+    const sdk = globalThis.CrazyGames?.SDK;
+    if (!sdk) {
+      this.syncMuteState(this.readInitialMuteParam());
+      return;
+    }
+    this.sdk = sdk;
+    try {
+      await sdk.init?.();
+      this.ready = true;
+      try { sdk.game?.loadingStart?.(); } catch {}
+
+      const initialMute = Boolean(sdk.game?.settings?.muteAudio) || this.readInitialMuteParam();
+      this.syncMuteState(initialMute);
+      this.settingsListener = settings => this.syncMuteState(Boolean(settings?.muteAudio));
+      try { sdk.game?.addSettingsChangeListener?.(this.settingsListener); } catch {}
+
+      if (sdk.data) {
+        setCloudDataBridge({
+          getItem: key => {
+            try { return sdk.data.getItem(key); } catch { return null; }
+          },
+          setItem: (key, value) => {
+            try { return sdk.data.setItem(key, value); } catch {}
+          },
+          removeItem: key => {
+            try { return sdk.data.removeItem?.(key); } catch {}
+          }
+        });
+      }
+
+      for (const listener of this.readyListeners) {
+        try { listener(); } catch {}
+      }
+    } catch {
+      this.ready = false;
+    }
+  }
+
+  gameReady() {
+    if (this.loadingStopped) return;
+    this.loadingStopped = true;
+    try { this.sdk?.game?.loadingStop?.(); } catch {}
+  }
+
+  levelStart() {
+    if (this.gameplayActive) return;
+    this.gameplayActive = true;
+    try { this.sdk?.game?.gameplayStart?.(); } catch {}
+  }
+
+  levelComplete() {
+    if (this.gameplayActive) {
+      this.gameplayActive = false;
+      try { this.sdk?.game?.gameplayStop?.(); } catch {}
+    }
+    try { this.sdk?.game?.happytime?.(); } catch {}
+  }
+
+  levelFail() {
+    if (!this.gameplayActive) return;
+    this.gameplayActive = false;
+    try { this.sdk?.game?.gameplayStop?.(); } catch {}
+  }
+
+  getAdProvider() {
+    const self = this;
+    const runVideoAd = (kind, {onStart, onReward, onClose, onError}) => {
+      const ad = self.sdk?.ad;
+      if (!ad?.requestAd) return false;
+      try {
+        ad.requestAd(kind, {
+          adStarted: () => {
+            self.adActive = true;
+            setSdkAudioMuted(true);
+            self.onAudioSuspend();
+            onStart({network: 'crazygames'});
+          },
+          adFinished: () => {
+            self.adActive = false;
+            setSdkAudioMuted(self.muted);
+            if (kind === 'rewarded') onReward?.();
+            if (!self.muted) self.onAudioResume();
+            onClose({network: 'crazygames'});
+          },
+          adError: err => {
+            self.adActive = false;
+            setSdkAudioMuted(self.muted);
+            if (!self.muted) self.onAudioResume();
+            onError(typeof err === 'string' ? err : (err?.code || 'crazygames_error'));
+          }
+        });
+        return true;
+      } catch {
+        return false;
+      }
+    };
+
+    return {
+      canRequestAds: () => Boolean(self.ready && self.sdk?.ad),
+      isReady: () => Boolean(self.ready && self.sdk?.ad),
+      showInterstitial: handlers => runVideoAd('midgame', handlers),
+      showRewarded: handlers => runVideoAd('rewarded', handlers),
+      mountBanner({container}) {
+        const banner = self.sdk?.banner;
+        if (!self.ready || !banner?.requestResponsiveBanner || !container) return null;
+        if (!container.id) container.id = 'ad-banner';
+        const schedule = typeof globalThis.requestAnimationFrame === 'function'
+          ? globalThis.requestAnimationFrame
+          : queueMicrotask;
+        schedule(() => {
+          if (!container.isConnected || container.hidden) return;
+          try {
+            Promise.resolve(banner.requestResponsiveBanner(container.id)).catch(() => {});
+          } catch {}
+        });
+        return {
+          destroy() {
+            try { banner.clearBanner?.(container.id); } catch {}
+          }
+        };
+      }
+    };
+  }
+
+  isAudioMuted() { return isSdkAudioMuted(); }
+  async haptic() { return false; }
+  isNativeAndroid() { return false; }
+  isAdsRemoved() { return false; }
+  isPrivacyOptionsRequired() { return false; }
+  isBillingAvailable() { return false; }
+  isPlayGamesEnabled() { return false; }
+  isPlayGamesAuthenticated() { return false; }
+  onEntitlementsChanged() { return () => {}; }
+  onPlayGamesChanged() { return () => {}; }
+  async requestReview() { return false; }
+  async showPrivacyOptions() { return {consentGranted: true, privacyOptionsRequired: false}; }
+  async queryProducts() { return []; }
+  async purchaseRemoveAds() { return {purchased: false, error: 'unsupported'}; }
+  async restorePurchases() { return {adsRemoved: false}; }
+  async signInPlayGames() { return {enabled: false, authenticated: false}; }
+  async showAchievements() { return false; }
+  async showLeaderboard() { return false; }
+  async submitLeaderboardScore() { return false; }
+  async unlockAchievement() { return false; }
+  async incrementAchievement() { return false; }
+
+  async loadCloudSnapshot(name = 'progress') {
+    if (!this.hasSdkData() || !name) return null;
+    try {
+      const raw = await Promise.resolve(this.sdk.data.getItem(name));
+      if (!raw || typeof raw !== 'string') return null;
+      return JSON.parse(raw);
+    } catch {
+      return null;
+    }
+  }
+
+  async saveCloudSnapshot(name = 'progress', data = {}) {
+    if (!this.hasSdkData() || !name) return false;
+    try {
+      const serialized = typeof data === 'string' ? data : JSON.stringify(data);
+      await Promise.resolve(this.sdk.data.setItem(name, serialized));
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
   recordError() {}
 }
 
@@ -150,6 +389,7 @@ export class PlaygamaPlatformAdapter {
   }
 
   async haptic() { return false; }
+  isAudioMuted() { return isSdkAudioMuted(); }
   isNativeAndroid() { return false; }
   isAdsRemoved() { return false; }
   isPrivacyOptionsRequired() { return false; }
@@ -209,6 +449,10 @@ export class CapacitorAndroidAdapter {
   isNativeAndroid() {
     const cap = this.getCapacitor();
     return Boolean(cap?.isNativePlatform?.() && cap?.getPlatform?.() === 'android');
+  }
+
+  isAudioMuted() {
+    return isSdkAudioMuted();
   }
 
   async init() {
@@ -278,6 +522,7 @@ export class CapacitorAndroidAdapter {
     const appPlugin = cap?.Plugins?.App;
     try {
       appPlugin?.addListener?.('appStateChange', ({isActive}) => {
+        setSdkAudioMuted(!isActive);
         if (isActive) this.onAudioResume();
         else this.onAudioSuspend();
       });
@@ -643,6 +888,8 @@ export function createPlatformRuntime({
   let adapter;
   if (config.sdk === 'playgama') {
     adapter = new PlaygamaPlatformAdapter(config);
+  } else if (config.sdk === 'crazygames') {
+    adapter = new CrazyGamesPlatformAdapter(config, {attribution, onAudioSuspend, onAudioResume});
   } else if (config.sdk === 'capacitor-play') {
     adapter = new CapacitorAndroidAdapter(config, {attribution, onAudioSuspend, onAudioResume, onBackButton});
   } else {

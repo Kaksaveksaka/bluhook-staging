@@ -8,6 +8,13 @@ export function writeGameSave(key, value) {
     if (value === null) localStorage.removeItem(key);
     else localStorage.setItem(key, JSON.stringify(value));
   } catch {}
+  try {
+    const cloud = globalThis.__bluhookCloudStorage;
+    if (cloud) {
+      if (value === null) cloud.removeItem?.(key);
+      else cloud.setItem?.(key, JSON.stringify(value));
+    }
+  } catch {}
 }
 
 export function applyGameTheme(theme) {
@@ -114,7 +121,7 @@ export function playServiceIcon(name) {
   return playServiceIcons[name] ?? '';
 }
 
-export function createPlayServicesSync(platform, {ads = null, snapshotName = 'progress', readLocal, applyMerged, onStatus} = {}) {
+export function createPlayServicesSync(platform, {ads = null, snapshotName = 'progress', cloudKey = null, readLocal, applyMerged, onStatus} = {}) {
   let saveTimer = null;
   let startedAt = Date.now();
 
@@ -176,8 +183,11 @@ export function createPlayServicesSync(platform, {ads = null, snapshotName = 'pr
   }
 
   async function pullAndMerge() {
-    if (!platform?.adapter?.isPlayGamesAuthenticated?.()) return false;
-    const remote = await platform.adapter.loadCloudSnapshot(snapshotName);
+    const adapter = platform?.adapter;
+    const usePlayGames = Boolean(adapter?.isPlayGamesAuthenticated?.());
+    const useCloudData = Boolean(!usePlayGames && cloudKey && adapter?.hasSdkData?.());
+    if (!usePlayGames && !useCloudData) return false;
+    const remote = await adapter.loadCloudSnapshot(usePlayGames ? snapshotName : cloudKey);
     if (!remote) return false;
     const merged = mergeCloudProgress(readLocal?.(), remote);
     applyMerged?.(merged);
@@ -189,6 +199,10 @@ export function createPlayServicesSync(platform, {ads = null, snapshotName = 'pr
     if (authenticated) void pullAndMerge();
   });
 
+  platform?.adapter?.onReady?.(() => {
+    void pullAndMerge();
+  });
+
   syncHomeServiceBar();
 
   return {
@@ -197,7 +211,13 @@ export function createPlayServicesSync(platform, {ads = null, snapshotName = 'pr
     onLevelWin({level, score = 3, completedCount = 0, reviewKey = 'bluhook-review-v1'} = {}) {
       maybeRequestReview(platform, {key: reviewKey, level, score});
       const adapter = platform?.adapter;
-      if (!adapter?.isNativeAndroid?.()) return;
+      if (!adapter) return;
+      if (cloudKey && adapter.hasSdkData?.()) {
+        const payload = {...(readLocal?.() ?? {}), updatedAt: Date.now()};
+        delete payload.board;
+        void adapter.saveCloudSnapshot(cloudKey, payload);
+      }
+      if (!adapter.isNativeAndroid?.()) return;
       if (adapter.isPlayGamesAuthenticated?.()) {
         if (completedCount >= 1) void adapter.unlockAchievement('first_win');
         if (completedCount >= 10) void adapter.unlockAchievement('levels_10');

@@ -4,7 +4,7 @@
 
 .bridge-tunnel { fill: #d0c2ae; stroke: #9d8e7b; stroke-width: 1.3; }
 .bridge-edge { fill: #aca0bd; }
-.bridge-deck { fill: #fff9ed; stroke: var(--ui-ink); stroke-width: 1.5; }
+.bridge-deck { fill: #fff9ed; stroke: var(--art-ink, #160b83); stroke-width: 1.5; }
 .bridge-guide { fill: none; stroke: #897c96; stroke-width: 2; stroke-linecap: round; stroke-dasharray: 3 4; }
 
 .cable-outline, .cable-body, .cable-hint-outline, .cable-hint {
@@ -12,16 +12,17 @@
   stroke-linecap: round;
   stroke-linejoin: round;
 }
-.cable-outline { stroke: var(--ui-ink); stroke-width: 13; }
+.cable-outline { stroke: var(--art-ink, #160b83); stroke-width: 13; }
 .cable-body { stroke-width: 9.5; }
-.cable-hint-outline { stroke: var(--ui-ink); stroke-width: 8; opacity: .35; stroke-dasharray: 5 7; }
+.cable-hint-outline { stroke: var(--art-ink, #160b83); stroke-width: 8; opacity: .35; stroke-dasharray: 5 7; }
 .cable-hint { stroke-width: 5; opacity: .9; stroke-dasharray: 5 7; }
 
 .cable-socket { outline: none; }
-.socket-pin { stroke: var(--ui-ink); stroke-width: 2.2; }
+.socket-pin { stroke: var(--art-ink, #160b83); stroke-width: 2.2; }
 .socket-linked { fill: #fff9ed; stroke: #c5b8a7; stroke-width: .7; }
 :root:not([data-direct-touch]) .cable-socket:focus-visible .socket-pin { stroke: #ff356c; stroke-width: 3; }
 .relay-box { stroke-width: 1.85; }
+.relay-box.unpassed { fill: #fff9ed; }
 .relay-cue { fill: #fff1a8; stroke-width: 2.8; }
 @media (prefers-reduced-motion: no-preference) {
   .relay-cue { animation: relay-cue-pulse .7s ease-in-out infinite alternate; }
@@ -30,3 +31,13 @@
   from { opacity: .55; }
   to { opacity: 1; }
 }
+
+body[data-theme="zen-dark"] .cable-board { stroke: #6472a1; }
+body[data-theme="zen-dark"] .cable-tile.empty-warn { fill: #473920; stroke: #d6a23e; }
+body[data-theme="zen-dark"] .bridge-tunnel { fill: #1e2442; stroke: #4b5785; }
+body[data-theme="zen-dark"] .bridge-edge { fill: #465178; }
+body[data-theme="zen-dark"] .bridge-deck { fill: #2c3356; }
+body[data-theme="zen-dark"] .bridge-guide { stroke: #8d9ac8; }
+body[data-theme="zen-dark"] .socket-linked { fill: #272e54; stroke: #65739e; }
+body[data-theme="zen-dark"] .relay-box.unpassed { fill: #1e2442; }
+body[data-theme="zen-dark"] .relay-cue { fill: #4f4420; }

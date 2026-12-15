@@ -2,7 +2,7 @@
 const STORAGE_KEY = 'bluhook-arrow-escape-v1';
 export const ZIP_PROGRESS_KEY = 'bluhook-unzip-it-v1';
 export const SNAKE_PROGRESS_KEY = 'bluhook-snake-jam-v1';
-export const defaults = () => ({level:1,completed:{},board:null,sound:true,vibration:true,guides:false,reducedMotion:false});
+export const defaults = () => ({level:1,completed:{},board:null,hints:3,hintHalf:0,sound:true,vibration:true,guides:false,reducedMotion:false});
 function sanitizeBoard(board){
   if(!board||typeof board!=='object'||!Number.isInteger(board.level)||board.level<1||board.level>999999)return null;
   if(!Array.isArray(board.clearedIds)||!board.clearedIds.every(id=>Number.isInteger(id)&&id>=0))return null;
@@ -31,11 +31,17 @@ export function loadProgress(storage, storageKey=STORAGE_KEY) {
     for (const [level,score] of Object.entries(saved.completed??{})) {
       if (/^[1-9]\d*$/.test(level)&&Number(level)<=999999&&Number.isInteger(score)&&score>=1&&score<=3) completed[level]=score;
     }
+    const board = sanitizeBoard(saved.board);
+    const hints = Number.isInteger(saved.hints) && saved.hints >= 0 ? Math.min(3, saved.hints)
+      : (board ? Math.min(3, board.hints) : 3);
+    const hintHalf = hints >= 3 ? 0 : (saved.hintHalf === 1 || saved.hintHalf === true ? 1 : 0);
     return {...defaults(),completed,
       level:Number.isInteger(saved.level)&&saved.level>0&&saved.level<=999999?saved.level:1,
       ...(Number.isInteger(saved.unlocked)&&saved.unlocked>0&&saved.unlocked<=999999?{unlocked:saved.unlocked}:{}),
       ...(Number.isInteger(saved.rewardedThrough)&&saved.rewardedThrough>0&&saved.rewardedThrough<=999999?{rewardedThrough:saved.rewardedThrough}:{}),
-      board:sanitizeBoard(saved.board),
+      board,
+      hints,
+      hintHalf,
       sound:typeof saved.sound==='boolean'?saved.sound:true,
       vibration:typeof saved.vibration==='boolean'?saved.vibration:true,
       guides:typeof saved.guides==='boolean'?saved.guides:false,
@@ -44,6 +50,13 @@ export function loadProgress(storage, storageKey=STORAGE_KEY) {
   } catch { return defaults(); }
 }
 export function saveProgress(progress,storage,storageKey=STORAGE_KEY) {
-  try { storage??=globalThis.localStorage; storage.setItem(storageKey,JSON.stringify(progress)); return true; }
-  catch { return false; }
+  const serialized=JSON.stringify(progress);
+  const syncCloud=!storage;
+  let saved=false;
+  try { storage??=globalThis.localStorage; storage.setItem(storageKey,serialized); saved=true; }
+  catch { if (!syncCloud) return false; }
+  if(syncCloud){
+    try { if(globalThis.__bluhookCloudStorage?.setItem){ globalThis.__bluhookCloudStorage.setItem(storageKey,serialized); saved=true; } } catch {}
+  }
+  return saved;
 }

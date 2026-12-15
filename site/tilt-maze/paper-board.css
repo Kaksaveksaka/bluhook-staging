@@ -459,7 +459,7 @@ body[data-theme="zen-dark"] .difficulty.hard { color: #ff6b9d; }
 }
 .tool-button svg { width: 7.1cqw; height: 7.1cqw; stroke-width: 2.3; }
 .hint-button { position: relative; background: var(--yellow); color: #160b83; }
-body[data-theme="zen-dark"] .hint-button { color: #160b83; border-color: #dbe4ff; }
+body[data-theme="zen-dark"] .hint-button { color: #160b83; border-color: #0c1028; }
 .hint-count {
   position: absolute;
   top: 1.05cqw;

@@ -1,5 +1,5 @@
-const ATTRIBUTION_KEY = 'bluhook-arrow-escape-attribution-v1';
-const DEBUG_OVERRIDE_KEY = 'bluhook-arrow-escape-segment-override';
+// AUTO-SYNCED from packages/core/attribution.js — edit the source in packages/ and run "npm run sync".
+const DEFAULT_STORAGE_PREFIX = 'bluhook-arrow-escape';
 
 export const USER_SEGMENTS = Object.freeze({
   ORGANIC: 'organic',
@@ -17,8 +17,11 @@ function normalizeSegment(value, fallback = USER_SEGMENTS.ORGANIC) {
 }
 
 export class AttributionService {
-  constructor({storage = null, defaultSegment = USER_SEGMENTS.ORGANIC, mmp = 'none'} = {}) {
+  constructor({storage = null, defaultSegment = USER_SEGMENTS.ORGANIC, mmp = 'none', storagePrefix = DEFAULT_STORAGE_PREFIX} = {}) {
     this.storage = storage ?? (typeof globalThis !== 'undefined' ? globalThis.localStorage : null);
+    const prefix = String(storagePrefix || DEFAULT_STORAGE_PREFIX);
+    this.attributionKey = `${prefix}-attribution-v1`;
+    this.debugOverrideKey = `${prefix}-segment-override`;
     this.listeners = new Set();
     this.state = {
       segment: normalizeSegment(defaultSegment, USER_SEGMENTS.ORGANIC),
@@ -34,7 +37,7 @@ export class AttributionService {
 
   load() {
     try {
-      const saved = JSON.parse(this.storage?.getItem?.(ATTRIBUTION_KEY) ?? 'null');
+      const saved = JSON.parse(this.storage?.getItem?.(this.attributionKey) ?? 'null');
       if (saved && typeof saved === 'object') {
         this.state = {
           segment: normalizeSegment(saved.segment, this.state.segment),
@@ -45,7 +48,7 @@ export class AttributionService {
           locked: Boolean(saved.locked)
         };
       }
-      const override = this.storage?.getItem?.(DEBUG_OVERRIDE_KEY);
+      const override = this.storage?.getItem?.(this.debugOverrideKey);
       if (override) this.debugOverride = normalizeSegment(override, null);
     } catch {
       /* Storage may be unavailable in restricted contexts. */
@@ -54,7 +57,7 @@ export class AttributionService {
 
   persist() {
     try {
-      this.storage?.setItem?.(ATTRIBUTION_KEY, JSON.stringify(this.state));
+      this.storage?.setItem?.(this.attributionKey, JSON.stringify(this.state));
     } catch {
       /* Ignore storage quota/privacy errors. */
     }
@@ -102,12 +105,12 @@ export class AttributionService {
     const previous = this.getSegment();
     if (!segment) {
       this.debugOverride = null;
-      try { this.storage?.removeItem?.(DEBUG_OVERRIDE_KEY); } catch {}
+      try { this.storage?.removeItem?.(this.debugOverrideKey); } catch {}
     } else {
       const normalized = normalizeSegment(segment, null);
       if (!normalized) return false;
       this.debugOverride = normalized;
-      try { this.storage?.setItem?.(DEBUG_OVERRIDE_KEY, normalized); } catch {}
+      try { this.storage?.setItem?.(this.debugOverrideKey, normalized); } catch {}
     }
     if (previous !== this.getSegment()) this.notify();
     return true;
