@@ -1,0 +1,46 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">
+  <defs>
+    <clipPath id="badgeClip">
+      <rect x="50" y="50" width="924" height="924" rx="204"/>
+    </clipPath>
+    
+    <linearGradient id="sockPurple" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#866ef2"/>
+      <stop offset="100%" stop-color="#553cc2"/>
+    </linearGradient>
+    <linearGradient id="sockPink" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#ff7a9c"/>
+      <stop offset="100%" stop-color="#e82d5e"/>
+    </linearGradient>
+    <linearGradient id="sockYellow" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#ffe966"/>
+      <stop offset="100%" stop-color="#eab308"/>
+    </linearGradient>
+  </defs>
+  <rect x="46" y="46" width="932" height="932" rx="206" fill="#e9e0d2"/>
+  <g clip-path="url(#badgeClip)">
+    
+  <rect x="46" y="46" width="932" height="932" fill="#e9e0d2"/>
+  <rect x="101" y="101" width="258" height="258" rx="48" fill="#f7efe3" stroke="#ded2bf" stroke-width="7"/><rect x="383" y="101" width="258" height="258" rx="48" fill="#f7efe3" stroke="#ded2bf" stroke-width="7"/><rect x="665" y="101" width="258" height="258" rx="48" fill="#f7efe3" stroke="#ded2bf" stroke-width="7"/><rect x="101" y="383" width="258" height="258" rx="48" fill="#f7efe3" stroke="#ded2bf" stroke-width="7"/><rect x="383" y="383" width="258" height="258" rx="48" fill="#f7efe3" stroke="#ded2bf" stroke-width="7"/><rect x="665" y="383" width="258" height="258" rx="48" fill="#f7efe3" stroke="#ded2bf" stroke-width="7"/><rect x="101" y="665" width="258" height="258" rx="48" fill="#f7efe3" stroke="#ded2bf" stroke-width="7"/><rect x="383" y="665" width="258" height="258" rx="48" fill="#f7efe3" stroke="#ded2bf" stroke-width="7"/><rect x="665" y="665" width="258" height="258" rx="48" fill="#f7efe3" stroke="#ded2bf" stroke-width="7"/>
+
+  <!-- Cables (Pink, Yellow, Purple) -->
+  <g fill="none" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M230,230 H432 Q512,230 512,310 V512" stroke="#160b83" stroke-width="112"/>
+    <path d="M230,230 H432 Q512,230 512,310 V512" stroke="#ff4f7b" stroke-width="82"/>
+    <path d="M230,512 V714 Q230,794 310,794 H512" stroke="#160b83" stroke-width="112"/>
+    <path d="M230,512 V714 Q230,794 310,794 H512" stroke="#ffd83b" stroke-width="82"/>
+    <path d="M794,230 V794" stroke="#160b83" stroke-width="112"/>
+    <path d="M794,230 V794" stroke="#6b52db" stroke-width="82"/>
+  </g>
+
+  <!-- Sockets -->
+  <g transform="translate(230,230)"><circle r="108" fill="#fff9ed" stroke="#c5b8a7" stroke-width="6"/><circle r="94" fill="url(#sockPink)" stroke="#160b83" stroke-width="15"/><path d="M0,-46 L38,0 L0,46 L-38,0 Z" fill="#fffdf7"/></g>
+  <g transform="translate(512,512)"><circle r="108" fill="#fff9ed" stroke="#c5b8a7" stroke-width="6"/><circle r="94" fill="url(#sockPink)" stroke="#160b83" stroke-width="15"/><path d="M0,-46 L38,0 L0,46 L-38,0 Z" fill="#fffdf7"/></g>
+  <g transform="translate(230,512)"><circle r="108" fill="#fff9ed" stroke="#c5b8a7" stroke-width="6"/><circle r="94" fill="url(#sockYellow)" stroke="#160b83" stroke-width="15"/><circle r="29" fill="#160b83"/></g>
+  <g transform="translate(512,794)"><circle r="108" fill="#fff9ed" stroke="#c5b8a7" stroke-width="6"/><circle r="94" fill="url(#sockYellow)" stroke="#160b83" stroke-width="15"/><circle r="29" fill="#160b83"/></g>
+  <g transform="translate(794,230)"><circle r="108" fill="#fff9ed" stroke="#c5b8a7" stroke-width="6"/><circle r="94" fill="url(#sockPurple)" stroke="#160b83" stroke-width="15"/><path d="M0,-46 L13,-13 L46,0 L13,13 L0,46 L-13,13 L-46,0 L-13,-13 Z" fill="#fffdf7"/></g>
+  <g transform="translate(794,794)"><circle r="108" fill="#fff9ed" stroke="#c5b8a7" stroke-width="6"/><circle r="94" fill="url(#sockPurple)" stroke="#160b83" stroke-width="15"/><path d="M0,-46 L13,-13 L46,0 L13,13 L0,46 L-13,13 L-46,0 L-13,-13 Z" fill="#fffdf7"/></g>
+
+  </g>
+  <rect x="28" y="28" width="968" height="968" rx="228" fill="none" stroke="#ff2145" stroke-width="56"/>
+</svg>
