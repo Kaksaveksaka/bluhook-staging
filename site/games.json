@@ -1,6 +1,19 @@
 {
   "games": [
     {
+      "id": "tilt-maze",
+      "title": "Tilt Maze",
+      "repo": "Kaksaveksaka/arrow-escape-TBH",
+      "updatedAt": "2026-12-15T00:16:45.198Z",
+      "wipUrl": "./tilt-maze/wip/",
+      "wipSha": "fe58b2a",
+      "wipUpdatedAt": "2026-12-15T00:16:45.198Z",
+      "url": "./tilt-maze/",
+      "thumbnail": "./tilt-maze/assets/favicon.svg",
+      "branch": "monorepo",
+      "sha": "089da5a"
+    },
+    {
       "id": "clocksmith",
       "title": "Clocksmith",
       "repo": "Kaksaveksaka/arrow-escape-TBH",
@@ -62,19 +75,6 @@
       "thumbnail": "./unzip-it/wip/assets/favicon.svg"
     },
     {
-      "id": "tilt-maze",
-      "title": "Tilt Maze",
-      "repo": "Kaksaveksaka/arrow-escape-TBH",
-      "updatedAt": "2026-12-14T15:00:04.984Z",
-      "wipUrl": "./tilt-maze/wip/",
-      "wipSha": "fe58b2a",
-      "wipUpdatedAt": "2026-12-14T07:45:51.695Z",
-      "url": "./tilt-maze/",
-      "thumbnail": "./tilt-maze/assets/favicon.svg",
-      "branch": "monorepo",
-      "sha": "089da5a"
-    },
-    {
       "id": "snake-jam",
       "title": "Snake Jam",
       "repo": "Kaksaveksaka/arrow-escape-TBH",
@@ -121,5 +121,5 @@
       "thumbnail": "./cable-garden/wip/assets/favicon.svg"
     }
   ],
-  "updatedAt": "2026-12-15T00:16:31.452Z"
+  "updatedAt": "2026-12-15T00:16:45.198Z"
 }
