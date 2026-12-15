@@ -1,6 +1,19 @@
 {
   "games": [
     {
+      "id": "snake-jam",
+      "title": "Snake Jam",
+      "repo": "Kaksaveksaka/arrow-escape-TBH",
+      "updatedAt": "2026-12-15T15:19:08.606Z",
+      "wipUrl": "./snake-jam/wip/",
+      "wipSha": "local",
+      "wipUpdatedAt": "2026-12-15T00:23:22.119Z",
+      "url": "./snake-jam/",
+      "thumbnail": "./snake-jam/assets/favicon.svg",
+      "branch": "monorepo",
+      "sha": "fda6166"
+    },
+    {
       "id": "tilt-maze",
       "title": "Tilt Maze",
       "repo": "Kaksaveksaka/arrow-escape-TBH",
@@ -75,19 +88,6 @@
       "thumbnail": "./unzip-it/wip/assets/favicon.svg"
     },
     {
-      "id": "snake-jam",
-      "title": "Snake Jam",
-      "repo": "Kaksaveksaka/arrow-escape-TBH",
-      "updatedAt": "2026-12-15T00:23:22.244Z",
-      "wipUrl": "./snake-jam/wip/",
-      "wipSha": "local",
-      "wipUpdatedAt": "2026-12-15T00:23:22.119Z",
-      "url": "./snake-jam/",
-      "thumbnail": "./snake-jam/assets/favicon.svg",
-      "branch": "monorepo",
-      "sha": "local"
-    },
-    {
       "id": "depot-dash",
       "title": "Depot Dash",
       "repo": "Kaksaveksaka/arrow-escape-TBH",
@@ -121,5 +121,5 @@
       "thumbnail": "./cable-garden/wip/assets/favicon.svg"
     }
   ],
-  "updatedAt": "2026-12-15T00:23:23.559Z"
+  "updatedAt": "2026-12-15T15:19:08.606Z"
 }
