@@ -1,6 +1,17 @@
 {
   "games": [
     {
+      "id": "key-maker",
+      "title": "Key Maker",
+      "repo": "Kaksaveksaka/arrow-escape-TBH",
+      "updatedAt": "2026-12-15T00:16:06.890Z",
+      "wipUrl": "./key-maker/wip/",
+      "wipSha": "fe58b2a",
+      "wipUpdatedAt": "2026-12-15T00:16:06.890Z",
+      "url": "./key-maker/wip/",
+      "thumbnail": "./key-maker/wip/assets/favicon.svg"
+    },
+    {
       "id": "arrow-escape",
       "title": "Arrow Escape",
       "repo": "Kaksaveksaka/arrow-escape-TBH",
@@ -99,17 +110,6 @@
       "thumbnail": "./infinity-loop/wip/assets/favicon.svg"
     },
     {
-      "id": "key-maker",
-      "title": "Key Maker",
-      "repo": "Kaksaveksaka/arrow-escape-TBH",
-      "updatedAt": "2026-12-14T07:45:13.830Z",
-      "wipUrl": "./key-maker/wip/",
-      "wipSha": "fe58b2a",
-      "wipUpdatedAt": "2026-12-14T07:45:13.830Z",
-      "url": "./key-maker/wip/",
-      "thumbnail": "./key-maker/wip/assets/favicon.svg"
-    },
-    {
       "id": "cable-garden",
       "title": "Cable Link",
       "repo": "Kaksaveksaka/arrow-escape-TBH",
@@ -121,5 +121,5 @@
       "thumbnail": "./cable-garden/wip/assets/favicon.svg"
     }
   ],
-  "updatedAt": "2026-12-15T00:16:03.110Z"
+  "updatedAt": "2026-12-15T00:16:06.890Z"
 }
