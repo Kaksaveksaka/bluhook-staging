@@ -116,7 +116,7 @@
   box-shadow: 0 5px var(--ui-ink), 0 10px var(--shadow-lilac), inset 0 0 0 2px #fffcf2;
 }
 
-#modal .level-grid { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+#modal .level-grid { grid-template-columns: repeat(5, minmax(0, 1fr)); }
 #previous-levels svg { transform: rotate(180deg); }
 #modal .level-option .score-stars { margin: 0; }
 #modal .level-option .score-stars svg {
