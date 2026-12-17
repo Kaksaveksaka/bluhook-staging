@@ -1,6 +1,19 @@
 {
   "games": [
     {
+      "id": "cable-garden",
+      "title": "Cable Link",
+      "repo": "Kaksaveksaka/arrow-escape-TBH",
+      "updatedAt": "2026-12-17T12:24:52.903Z",
+      "wipUrl": "./cable-garden/wip/",
+      "wipSha": "6e51419",
+      "wipUpdatedAt": "2026-12-17T12:24:52.903Z",
+      "url": "./cable-garden/",
+      "thumbnail": "./cable-garden/assets/favicon.svg",
+      "branch": "monorepo",
+      "sha": "fda6166"
+    },
+    {
       "id": "tilt-maze",
       "title": "Tilt Maze",
       "repo": "Kaksaveksaka/arrow-escape-TBH",
@@ -36,19 +49,6 @@
       "wipUpdatedAt": "2026-12-15T00:23:22.942Z",
       "url": "./unroll-it/",
       "thumbnail": "./unroll-it/assets/favicon.svg",
-      "branch": "monorepo",
-      "sha": "fda6166"
-    },
-    {
-      "id": "cable-garden",
-      "title": "Cable Link",
-      "repo": "Kaksaveksaka/arrow-escape-TBH",
-      "updatedAt": "2026-12-15T15:19:10.866Z",
-      "wipUrl": "./cable-garden/wip/",
-      "wipSha": "local",
-      "wipUpdatedAt": "2026-12-15T00:23:21.699Z",
-      "url": "./cable-garden/",
-      "thumbnail": "./cable-garden/assets/favicon.svg",
       "branch": "monorepo",
       "sha": "fda6166"
     },
@@ -123,5 +123,5 @@
       "thumbnail": "./infinity-loop/wip/assets/favicon.svg"
     }
   ],
-  "updatedAt": "2026-12-15T15:19:52.920Z"
+  "updatedAt": "2026-12-17T12:24:52.903Z"
 }
