@@ -326,6 +326,13 @@ function updateUI() {
     }
   }
   if (hintBtn) hintBtn.disabled = isBusy() || state.won || (!state.hints && !canRewardHint);
+
+  const finish = $('board-finish');
+  if (finish) {
+    finish.hidden = isBusy() || !state.won || modal.open || playLayout.classList.contains('home-mode');
+    $('board-finish-title').textContent = 'Loop complete!';
+    $('board-finish-action').textContent = state.level.number >= LOOP_CAMPAIGN_SIZE ? 'Explore Levels' : 'Next Level →';
+  }
 }
 
 function openModal(html, {wide = false, closable = true, dismissible = true} = {}) {
@@ -342,6 +349,7 @@ function openModal(html, {wide = false, closable = true, dismissible = true} = {
 function closeModal() {
   ads.hideBanner();
   if (modal.open) modal.close();
+  updateUI();
 }
 
 function showHome() {
@@ -644,6 +652,32 @@ function showLevels(page, focusPage = false) {
 
 function showSettings() {
   if (isBusy()) return;
+  const onHome = Boolean(document.getElementById('home-screen').closest('.home-mode'));
+  if (onHome) {
+    openModal(`
+      <h2 id="modal-title" class="modal-heading">SETTINGS</h2>
+      <div class="settings-toggles">
+        <div class="setting-row">
+          <span class="setting-label">${settingsControlIcon('sound')}<span>Sound</span></span>
+          <button id="setting-sound" class="switch" role="switch" aria-label="Sound effects" aria-checked="${progress.sound}"></button>
+        </div>
+      </div>
+      <div class="modal-stack">
+        <button class="modal-btn" id="settings-how">${icon('help')}<span>How to Play</span></button>
+      </div>
+    `, {closable: true, dismissible: true});
+    addGameThemeSetting($('modal-content').querySelector('.settings-toggles'));
+    $('setting-sound').onclick = () => {
+      progress.sound = !progress.sound;
+      persist();
+      $('setting-sound').setAttribute('aria-checked', String(progress.sound));
+      updateUI();
+      if (progress.sound) playLoopSound('ui-toggle-on');
+      haptic(6, 'subtle');
+    };
+    $('settings-how').onclick = showHow;
+    return;
+  }
   const canVib = gameHapticsSupported();
 
   openModal(`
@@ -666,8 +700,6 @@ function showSettings() {
     </div>
   `, {closable: true, dismissible: true});
 
-  const onHome = document.getElementById('home-screen').closest('.home-mode');
-  for (const id of ['settings-restart', 'settings-home']) $(id).hidden = Boolean(onHome);
   addGameThemeSetting($('modal-content').querySelector('.settings-toggles'));
   addGamePlayServiceSettings($('modal-content').querySelector('.modal-stack'), platform, {onStatus: msg => { closeModal(); showMessage(msg); }});
   $('setting-sound').onclick = () => {
@@ -779,6 +811,13 @@ $('fit-button').onclick = () => {
   renderer.fit();
 };
 $('modal-close').onclick = closeModal;
+$('board-finish-action').onclick = () => {
+  if (!state?.won || isBusy()) return;
+  closeModal();
+  if (state.level.number >= LOOP_CAMPAIGN_SIZE) showLevels();
+  else startLevel(state.level.number + 1);
+};
+modal.addEventListener('close', () => updateUI());
 
 document.addEventListener('click', e => {
   const btn = e.target?.closest?.('button');
