@@ -394,7 +394,8 @@ export function campaignUnlocked(total, {completed, rewardedThrough = 1}) {
 
 export function renderCampaignPicker({page, total, unlocked, current, level, titleId = 'modal-title', banner = false}) {
   const pageSize = 20;
-  const pages = Math.ceil(unlocked / pageSize);
+  const totalPages = Math.max(1, Math.ceil(total / pageSize));
+  const pages = Math.min(totalPages, Math.max(1, Math.ceil(unlocked / pageSize)) + 1);
   const active = Math.max(0, Math.min(pages - 1, page ?? Math.floor((current - 1) / pageSize)));
   const first = active * pageSize + 1;
   const last = Math.min(first + pageSize - 1, total);

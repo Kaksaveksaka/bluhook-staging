@@ -44,6 +44,7 @@
 .clock-case-edge { fill: #ddd2ee; stroke: #231084; stroke-width: 4; stroke-linejoin: round; }
 .clock-plate-line { fill: none; stroke: #d4c5ad; stroke-width: 1.5; }
 .clock-case-pin { fill: #ece0c7; stroke: #b8a98e; stroke-width: 1.3; }
+.clock-case-pin-slot { stroke: #a69780; }
 .clock-socket { cursor: pointer; outline: none; }
 .clock-shaft .shaft-ring { fill: #fff9ed; stroke: #8275a5; stroke-width: 1.5; }
 .clock-shaft .shaft-pivot { fill: #e9dbbd; stroke: #68588d; stroke-width: 1.6; }
@@ -184,14 +185,54 @@
   .clock-impact, .clock-stage[data-jam] .clock-world, .clock-belt-moving { animation: none; }
 }
 body[data-theme="zen-dark"] {
-  --clock-plate: #353b5c;
-  --clock-hardware-stroke: #8e9dd0;
-  --clock-pace-ink: #d4dcff;
+  --clock-plate: #222848;
+  --clock-art-ink: #111533;
+  --clock-gear-shadow: #171c3d;
+  --clock-hub-pin: #8d9ed4;
+  --clock-badge-bg: #171c38;
+  --clock-badge-stroke: #8d9ed4;
+  --clock-badge-ink: #eef2ff;
+  --clock-hand-good: #125c46;
+  --clock-dial-face: #181e3b;
+  --clock-dial-hand: #eef2ff;
+  --clock-pace-ink: #dbe4ff;
+  --clock-target-ready: #63f0b5;
+  --clock-target-open: #ff7ab6;
+  --clock-belt-idle: #9daef0;
+  --clock-belt-crossed: #f38ed9;
+  --clock-belt-powered: #63f0b5;
+  --clock-clutch-ready: #1fa87d;
+  --clock-clutch-idle: #6e4fc2;
+  --clock-clutch-stroke: #eef2ff;
 }
-body[data-theme="zen-dark"] .clock-shaft .shaft-ring { fill: #252b48; stroke: #6e7db3; }
-body[data-theme="zen-dark"] .clock-shaft .shaft-pivot { fill: #1b203d; stroke: #8e9dd0; }
-body[data-theme="zen-dark"] .clock-tray { box-shadow: 0 .95cqw var(--shadow-lilac), inset 0 1.2px #3c4673; }
-body[data-theme="zen-dark"] .clock-tray button { border-color: #566184; }
+body[data-theme="zen-dark"] .clock-case { fill: #222848; stroke: #6373a8; }
+body[data-theme="zen-dark"] .clock-case-edge { fill: #141832; stroke: #445282; }
+body[data-theme="zen-dark"] .clock-plate-line { stroke: #3b4675; }
+body[data-theme="zen-dark"] .clock-case-pin { fill: #2e3763; stroke: #697ab0; }
+body[data-theme="zen-dark"] .clock-case-pin-slot { stroke: #697ab0; }
+body[data-theme="zen-dark"] .clock-shaft .shaft-ring { fill: #171c36; stroke: #7587c2; }
+body[data-theme="zen-dark"] .clock-shaft.optional .shaft-ring { stroke: #8d9ed4; }
+body[data-theme="zen-dark"] .clock-shaft .shaft-pivot { fill: #303a68; stroke: #a6b6eb; }
+body[data-theme="zen-dark"] .clock-socket:focus-visible .shaft-hit,
+body[data-theme="zen-dark"] .clock-socket.can-seat .shaft-hit { fill: rgba(99, 240, 181, 0.24); stroke: #63f0b5; }
+body[data-theme="zen-dark"] .clock-socket.cannot-seat .shaft-hit { fill: rgba(255, 122, 182, 0.24); stroke: #ff7ab6; }
+body[data-theme="zen-dark"] .clock-tray {
+  background: #171c36;
+  border-color: #5b6a9e;
+  box-shadow: 0 .95cqw var(--shadow-lilac), inset 0 1.2px #2d3660;
+}
+body[data-theme="zen-dark"] .clock-tray button {
+  background: #252d52;
+  border-color: #5b6a9e;
+  color: #e8ecff;
+  box-shadow: inset 0 1px #394475;
+}
+body[data-theme="zen-dark"] .clock-tray button[aria-pressed="true"] {
+  background: #3f2b5f;
+  border-color: #f28fd0;
+  box-shadow: inset 0 0 0 1.5px #f28fd0;
+}
+body[data-theme="zen-dark"] :is(.clock-budget, .clock-feedback)[data-error] { color: #ff85bc; }
 @media (pointer: coarse), (max-width: 768px) {
   #clock-mechanism {
     top: clamp(34px, 7.5cqw, 44px);

@@ -1,8 +1,24 @@
 import { gearStages, gearRadius, pulleyStage } from './gear-engine.js';
 
-const CLOCK_INK = 'var(--clock-hardware-stroke, #261285)';
+const CLOCK_INK = 'var(--clock-art-ink, #261285)';
+const CLOCK_GEAR_SHADOW = 'var(--clock-gear-shadow, #534180)';
 const CLOCK_PAPER = 'var(--clock-plate, #fff9ed)';
+const CLOCK_HUB_PIN = 'var(--clock-hub-pin, #261285)';
+const CLOCK_BADGE_BG = 'var(--clock-badge-bg, #fff9ed)';
+const CLOCK_BADGE_STROKE = 'var(--clock-badge-stroke, #261285)';
+const CLOCK_BADGE_INK = 'var(--clock-badge-ink, #261285)';
+const CLOCK_HAND_GOOD = 'var(--clock-hand-good, #1a7c62)';
+const CLOCK_DIAL_FACE = 'var(--clock-dial-face, #fff9ee)';
+const CLOCK_DIAL_HAND = 'var(--clock-dial-hand, #261285)';
 const CLOCK_PACE_INK = 'var(--clock-pace-ink, #51268b)';
+const CLOCK_TARGET_READY = 'var(--clock-target-ready, #178b67)';
+const CLOCK_TARGET_OPEN = 'var(--clock-target-open, #b52a69)';
+const CLOCK_BELT_IDLE = 'var(--clock-belt-idle, #6655a1)';
+const CLOCK_BELT_CROSSED = 'var(--clock-belt-crossed, #a0398a)';
+const CLOCK_BELT_POWERED = 'var(--clock-belt-powered, #258e71)';
+const CLOCK_CLUTCH_READY = 'var(--clock-clutch-ready, #178b67)';
+const CLOCK_CLUTCH_IDLE = 'var(--clock-clutch-idle, #613892)';
+const CLOCK_CLUTCH_STROKE = 'var(--clock-clutch-stroke, #fff9ed)';
 const CLOCK_MINT = '#79e9ab';
 const clockTAU = 2 * Math.PI;
 const svgNS = 'http://www.w3.org/2000/svg';
@@ -31,19 +47,19 @@ function gearFace(stage, color = stage.color) {
   const { radius, teeth } = stage;
   const shape = toothPath(teeth, radius);
   const border = Math.max(1.15, radius * .068);
-  return `<path d="${shape}" transform="translate(0 ${(radius * .115).toFixed(2)})" fill="#534180" stroke="${CLOCK_INK}" stroke-width="${border}"/>
+  return `<path d="${shape}" transform="translate(0 ${(radius * .115).toFixed(2)})" fill="${CLOCK_GEAR_SHADOW}" stroke="${CLOCK_INK}" stroke-width="${border}"/>
     <path d="${shape}" fill="${color}" stroke="${CLOCK_INK}" stroke-width="${border}" stroke-linejoin="round"/>
     <circle r="${radius * .67}" fill="#fff9ed" fill-opacity=".17" stroke="#fff9ed" stroke-opacity=".6" stroke-width="${border * .72}"/>
     <path d="M${-radius * .57} ${-radius * .5} A${radius * .75} ${radius * .75} 0 0 1 ${radius * .47} ${-radius * .58}" fill="none" stroke="#fff9ed" stroke-width="${border}" stroke-linecap="round" opacity=".77"/>
     <circle r="${radius * .22}" fill="${CLOCK_PAPER}" stroke="${CLOCK_INK}" stroke-width="${border}"/>
-    <circle r="${radius * .061}" fill="${CLOCK_INK}"/>`;
+    <circle r="${radius * .061}" fill="${CLOCK_HUB_PIN}"/>`;
 }
 
 function ringFace({radius, teeth, color}) {
   const edge = radius + 7;
   const shape = `M0 -${edge} A${edge} ${edge} 0 1 1 0 ${edge} A${edge} ${edge} 0 1 1 0 -${edge}Z` +
     toothPath(teeth, radius, true);
-  return `<path d="${shape}" transform="translate(0 2)" fill="#534180" fill-rule="evenodd" stroke="${CLOCK_INK}" stroke-width="1.6"/>
+  return `<path d="${shape}" transform="translate(0 2)" fill="${CLOCK_GEAR_SHADOW}" fill-rule="evenodd" stroke="${CLOCK_INK}" stroke-width="1.6"/>
     <path d="${shape}" fill="${color}" fill-rule="evenodd" stroke="${CLOCK_INK}" stroke-width="1.6" stroke-linejoin="round"/>
     <circle r="${radius + 5}" fill="none" stroke="${CLOCK_PAPER}" stroke-width="1.2" opacity=".78"/>`;
 }
@@ -131,7 +147,7 @@ export function clockCaseLayout(level) {
 
 function directionArt(direction, radius, good) {
   const r = radius + 6;
-  const markColor = good ? '#178b67' : '#b52a69';
+  const markColor = good ? CLOCK_TARGET_READY : CLOCK_TARGET_OPEN;
   const sign = direction === -1 ? -1 : 1;
   if (!direction) {
     return `<circle r="${r}" fill="none" stroke="${markColor}" stroke-width="1.8" stroke-dasharray="2.5 3.2"/>`;
@@ -157,11 +173,11 @@ function clockFrame(level, profile) {
   const ringY = caseCenter[1];
   const pins = ['alarm','pocket','orbit','regulator'].includes(level.skin) ? [[180,69],[180,353]] : [[90,88],[265,88],[90,340],[265,340]];
   const pillars = pins.map(([x,y]) =>
-    `<circle cx="${x}" cy="${y}" r="4" class="clock-case-pin"/><path d="M${x-1.6} ${y+1.6}l3.2-3.2" stroke="#a69780" stroke-width="1.25" stroke-linecap="round"/>`).join('');
+    `<circle cx="${x}" cy="${y}" r="4" class="clock-case-pin"/><path class="clock-case-pin-slot" d="M${x-1.6} ${y+1.6}l3.2-3.2" stroke-width="1.25" stroke-linecap="round"/>`).join('');
   const hardware = caseHardware(level.skin,color);
   const face = `<g class="clock-bezel">${hardware}<g transform="${caseStretch}">
     <path d="${profile}" fill="${color}" stroke="${CLOCK_INK}" stroke-width="5" stroke-linejoin="round"/>
-    <path d="${profile}" transform="translate(180 ${ringY}) scale(.91) translate(-180 ${-ringY})" fill="#fff9ee" stroke="${CLOCK_INK}" stroke-width="2.8" stroke-linejoin="round"/>
+    <path d="${profile}" transform="translate(180 ${ringY}) scale(.91) translate(-180 ${-ringY})" fill="${CLOCK_DIAL_FACE}" stroke="${CLOCK_INK}" stroke-width="2.8" stroke-linejoin="round"/>
     </g>${dialFace(ringY)}
   </g>`;
   return {
@@ -173,7 +189,7 @@ function clockFrame(level, profile) {
 }
 
 function smallHand(shaft, radius, good) {
-  return `<path data-clock-hand="${shaft}" d="M0 2.5V${-radius * .51}" stroke="${good ? '#1a7c62' : CLOCK_INK}" stroke-width="${Math.max(1.55,radius*.105)}" stroke-linecap="round"/>`;
+  return `<path data-clock-hand="${shaft}" d="M0 2.5V${-radius * .51}" stroke="${good ? CLOCK_HAND_GOOD : CLOCK_BADGE_INK}" stroke-width="${Math.max(1.55,radius*.105)}" stroke-linecap="round"/>`;
 }
 
 export function clockSpeedLabels(level) {
@@ -226,7 +242,7 @@ function drawClockBelts(level, motion, placement) {
     const powered = first && second && motion[a]?.powered && motion[b]?.powered;
     belts[Number(Boolean(rims?.includes(1)))].push(`<g role="img" aria-label="${crossed ? 'Crossed belt reverses direction' : 'Straight belt keeps the same direction'}" pointer-events="none">
       <path d="${belt}" fill="none" stroke="${CLOCK_PAPER}" stroke-width="6"/>
-      <path class="${powered ? 'clock-belt-moving' : ''}" d="${belt}" fill="none" stroke="${crossed ? '#a0398a' : powered ? '#258e71' : '#6655a1'}" stroke-width="3.1" stroke-dasharray="5 2"/>
+      <path class="${powered ? 'clock-belt-moving' : ''}" d="${belt}" fill="none" stroke="${crossed ? CLOCK_BELT_CROSSED : powered ? CLOCK_BELT_POWERED : CLOCK_BELT_IDLE}" stroke-width="3.1" stroke-dasharray="5 2"/>
     </g>`);
   }
   return belts.map(group => group.join(''));
@@ -234,8 +250,8 @@ function drawClockBelts(level, motion, placement) {
 
 function dialFace(y) {
   return `<g transform="translate(180 ${y})">
-    <path d="M0 7V-62" transform="rotate(54)" fill="none" stroke="${CLOCK_INK}" stroke-width="9" stroke-linecap="round"/>
-    <path data-dial-minute d="M0 10V-93" transform="rotate(-34)" fill="none" stroke="${CLOCK_INK}" stroke-width="6.2" stroke-linecap="round"/>
+    <path d="M0 7V-62" transform="rotate(54)" fill="none" stroke="${CLOCK_DIAL_HAND}" stroke-width="9" stroke-linecap="round"/>
+    <path data-dial-minute d="M0 10V-93" transform="rotate(-34)" fill="none" stroke="${CLOCK_DIAL_HAND}" stroke-width="6.2" stroke-linecap="round"/>
     <path data-dial-second d="M0 21V-108" transform="rotate(110)" fill="none" stroke="#eb477f" stroke-width="2.6" stroke-linecap="round"/>
     <circle r="9" fill="#ffcd59" stroke="${CLOCK_INK}" stroke-width="3"/>
   </g>`;
@@ -295,14 +311,14 @@ export class ClockArt {
       }
       if (shaft.source) marks.push(`<g transform="${xy}${type === 'R' ? ` translate(0 ${-radius - 3})` : ''}" pointer-events="none"
         role="img" aria-label="${speedLabel ? 'Drive O' : type === 'R' ? 'Ring gear drive' : 'Drive gear'}">
-        <circle r="8.2" fill="${CLOCK_PAPER}" stroke="${CLOCK_INK}" stroke-width="1.5"/>
-        ${speedLabel ? `<text y="3.8" text-anchor="middle" fill="${CLOCK_INK}" font-size="11" font-weight="900">O</text>` :
-          `<path d="m1-5-4.5 6H0l-.9 4.6L4-.5H.8Z" fill="${CLOCK_INK}"/>`}
+        <circle r="8.2" fill="${CLOCK_BADGE_BG}" stroke="${CLOCK_BADGE_STROKE}" stroke-width="1.5"/>
+        ${speedLabel ? `<text y="3.8" text-anchor="middle" fill="${CLOCK_BADGE_INK}" font-size="11" font-weight="900">O</text>` :
+          `<path d="m1-5-4.5 6H0l-.9 4.6L4-.5H.8Z" fill="${CLOCK_BADGE_INK}"/>`}
       </g>`);
       if (speedLabel && !shaft.source) marks.push(`<g transform="${xy} translate(0 ${-radius - 17})" pointer-events="none"
         aria-hidden="true" data-speed-wheel="${speedLabel.letter}">
-        <circle r="7.5" fill="${CLOCK_PAPER}" stroke="${CLOCK_INK}" stroke-width="1.2"/>
-        <text y="3.8" text-anchor="middle" fill="${CLOCK_INK}" font-size="11" font-weight="900">${speedLabel.letter}</text>
+        <circle r="7.5" fill="${CLOCK_BADGE_BG}" stroke="${CLOCK_BADGE_STROKE}" stroke-width="1.2"/>
+        <text y="3.8" text-anchor="middle" fill="${CLOCK_BADGE_INK}" font-size="11" font-weight="900">${speedLabel.letter}</text>
       </g>`);
       if (shaft.stop) marks.push(`<g transform="${xy}" pointer-events="none" role="img" aria-label="Keep this red gear still">
         <circle r="8" fill="${result.motion[i]?.powered ? '#a51f52' : '#d43a63'}" stroke="${CLOCK_INK}" stroke-width="1.35"/>
@@ -316,9 +332,9 @@ export class ClockArt {
         marks.push(`<g transform="${xy}" pointer-events="none" role="img" aria-label="One-way clutch turns ${direction} only">
           ${objective ? '' : directionArt(shaft.clutch, radius, good)}
           <g transform="translate(${badgeX} 0)">
-            <circle r="8.6" fill="${good ? '#178b67' : '#613892'}" stroke="${CLOCK_PAPER}" stroke-width="1.5"/>
+            <circle r="8.6" fill="${good ? CLOCK_CLUTCH_READY : CLOCK_CLUTCH_IDLE}" stroke="${CLOCK_CLUTCH_STROKE}" stroke-width="1.5"/>
             <path d="M3.8 1A4.5 4.5 0 1 1 3.5-3M.5-3 4.3-2.6 4.2-6.3" fill="none"
-              stroke="${CLOCK_PAPER}" stroke-width="1.45" stroke-linecap="round" stroke-linejoin="round" transform="scale(${shaft.clutch} 1)"/>
+              stroke="${CLOCK_CLUTCH_STROKE}" stroke-width="1.45" stroke-linecap="round" stroke-linejoin="round" transform="scale(${shaft.clutch} 1)"/>
           </g>
         </g>`);
       }
@@ -327,13 +343,13 @@ export class ClockArt {
         const turning = output?.powered && !['jam','collision','clutch'].includes(result.reason);
         const directionGood = turning && output.directionMatches;
         const good = directionGood && output.paceMatches;
-        const paceColor = turning ? (output.paceMatches ? '#178b67' : '#9c1b4d') : CLOCK_PACE_INK;
+        const paceColor = turning ? (output.paceMatches ? CLOCK_TARGET_READY : CLOCK_TARGET_OPEN) : CLOCK_PACE_INK;
         const relation = speedLabel?.relation;
         const pace = relation ? `<text y="${radius + 17}" text-anchor="middle" fill="${paceColor}" font-size="9" font-weight="800"
           stroke="${CLOCK_PAPER}" stroke-width="2.3" stroke-linejoin="round" paint-order="stroke" data-speed-relation="${speedLabel.letter}">${relation}</text>` : '';
         const label = speedLabel ? [`Hand ${speedLabel.letter}`, relation].filter(Boolean).join('. ') : 'Clock output';
         marks.push(`<g transform="${xy}" pointer-events="none" role="img" aria-label="${label}">${directionArt(objective.direction, radius, directionGood)}
-          <circle r="7.5" fill="${good ? CLOCK_MINT : CLOCK_PAPER}" stroke="${CLOCK_INK}" stroke-width="1.25"/>
+          <circle r="7.5" fill="${good ? CLOCK_MINT : CLOCK_BADGE_BG}" stroke="${good ? CLOCK_INK : CLOCK_BADGE_STROKE}" stroke-width="1.25"/>
           ${smallHand(i, radius, good)}
           ${pace}
         </g>`);
