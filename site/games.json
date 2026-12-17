@@ -1,6 +1,17 @@
 {
   "games": [
     {
+      "id": "depot-dash",
+      "title": "Depot Dash",
+      "repo": "Kaksaveksaka/arrow-escape-TBH",
+      "updatedAt": "2026-12-17T12:25:03.998Z",
+      "wipUrl": "./depot-dash/wip/",
+      "wipSha": "3c9c5fb",
+      "wipUpdatedAt": "2026-12-17T12:25:03.998Z",
+      "url": "./depot-dash/wip/",
+      "thumbnail": "./depot-dash/wip/assets/favicon.svg"
+    },
+    {
       "id": "clocksmith",
       "title": "Clocksmith",
       "repo": "Kaksaveksaka/arrow-escape-TBH",
@@ -101,17 +112,6 @@
       "thumbnail": "./unzip-it/wip/assets/favicon.svg"
     },
     {
-      "id": "depot-dash",
-      "title": "Depot Dash",
-      "repo": "Kaksaveksaka/arrow-escape-TBH",
-      "updatedAt": "2026-12-15T00:23:21.972Z",
-      "wipUrl": "./depot-dash/wip/",
-      "wipSha": "local",
-      "wipUpdatedAt": "2026-12-15T00:23:21.972Z",
-      "url": "./depot-dash/wip/",
-      "thumbnail": "./depot-dash/wip/assets/favicon.svg"
-    },
-    {
       "id": "infinity-loop",
       "title": "Infinity Loop",
       "repo": "Kaksaveksaka/arrow-escape-TBH",
@@ -123,5 +123,5 @@
       "thumbnail": "./infinity-loop/wip/assets/favicon.svg"
     }
   ],
-  "updatedAt": "2026-12-17T12:24:56.023Z"
+  "updatedAt": "2026-12-17T12:25:03.998Z"
 }

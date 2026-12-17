@@ -371,6 +371,24 @@ export function startPaperGame({id,levels,State,View,rules,campaignRevision=1,pr
   }
 
   function settings(){
+    if (inHome) {
+      open(`<h2 id="modal-title" class="modal-heading">SETTINGS</h2>
+      <div class="settings-toggles">
+        <div class="setting-row">
+          <span class="setting-label">${settingsControlIcon('sound')}<span>Sound</span></span>
+          <button id="setting-sound" class="switch" role="switch" aria-label="Sound effects" aria-checked="${progress.sound}"></button>
+        </div>
+      </div>
+      <div class="modal-stack">
+        <button id="settings-how" class="modal-btn">${icon('help')}<span>How to Play</span></button>
+      </div>`);
+      $('setting-sound').onclick=toggleSound;
+      addGameThemeSetting($('modal-content').querySelector('.settings-toggles'));
+      $('settings-how').onclick=()=>open(`<h2 id="modal-title" class="modal-heading">HOW TO PLAY</h2>
+        <ol class="instruction-list">${rules.map((rule,i)=>`<li><span>${i+1}</span><div><small>${rule}</small></div></li>`).join('')}</ol>
+        <button class="modal-primary" id="rules-done">Got it</button>`);
+      return;
+    }
     open(`<h2 id="modal-title" class="modal-heading">SETTINGS</h2>
     <div class="settings-toggles">
       <div class="setting-row">
@@ -391,7 +409,6 @@ export function startPaperGame({id,levels,State,View,rules,campaignRevision=1,pr
     $('setting-sound').onclick=toggleSound;
     addGameThemeSetting($('modal-content').querySelector('.settings-toggles'));
     addGamePlayServiceSettings($('modal-content').querySelector('.modal-stack'),platform,{onStatus:msg=>{close();message(msg);}});
-    $('settings-restart').hidden=$('settings-home').hidden=inHome;
     $('setting-vibration').onclick=toggleVibration;
     $('settings-levels').onclick=()=>levelPicker();
     $('settings-restart').onclick=restart;
