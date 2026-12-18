@@ -31,8 +31,9 @@ const platform = createPlatformRuntime({
   onAudioResume: () => { sound.enabled = progress.sound && !platform.adapter?.isAudioMuted?.(); if (sound.enabled) sound.context?.resume?.(); }
 });
 const peekAds = createGameAdController(platform, {attribution: keyAttribution, onEvent: (type, detail) => keyLog.record(type, detail),
-  onPause: () => { sound.enabled = false; sound.context?.suspend?.(); },
-  onResume: () => { sound.enabled = progress.sound && !platform.adapter?.isAudioMuted?.(); if (sound.enabled) sound.context?.resume?.(); }});
+  onPause: () => { sound.enabled = false; sound.context?.suspend?.(); syncBoardFinish(); },
+  onResume: () => { sound.enabled = progress.sound && !platform.adapter?.isAudioMuted?.(); if (sound.enabled) sound.context?.resume?.(); syncBoardFinish(); }});
+peekAds.subscribe?.(() => updatePeekButton());
 const keyPlayServices = createPlayServicesSync(platform, {
   ads: peekAds,
   cloudKey: storageKey,
@@ -91,6 +92,7 @@ let elapsed = 0;
 let duration = 0;
 let cueIndex = 0;
 let cues = [];
+let modalClosable = true;
 
 const unlocked = () => Math.min(Math.max(progress.completed + 1, progress.highestUnlocked), KEY_LEVEL_COUNT);
 const labelLevel = number => String(number).padStart(2, '0');
@@ -137,6 +139,7 @@ function showHome() {
   const level = KEY_LEVELS[unlocked() - 1];
   keyById('home-play').innerHTML = `${icon('play')}<span>Play</span>${badge(level)}`;
   keyById('home-play').setAttribute('aria-label', `Play level ${level.number}, ${level.difficulty}`);
+  syncBoardFinish();
 }
 
 function startLevel(number, retries = 0, peeks = 0) {
@@ -155,6 +158,7 @@ function startLevel(number, retries = 0, peeks = 0) {
   keyById('difficulty').textContent = round.level.difficulty;
   keyById('level-title').dataset.difficulty = tierClass(round.level.difficulty);
   renderPhase();
+  syncBoardFinish();
   title.focus({preventScroll: true});
 }
 
@@ -372,8 +376,21 @@ function renderPhase() {
   }
 }
 
+function syncBoardFinish() {
+  const finish = keyById('board-finish');
+  if (!finish) return;
+  const ready = Boolean(round?.phase === 'success' && !modal.open && !keyById('key-board').hidden && !peekAds.busy);
+  finish.hidden = !ready;
+  if (ready) {
+    const next = KEY_LEVELS[round.level.number];
+    keyById('board-finish-title').textContent = next ? 'Level complete!' : 'Campaign complete!';
+    keyById('board-finish-action').textContent = next ? 'Next Level →' : 'Explore Levels';
+  }
+}
+
 function showModal(html, options = false) {
   const {wide = false, closable = true} = typeof options === 'boolean' ? {wide: options} : (options ?? {});
+  modalClosable = closable;
   modal.classList.toggle('modal-wide', wide);
   const closeBtn = modal.querySelector('.modal-close');
   if (closeBtn) closeBtn.hidden = !closable;
@@ -382,11 +399,13 @@ function showModal(html, options = false) {
   const card = modal.querySelector('.modal-card');
   if (card) card.scrollTop = 0;
   syncClock();
+  syncBoardFinish();
 }
 
 function closeModal() {
   if (modal.open) modal.close();
   syncClock();
+  syncBoardFinish();
 }
 
 function showLevels(page, focusPage = false) {
@@ -400,10 +419,18 @@ function showLevels(page, focusPage = false) {
 }
 
 function showSettings() {
+  if (!round) {
+    showModal(`<h2 id="modal-title" class="modal-heading">SETTINGS</h2>
+      <div class="settings-toggles"><div class="setting-row"><span class="setting-label">${settingsControlIcon('sound')}<span>Sound</span></span>
+      <button id="setting-sound" type="button" class="switch" role="switch" data-command="sound" aria-label="Sound effects" aria-checked="${progress.sound}"></button></div></div>
+      <div class="modal-stack">${action('rules', 'How to Play', 'help')}</div>`);
+    addGameThemeSetting(modal.querySelector('.settings-toggles'));
+    return;
+  }
   showModal(`<h2 id="modal-title" class="modal-heading">SETTINGS</h2>
     <div class="settings-toggles"><div class="setting-row"><span class="setting-label">${settingsControlIcon('sound')}<span>Sound</span></span>
     <button id="setting-sound" type="button" class="switch" role="switch" data-command="sound" aria-label="Sound effects" aria-checked="${progress.sound}"></button></div></div>
-    <div class="modal-stack">${action('levels', 'Levels', 'grid')}${round ? action('restart', 'Restart', 'restart') + action('home', 'Home', 'home') : ''}${action('rules', 'How to Play', 'help')}${action('about', 'About & Credits', '')}</div>`);
+    <div class="modal-stack">${action('levels', 'Levels', 'grid')}${action('restart', 'Restart', 'restart') + action('home', 'Home', 'home')}${action('rules', 'How to Play', 'help')}${action('about', 'About & Credits', '')}</div>`);
   gameHaptics.addSetting(modal.querySelector('.settings-toggles'));
   addGameThemeSetting(modal.querySelector('.settings-toggles'));
   addGamePlayServiceSettings(modal.querySelector('.modal-stack'), platform);
@@ -498,6 +525,7 @@ function gameCommand(command) {
     case 'next-level':
       if (round?.phase === 'success') {
         const level = round.level.number;
+        if (!KEY_LEVELS[level]) { showLevels(); return; }
         closeModal();
         void peekAds.betweenLevels({...keyAttemptContext(), transition:'level_complete'}).then(() => {
           if (round?.level.number === level && round.phase === 'success') startLevel(level + 1);
@@ -536,8 +564,8 @@ function gameCommand(command) {
   }
 }
 
-modal.addEventListener('close', syncClock);
-modal.addEventListener('cancel', event => { if (peekAds.busy || round?.phase === 'success') event.preventDefault(); });
+modal.addEventListener('close', () => { syncClock(); syncBoardFinish(); });
+modal.addEventListener('cancel', event => { if (peekAds.busy || !modalClosable) event.preventDefault(); });
 document.addEventListener('visibilitychange', syncClock);
 document.addEventListener('pointerdown', event => {
   sound.wake();

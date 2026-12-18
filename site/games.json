@@ -1,6 +1,19 @@
 {
   "games": [
     {
+      "id": "key-maker",
+      "title": "Key Maker",
+      "repo": "Kaksaveksaka/arrow-escape-TBH",
+      "updatedAt": "2026-12-18T14:40:04.179Z",
+      "wipUrl": "./key-maker/wip/",
+      "wipSha": "9fc436e",
+      "wipUpdatedAt": "2026-12-18T14:40:04.179Z",
+      "url": "./key-maker/",
+      "thumbnail": "./key-maker/assets/favicon.svg",
+      "branch": "monorepo",
+      "sha": "6480475"
+    },
+    {
       "id": "infinity-loop",
       "title": "Infinity Loop",
       "repo": "Kaksaveksaka/arrow-escape-TBH",
@@ -90,19 +103,6 @@
       "sha": "6480475"
     },
     {
-      "id": "key-maker",
-      "title": "Key Maker",
-      "repo": "Kaksaveksaka/arrow-escape-TBH",
-      "updatedAt": "2026-12-18T14:17:54.044Z",
-      "wipUrl": "./key-maker/wip/",
-      "wipSha": "local",
-      "wipUpdatedAt": "2026-12-15T00:23:22.803Z",
-      "url": "./key-maker/",
-      "thumbnail": "./key-maker/assets/favicon.svg",
-      "branch": "monorepo",
-      "sha": "6480475"
-    },
-    {
       "id": "snake-jam",
       "title": "Snake Jam",
       "repo": "Kaksaveksaka/arrow-escape-TBH",
@@ -127,5 +127,5 @@
       "thumbnail": "./unzip-it/wip/assets/favicon.svg"
     }
   ],
-  "updatedAt": "2026-12-18T14:39:53.910Z"
+  "updatedAt": "2026-12-18T14:40:04.179Z"
 }
