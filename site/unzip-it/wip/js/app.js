@@ -50,6 +50,8 @@ const ads=new AdsController({provider:platform.adProvider,attribution,policy:pla
     if(type==='ad_impression')platform.analytics.trackAdEvent('Show',detail.format==='rewarded'?'RewardedVideo':'Interstitial',detail.placement,detail.network??'unknown');
     if(type==='reward_granted')platform.analytics.trackAdEvent('RewardReceived','RewardedVideo',detail.placement,detail.network??'unknown');
   }});
+platform.adapter?.onAdStateChanged?.(()=>ads.notifyStateChanged());
+ads.subscribe(()=>{if(state)updateUI();});
 const playServices=createPlayServicesSync(platform,{
   ads,
   cloudKey:ZIP_PROGRESS_KEY,
@@ -550,6 +552,31 @@ function showLevels(page, focusPage = false) {
 }
 
 function showSettings(){
+  const onHome = Boolean(document.getElementById('home-screen').closest('.home-mode'));
+  if (onHome) {
+    showModal(`
+      <h2 id="modal-title" class="modal-heading">SETTINGS</h2>
+      <div class="settings-toggles">
+        <div class="setting-row">
+          <span class="setting-label">${settingsControlIcon('sound')}<span>Sound</span></span>
+          <button id="setting-sound" class="switch" role="switch" aria-label="Sound effects" aria-checked="${progress.sound}"></button>
+        </div>
+      </div>
+      <div class="modal-stack">
+        <button class="modal-btn" id="settings-how">${icon('help')}<span>How to Play</span></button>
+      </div>
+    `,{closable:true,dismissible:true});
+    addGameThemeSetting($('modal-content').querySelector('.settings-toggles'));
+    $('setting-sound').onclick=()=>{
+      progress.sound=!progress.sound;persist();
+      $('setting-sound').setAttribute('aria-checked',String(progress.sound));
+      updateUI();
+      if(progress.sound)sound('ui-toggle-on');
+      haptic(6,'subtle');
+    };
+    $('settings-how').onclick=showHow;
+    return;
+  }
   const canVib=gameHapticsSupported();
   showModal(`
     <h2 id="modal-title" class="modal-heading">SETTINGS</h2>
@@ -570,8 +597,6 @@ function showSettings(){
       <button class="modal-btn" id="settings-how">${icon('help')}<span>How to Play</span></button>
     </div>
   `,{closable:true,dismissible:true});
-  const onHome = document.getElementById('home-screen').closest('.home-mode');
-  for (const id of ['settings-restart', 'settings-home']) $(id).hidden = Boolean(onHome);
   addGameThemeSetting($('modal-content').querySelector('.settings-toggles'));
   addGamePlayServiceSettings($('modal-content').querySelector('.modal-stack'),platform,{onStatus:msg=>{closeModal();message(msg);}});
   for(const [id,name] of [['sound','sound'],['vibration','vibration']]){

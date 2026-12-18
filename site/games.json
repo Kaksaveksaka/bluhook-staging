@@ -1,6 +1,17 @@
 {
   "games": [
     {
+      "id": "unzip-it",
+      "title": "Unzip It!",
+      "repo": "Kaksaveksaka/arrow-escape-TBH",
+      "updatedAt": "2026-12-18T14:40:25.560Z",
+      "wipUrl": "./unzip-it/wip/",
+      "wipSha": "eb4f1e7",
+      "wipUpdatedAt": "2026-12-18T14:40:25.560Z",
+      "url": "./unzip-it/wip/",
+      "thumbnail": "./unzip-it/wip/assets/favicon.svg"
+    },
+    {
       "id": "unroll-it",
       "title": "Unroll It!",
       "repo": "Kaksaveksaka/arrow-escape-TBH",
@@ -114,18 +125,7 @@
       "thumbnail": "./snake-jam/assets/favicon.svg",
       "branch": "monorepo",
       "sha": "fda6166"
-    },
-    {
-      "id": "unzip-it",
-      "title": "Unzip It!",
-      "repo": "Kaksaveksaka/arrow-escape-TBH",
-      "updatedAt": "2026-12-15T00:23:22.396Z",
-      "wipUrl": "./unzip-it/wip/",
-      "wipSha": "local",
-      "wipUpdatedAt": "2026-12-15T00:23:22.396Z",
-      "url": "./unzip-it/wip/",
-      "thumbnail": "./unzip-it/wip/assets/favicon.svg"
     }
   ],
-  "updatedAt": "2026-12-18T14:40:18.908Z"
+  "updatedAt": "2026-12-18T14:40:25.560Z"
 }

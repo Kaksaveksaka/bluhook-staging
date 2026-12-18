@@ -212,19 +212,17 @@ body[data-theme="zen-dark"] dialog::backdrop { background: #080a1aaa; }
 body[data-theme="zen-dark"] .level-option .challenge-tier { color: #ffd393; }
 body[data-theme="zen-dark"] .level-option .challenge-tier.very-hard { color: #ffa9c6; }
 body[data-theme="zen-dark"] .level-option.completed .challenge-tier { color: #312362; }
-body[data-theme="zen-dark"] :is(.cable-board, .depot-curb, .depot-exit-apron, .maze-walls, .clock-case-edge) { fill: #242a49; }
-body[data-theme="zen-dark"] :is(.cable-tile:not(.empty-warn), .depot-lot, .maze-floor, .clock-case) { fill: #353b5c; }
-body[data-theme="zen-dark"] :is(.cable-tile:not(.empty-warn), .depot-tile, .maze-wall-light, .clock-plate-line) { stroke: #566184; }
-body[data-theme="zen-dark"] :is(.depot-tile, .clock-case-pin) { fill: #404767; }
-body[data-theme="zen-dark"] :is(.maze-wall-edges, .clock-case, .clock-case-edge) { stroke: #9baddd; }
-body[data-theme="zen-dark"] :is(.clock-tray, .clock-tray button, .fabric-mat, .maze-input),
+body[data-theme="zen-dark"] :is(.cable-board, .depot-curb, .depot-exit-apron, .maze-walls) { fill: #242a49; }
+body[data-theme="zen-dark"] :is(.cable-tile:not(.empty-warn), .depot-lot, .maze-floor) { fill: #353b5c; }
+body[data-theme="zen-dark"] :is(.cable-tile:not(.empty-warn), .depot-tile, .maze-wall-light) { stroke: #566184; }
+body[data-theme="zen-dark"] .depot-tile { fill: #404767; }
+body[data-theme="zen-dark"] .maze-wall-edges { stroke: #9baddd; }
+body[data-theme="zen-dark"] :is(.fabric-mat, .maze-input),
 body[data-theme="zen-dark"] .key-hero::before {
   background: var(--surface);
   border-color: #65739e;
 }
 .game-toolbar .hint-count[hidden] { display: none; }
-body[data-theme="zen-dark"] .clock-tray button[aria-pressed="true"] { background: #452e63; }
-body[data-theme="zen-dark"] :is(.clock-feedback, .clock-budget)[data-error] { color: #ff9abc; }
 .rewarded-skip { display: grid; gap: .45rem; }
 .rewarded-skip p { margin: 0; }
 .clock-tray [data-clock-guide], .clock-socket[data-clock-guide] .shaft-hit {
