@@ -602,6 +602,9 @@ export function createRewardedHints(ads, button, getContext, {maxHints = 3, rewa
     button.setAttribute('aria-label', hasAd ? `Watch an ad for ${rewardGrant} hints` :
       limited() ? `Get a hint. ${remaining} hints remaining` : 'Get a hint');
   };
+  ads.subscribe?.(() => {
+    if (button.isConnected) update();
+  });
 
   return {
     update,
