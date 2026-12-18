@@ -52,6 +52,7 @@ export class NoOpPlatformAdapter {
   isPlayGamesAuthenticated() { return false; }
   onEntitlementsChanged() { return () => {}; }
   onPlayGamesChanged() { return () => {}; }
+  onAdStateChanged() { return () => {}; }
   async requestReview() { return false; }
   async showPrivacyOptions() { return {consentGranted: true, privacyOptionsRequired: false}; }
   async queryProducts() { return []; }
@@ -253,6 +254,7 @@ export class CrazyGamesPlatformAdapter {
   isPlayGamesAuthenticated() { return false; }
   onEntitlementsChanged() { return () => {}; }
   onPlayGamesChanged() { return () => {}; }
+  onAdStateChanged() { return () => {}; }
   async requestReview() { return false; }
   async showPrivacyOptions() { return {consentGranted: true, privacyOptionsRequired: false}; }
   async queryProducts() { return []; }
@@ -398,6 +400,7 @@ export class PlaygamaPlatformAdapter {
   isPlayGamesAuthenticated() { return false; }
   onEntitlementsChanged() { return () => {}; }
   onPlayGamesChanged() { return () => {}; }
+  onAdStateChanged() { return () => {}; }
   async requestReview() { return false; }
   async showPrivacyOptions() { return {consentGranted: true, privacyOptionsRequired: false}; }
   async queryProducts() { return []; }
@@ -425,6 +428,7 @@ export class CapacitorAndroidAdapter {
     this.plugin = null;
     this.entitlementListeners = new Set();
     this.playGamesListeners = new Set();
+    this.adStateListeners = new Set();
     this.errorHooked = false;
     this.errorCount = 0;
     this.state = {
@@ -470,6 +474,7 @@ export class CapacitorAndroidAdapter {
         if (typeof event.interstitialReady === 'boolean') this.state.interstitialReady = event.interstitialReady;
         if (typeof event.rewardedReady === 'boolean') this.state.rewardedReady = event.rewardedReady;
         if (typeof event.bannerReady === 'boolean') this.state.bannerReady = event.bannerReady;
+        this.notifyAdStateChanged();
       });
 
       await plugin.addListener?.('entitlementsUpdated', event => {
@@ -513,6 +518,7 @@ export class CapacitorAndroidAdapter {
       } else {
         this.state.initialized = true;
       }
+      this.notifyAdStateChanged();
       this.installGlobalErrorBridge();
     } catch {
       this.state.initialized = false;
@@ -579,9 +585,8 @@ export class CapacitorAndroidAdapter {
         if (!self.plugin || segment === 'organic') return null;
         self.plugin.showBanner?.({placement, segment}).catch?.(() => {});
         return {
-          destroy() {
-            self.plugin?.hideBanner?.().catch?.(() => {});
-          }
+          // Persistent non-organic banner lifecycle is owned by native AdManager across all screens.
+          destroy() {}
         };
       }
     };
@@ -628,6 +633,19 @@ export class CapacitorAndroidAdapter {
     if (typeof listener !== 'function') return () => {};
     this.playGamesListeners.add(listener);
     return () => this.playGamesListeners.delete(listener);
+  }
+
+  onAdStateChanged(listener) {
+    if (typeof listener !== 'function') return () => {};
+    this.adStateListeners.add(listener);
+    return () => this.adStateListeners.delete(listener);
+  }
+
+  notifyAdStateChanged() {
+    const snapshot = {...this.state};
+    for (const listener of this.adStateListeners) {
+      try { listener(snapshot); } catch {}
+    }
   }
 
   async requestReview() {
@@ -801,16 +819,27 @@ export class AnalyticsBridge {
     this.adapter = adapter;
     this.attribution = attribution;
     this.webInitialized = false;
+    this.pendingNativeCalls = [];
+  }
+
+  flushPendingNativeCalls() {
+    const nativePlugin = this.adapter?.plugin;
+    if (!nativePlugin || !this.pendingNativeCalls.length) return;
+    const queued = this.pendingNativeCalls.splice(0);
+    for (const item of queued) {
+      try { nativePlugin[item.method]?.(item.payload)?.catch?.(() => {}); } catch {}
+    }
   }
 
   init() {
     const gaConfig = this.config.analytics?.gameAnalytics;
-    if (!gaConfig?.enabled) return;
     const nativePlugin = this.adapter?.plugin;
     if (nativePlugin) {
       nativePlugin.setUserSegment?.({segment: this.attribution?.getSegment?.() ?? 'organic'}).catch?.(() => {});
+      this.flushPendingNativeCalls();
       return;
     }
+    if (!gaConfig?.enabled) return;
     const ga = globalThis.gameanalytics?.GameAnalytics;
     if (ga && gaConfig.gameKey && gaConfig.secretKey) {
       try {
@@ -823,6 +852,17 @@ export class AnalyticsBridge {
     }
   }
 
+  dispatchNative(method, payload) {
+    const nativePlugin = this.adapter?.plugin;
+    if (nativePlugin) {
+      try { nativePlugin[method]?.(payload)?.catch?.(() => {}); } catch {}
+      return;
+    }
+    if (this.adapter?.isNativeAndroid?.() && this.pendingNativeCalls.length < 32) {
+      this.pendingNativeCalls.push({method, payload});
+    }
+  }
+
   setUserSegment(segment) {
     try { this.adapter?.plugin?.setUserSegment?.({segment}); } catch {}
     if (this.webInitialized) {
@@ -832,9 +872,7 @@ export class AnalyticsBridge {
 
   trackProgression(status, level, {score = null} = {}) {
     const levelId = `level_${String(level).padStart(3, '0')}`;
-    try {
-      this.adapter?.plugin?.trackProgression?.({status, progression01: 'campaign', progression02: levelId, score});
-    } catch {}
+    this.dispatchNative('trackProgression', {status, progression01: 'campaign', progression02: levelId, score});
     if (this.webInitialized) {
       try {
         const ga = globalThis.gameanalytics?.GameAnalytics;
@@ -848,9 +886,7 @@ export class AnalyticsBridge {
   }
 
   trackAdEvent(action, format, placement, network = 'unknown') {
-    try {
-      this.adapter?.plugin?.trackAdEvent?.({action, adType: format, adSdkName: network, adPlacement: placement});
-    } catch {}
+    this.dispatchNative('trackAdEvent', {action, adType: format, adSdkName: network, adPlacement: placement});
     if (this.webInitialized) {
       try {
         const ga = globalThis.gameanalytics?.GameAnalytics;
@@ -864,9 +900,7 @@ export class AnalyticsBridge {
   }
 
   trackDesign(eventId, value = null) {
-    try {
-      this.adapter?.plugin?.trackDesign?.({eventId, value});
-    } catch {}
+    this.dispatchNative('trackDesign', {eventId, value});
     if (this.webInitialized) {
       try {
         const ga = globalThis.gameanalytics?.GameAnalytics;

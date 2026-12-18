@@ -1,6 +1,19 @@
 {
   "games": [
     {
+      "id": "depot-dash",
+      "title": "Depot Dash",
+      "repo": "Kaksaveksaka/arrow-escape-TBH",
+      "updatedAt": "2026-12-18T14:39:44.927Z",
+      "wipUrl": "./depot-dash/wip/",
+      "wipSha": "d5abca0",
+      "wipUpdatedAt": "2026-12-18T14:39:44.927Z",
+      "url": "./depot-dash/",
+      "thumbnail": "./depot-dash/assets/favicon.svg",
+      "branch": "monorepo",
+      "sha": "6480475"
+    },
+    {
       "id": "cable-garden",
       "title": "Cable Link",
       "repo": "Kaksaveksaka/arrow-escape-TBH",
@@ -66,19 +79,6 @@
       "sha": "6480475"
     },
     {
-      "id": "depot-dash",
-      "title": "Depot Dash",
-      "repo": "Kaksaveksaka/arrow-escape-TBH",
-      "updatedAt": "2026-12-18T14:18:06.955Z",
-      "wipUrl": "./depot-dash/wip/",
-      "wipSha": "3c9c5fb",
-      "wipUpdatedAt": "2026-12-17T12:25:03.998Z",
-      "url": "./depot-dash/",
-      "thumbnail": "./depot-dash/assets/favicon.svg",
-      "branch": "monorepo",
-      "sha": "6480475"
-    },
-    {
       "id": "key-maker",
       "title": "Key Maker",
       "repo": "Kaksaveksaka/arrow-escape-TBH",
@@ -127,5 +127,5 @@
       "thumbnail": "./unzip-it/wip/assets/favicon.svg"
     }
   ],
-  "updatedAt": "2026-12-18T14:39:40.115Z"
+  "updatedAt": "2026-12-18T14:39:44.927Z"
 }
