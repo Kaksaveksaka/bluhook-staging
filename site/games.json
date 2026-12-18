@@ -1,6 +1,19 @@
 {
   "games": [
     {
+      "id": "arrow-escape",
+      "title": "Arrow Escape",
+      "repo": "Kaksaveksaka/arrow-escape-TBH",
+      "updatedAt": "2026-12-18T14:39:28.857Z",
+      "url": "./arrow-escape/",
+      "branch": "monorepo",
+      "sha": "local",
+      "thumbnail": "./arrow-escape/assets/favicon.svg",
+      "wipUrl": "./arrow-escape/wip/",
+      "wipSha": "fc7211c",
+      "wipUpdatedAt": "2026-12-18T14:39:28.857Z"
+    },
+    {
       "id": "tilt-maze",
       "title": "Tilt Maze",
       "repo": "Kaksaveksaka/arrow-escape-TBH",
@@ -103,19 +116,6 @@
       "sha": "fda6166"
     },
     {
-      "id": "arrow-escape",
-      "title": "Arrow Escape",
-      "repo": "Kaksaveksaka/arrow-escape-TBH",
-      "updatedAt": "2026-12-15T00:23:22.673Z",
-      "url": "./arrow-escape/",
-      "branch": "monorepo",
-      "sha": "local",
-      "thumbnail": "./arrow-escape/assets/favicon.svg",
-      "wipUrl": "./arrow-escape/wip/",
-      "wipSha": "local",
-      "wipUpdatedAt": "2026-12-15T00:23:22.548Z"
-    },
-    {
       "id": "unzip-it",
       "title": "Unzip It!",
       "repo": "Kaksaveksaka/arrow-escape-TBH",
@@ -127,5 +127,5 @@
       "thumbnail": "./unzip-it/wip/assets/favicon.svg"
     }
   ],
-  "updatedAt": "2026-12-18T14:18:49.134Z"
+  "updatedAt": "2026-12-18T14:39:28.857Z"
 }
