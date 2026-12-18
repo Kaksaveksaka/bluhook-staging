@@ -56,8 +56,8 @@ const clockPlatform = createPlatformRuntime({
   onAudioResume: resumeClock,
   onBackButton: clockBack
 });
-const clockAds = createGameAdController(clockPlatform, {attribution: clockAttribution, onPause: () => { clockLayout.inert = true; cancelClockDrag(); pauseClock(); },
-  onResume: () => { clockLayout.inert = false; resumeClock(); }, onEvent: clockRecord});
+const clockAds = createGameAdController(clockPlatform, {attribution: clockAttribution, onPause: () => { clockLayout.inert = true; cancelClockDrag(); pauseClock(); syncClockFinish(); },
+  onResume: () => { clockLayout.inert = false; resumeClock(); syncClockFinish(); }, onEvent: clockRecord});
 const clockPlayServices = createPlayServicesSync(clockPlatform, {
   ads: clockAds,
   cloudKey: clockStorage,
@@ -284,6 +284,17 @@ function beginClock(levelNumber, {restore = false} = {}) {
   clockPlatform.analytics.trackProgression('Start', level.id);
   clockPlatform.adapter.levelStart(level.id);
   syncClockMotion();
+  syncClockFinish();
+}
+
+function syncClockFinish() {
+  const finish = clockFind('board-finish');
+  if (!finish) return;
+  const ready = Boolean(clockWin?.phase === 'done' && clockRound && !clockDialog.open && !clockFind('clock-play').hidden && !clockAds.busy);
+  finish.hidden = !ready;
+  if (ready) {
+    clockFind('board-finish-action').textContent = clockRound.level.id === CLOCK_LEVELS.length ? 'Explore Levels' : 'Next Level →';
+  }
 }
 
 function leaveClock() {
@@ -307,6 +318,7 @@ function homeClock() {
   clockFind('home-play').innerHTML = clockIcon('play') + '<span>Play</span>' + clockBadgeMarkup(next);
   clockFind('home-play').setAttribute('aria-label', 'Play level ' + label);
   syncClockMotion();
+  syncClockFinish();
 }
 
 function chooseClockItem(item, source) {
@@ -403,6 +415,7 @@ function finishClockRepair() {
   if (!clockWin || clockWin.phase === 'done') return;
   clockWin.phase = 'done';
   clockLayout.classList.add('clock-revealed');
+  clockFind('clock-header').inert = false;
   clockFind('clock-skip').hidden = true;
   clockAudio.cue('alive');
   clockHaptic('light');
@@ -476,10 +489,12 @@ function openClockDialog(view, content) {
   if (!clockDialog.open) clockDialog.showModal();
   card.scrollTop = 0;
   syncClockMotion();
+  syncClockFinish();
 }
 
 function closeClockDialog() {
   if (clockDialog.open) clockDialog.close();
+  syncClockFinish();
 }
 
 function showClockLevels(page, focusPage = false) {
@@ -490,6 +505,16 @@ function showClockLevels(page, focusPage = false) {
       detail: stars ? ', '+stars+' of 3 stars' : '', result: stars ? clockStarsMarkup(stars) : ''};
   }}));
   bindCampaignPicker(clockDialog, number => { leaveClock(); beginClock(number); }, target => showClockLevels(target, true), focusPage);
+}
+
+async function advanceClockLevel(button) {
+  if (clockAds.busy || !clockRound || clockWin?.phase !== 'done') return;
+  const number = clockRound.level.id;
+  if (number === CLOCK_LEVELS.length) { showClockLevels(); return; }
+  if (button) button.disabled = true;
+  await clockAds.betweenLevels({ level: number, transition: 'level_complete', visible: !document.hidden });
+  if (button?.isConnected) button.disabled = false;
+  if (clockRound?.level.id === number && clockRound.locked) beginClock(number + 1);
 }
 
 function showClockResult(stars) {
@@ -504,19 +529,39 @@ function showClockResult(stars) {
         <button id="clock-replay" class="modal-btn" type="button">${clockIcon('restart')}<span>Replay</span></button>
         <button id="clock-win-home" class="modal-btn" type="button">${clockIcon('home')}<span>Home</span></button>
       </div></div></div>`);
-  clockFind('clock-advance').onclick = async event => {
-    if (clockAds.busy) return;
-    if (last) { homeClock(); showClockLevels(); return; }
-    event.currentTarget.disabled = true;
-    await clockAds.betweenLevels({ level: number, transition: 'level_complete', visible: !document.hidden });
-    if (clockRound?.level.id === number && clockRound.locked) beginClock(number + 1);
-  };
+  clockFind('clock-advance').onclick = event => advanceClockLevel(event.currentTarget);
   clockFind('clock-win-levels').onclick = () => { if (!clockAds.busy) showClockLevels(); };
   clockFind('clock-replay').onclick = () => { if (!clockAds.busy) beginClock(number); };
   clockFind('clock-win-home').onclick = () => { if (!clockAds.busy) homeClock(); };
 }
 
+function showClockHowToPlay() {
+  openClockDialog('guide', `<h2 id="clock-dialog-title" class="modal-heading">How to Play</h2>
+    <ol class="clock-guide"><li>Drag gears to the shafts, or tap a gear and then a shaft.</li>
+    <li>Connect the green drive to every marked output. The rims should touch.</li>
+    <li>Two gears meshing on the outside turn in opposite directions. A gear meshing inside a ring turns with the ring.</li>
+    <li>Use the dotted shafts to choose a route within the gear limit.</li>
+    <li>Keep gears with a stop square still. A one-way clutch has a circular arrow and must turn in that direction.</li>
+    <li>Straight belts keep the same direction. Crossed belts reverse it. A smaller pulley turns faster.</li>
+    <li>On speed puzzles, O marks the drive. Read the speed rule below each lettered wheel.</li>
+    <li>A stacked gear has a smaller rim above its larger rim. Either rim can mesh, and both turn together.</li>
+    <li>On large clocks, pinch or scroll to zoom, drag empty space to move, and tap Fit for the full clock.</li></ol>`);
+}
+
 function showClockSettings() {
+  const onHome = clockLayout.classList.contains('home-mode');
+  if (onHome) {
+    openClockDialog('settings', `<h2 class="modal-heading" id="clock-dialog-title">Settings</h2><div class="settings-toggles">
+        <div class="setting-row"><span class="setting-label">${settingsControlIcon('sound')}Sound</span>
+        <button class="switch" id="clock-sound-switch" type="button" role="switch" aria-label="Sound" aria-checked="${clockProgress.sound}"></button></div>
+      </div><div class="modal-stack">
+        <button class="modal-btn" id="clock-how" type="button">${clockIcon('help')}How to Play</button>
+      </div>`);
+    clockFind('clock-sound-switch').onclick = toggleClockSound;
+    addGameThemeSetting(clockDialog.querySelector('.settings-toggles'));
+    clockFind('clock-how').onclick = showClockHowToPlay;
+    return;
+  }
   openClockDialog('settings', `<h2 class="modal-heading" id="clock-dialog-title">Settings</h2><div class="settings-toggles">
       <div class="setting-row"><span class="setting-label">${settingsControlIcon('sound')}Sound</span>
       <button class="switch" id="clock-sound-switch" type="button" role="switch" aria-label="Sound" aria-checked="${clockProgress.sound}"></button></div>
@@ -538,16 +583,7 @@ function showClockSettings() {
   };
   clockFind('clock-settings-levels').onclick = () => showClockLevels();
   clockFind('clock-settings-home').onclick = homeClock;
-  clockFind('clock-how').onclick = () => openClockDialog('guide', `<h2 id="clock-dialog-title" class="modal-heading">How to Play</h2>
-    <ol class="clock-guide"><li>Drag gears to the shafts, or tap a gear and then a shaft.</li>
-    <li>Connect the green drive to every marked output. The rims should touch.</li>
-    <li>Two gears meshing on the outside turn in opposite directions. A gear meshing inside a ring turns with the ring.</li>
-    <li>Use the dotted shafts to choose a route within the gear limit.</li>
-    <li>Keep gears with a stop square still. A one-way clutch has a circular arrow and must turn in that direction.</li>
-    <li>Straight belts keep the same direction. Crossed belts reverse it. A smaller pulley turns faster.</li>
-    <li>On speed puzzles, O marks the drive. Read the speed rule below each lettered wheel.</li>
-    <li>A stacked gear has a smaller rim above its larger rim. Either rim can mesh, and both turn together.</li>
-    <li>On large clocks, pinch or scroll to zoom, drag empty space to move, and tap Fit for the full clock.</li></ol>`);
+  clockFind('clock-how').onclick = showClockHowToPlay;
 }
 
 function clockBack() {
@@ -702,12 +738,14 @@ bindClockControl('clock-reset', () => {
   clockExplain();
   redrawClock();
 });
+clockFind('board-finish-action').onclick = event => advanceClockLevel(event.currentTarget);
 clockDialog.addEventListener('cancel', event => {
   if (clockDialog.dataset.view === 'win') event.preventDefault();
 });
 clockDialog.addEventListener('close', () => {
-  if (!clockRound?.locked) clockFind('clock-header').inert = false;
+  if (!clockRound?.locked || clockWin?.phase === 'done') clockFind('clock-header').inert = false;
   syncClockMotion();
+  syncClockFinish();
 });
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) pauseClock();
