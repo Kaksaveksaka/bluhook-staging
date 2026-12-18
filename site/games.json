@@ -1,6 +1,17 @@
 {
   "games": [
     {
+      "id": "infinity-loop",
+      "title": "Infinity Loop",
+      "repo": "Kaksaveksaka/arrow-escape-TBH",
+      "updatedAt": "2026-12-18T14:52:34.729Z",
+      "wipUrl": "./infinity-loop/wip/",
+      "wipSha": "c063a23",
+      "wipUpdatedAt": "2026-12-18T14:52:34.729Z",
+      "url": "./infinity-loop/wip/",
+      "thumbnail": "./infinity-loop/wip/assets/favicon.svg"
+    },
+    {
       "id": "unzip-it",
       "title": "Unzip It!",
       "repo": "Kaksaveksaka/arrow-escape-TBH",
@@ -49,17 +60,6 @@
       "thumbnail": "./key-maker/assets/favicon.svg",
       "branch": "monorepo",
       "sha": "6480475"
-    },
-    {
-      "id": "infinity-loop",
-      "title": "Infinity Loop",
-      "repo": "Kaksaveksaka/arrow-escape-TBH",
-      "updatedAt": "2026-12-18T14:39:53.910Z",
-      "wipUrl": "./infinity-loop/wip/",
-      "wipSha": "9ee8382",
-      "wipUpdatedAt": "2026-12-18T14:39:53.910Z",
-      "url": "./infinity-loop/wip/",
-      "thumbnail": "./infinity-loop/wip/assets/favicon.svg"
     },
     {
       "id": "depot-dash",
@@ -127,5 +127,5 @@
       "sha": "fda6166"
     }
   ],
-  "updatedAt": "2026-12-18T14:40:25.560Z"
+  "updatedAt": "2026-12-18T14:52:34.729Z"
 }
