@@ -1,0 +1,44 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">
+  <defs>
+    <linearGradient id="bg" x1="0.15" y1="0.1" x2="0.88" y2="0.92">
+      <stop offset="0%" stop-color="#ff3e62"/>
+      <stop offset="55%" stop-color="#ff2145"/>
+      <stop offset="100%" stop-color="#d91237"/>
+    </linearGradient>
+    <linearGradient id="keyFill" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#ffd65e"/>
+      <stop offset="100%" stop-color="#f49636"/>
+    </linearGradient>
+    <clipPath id="badgeClip">
+      <rect x="34" y="34" width="956" height="956" rx="228"/>
+    </clipPath>
+  </defs>
+
+  <rect x="34" y="34" width="956" height="956" rx="228" fill="url(#bg)"/>
+
+  <g clip-path="url(#badgeClip)">
+    <!-- Subtle background dots -->
+    <g fill="#fff9e9" opacity="0.24">
+      <circle cx="250" cy="270" r="28"/>
+      <circle cx="774" cy="754" r="28"/>
+      <circle cx="670" cy="230" r="28"/>
+      <circle cx="354" cy="794" r="28"/>
+    </g>
+
+    <!-- In-game classic key (exact artKey geometry, centered diagonally) -->
+    <g transform="translate(512, 512) rotate(-32) scale(3.85) translate(-117.25, -58.75)" fill-rule="evenodd" stroke="#160b83" stroke-width="4.4" stroke-linejoin="round" stroke-linecap="round">
+      <!-- 3D extruded bottom bevel -->
+      <path transform="translate(0, 4.5)" fill="#e88224"
+            d="M64 40H72L78 38H83L93.75 49.6H101.75L112.5 38H114.5L125.25 55.4H133.25L144 38H146L156.75 43.8H164.75L175.5 38H177.5L188.25 49.6H196.25L207 38L228 59L217 73H64L59 81Q54 86 47 86L24 86Q12 86 10 74L7 59Q6.5 56.5 7 54L10 39Q12 27 24 27L47 27Q54 27 59 32L64 40Z M22 45L41 45Q45 45 45 49L45 64Q45 68 41 68L22 68Q18 68 18 64L18 49Q18 45 22 45Z"/>
+      <!-- Main key body -->
+      <path fill="url(#keyFill)"
+            d="M64 40H72L78 38H83L93.75 49.6H101.75L112.5 38H114.5L125.25 55.4H133.25L144 38H146L156.75 43.8H164.75L175.5 38H177.5L188.25 49.6H196.25L207 38L228 59L217 73H64L59 81Q54 86 47 86L24 86Q12 86 10 74L7 59Q6.5 56.5 7 54L10 39Q12 27 24 27L47 27Q54 27 59 32L64 40Z M22 45L41 45Q45 45 45 49L45 64Q45 68 41 68L22 68Q18 68 18 64L18 49Q18 45 22 45Z"/>
+      <!-- Blade groove & specular highlight -->
+      <path d="M69 67H214" stroke="#f49636" stroke-width="3.6" fill="none" opacity="0.8"/>
+      <path d="M16 40Q17 34 25 33L45 33M69 64H211" stroke="#fff9ed" stroke-width="2.6" fill="none" opacity="0.82"/>
+    </g>
+  </g>
+
+  <!-- Rounded outer frame -->
+  <rect x="34" y="34" width="956" height="956" rx="228" fill="none" stroke="#160b83" stroke-width="44"/>
+</svg>
