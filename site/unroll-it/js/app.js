@@ -22,7 +22,7 @@ const fabricAttribution = new AttributionService(PLATFORM_CONFIG.attribution);
 const fabricPlatform = createPlatformRuntime({config: PLATFORM_CONFIG, attribution: fabricAttribution});
 const gameHaptics = createGameHaptics(fabricPlatform.adapter, progress, () => saveProgress(progress, undefined, progressKey));
 const fabricAds = createGameAdController(fabricPlatform, {attribution: fabricAttribution, onEvent: (type, detail) => fabricLog.record(type, detail),
-  onPause: () => { find('game').inert = true; }, onResume: () => { find('game').inert = false; }});
+  onPause: () => { find('game').inert = true; syncBoardFinish(); }, onResume: () => { find('game').inert = false; syncBoardFinish(); }});
 const fabricPlayServices = createPlayServicesSync(fabricPlatform, {
   ads: fabricAds,
   cloudKey: progressKey,
@@ -47,6 +47,7 @@ let history = [];
 let moves = 0;
 let busy = false;
 let revision = 0;
+let levelWon = false;
 const fabricHints = createRewardedHints(fabricAds, find('hint'), () => ({
   level: currentLevel + 1, attempt: fabricAttempt, custom: Boolean(draft), visible: !document.hidden
 }), {
@@ -124,6 +125,7 @@ function setupLevel(levelIndex, {restore = false} = {}) {
 function resetBoard() {
   revision++;
   busy = false;
+  levelWon = false;
   stack = [];
   history = [];
   moves = 0;
@@ -132,6 +134,17 @@ function resetBoard() {
   table.hint();
   table.render(stack);
   updateTable('Tap a roll to unroll it.');
+  syncBoardFinish();
+}
+
+function syncBoardFinish() {
+  const finish = find('board-finish');
+  if (!finish) return;
+  const ready = Boolean(levelWon && !modal.open && !find('fabric-stage').hidden && !fabricAds.busy);
+  finish.hidden = !ready;
+  if (ready) {
+    find('board-finish-action').textContent = draft ? 'Back to Workshop' : CAMPAIGN[currentLevel + 1] ? 'Next Level →' : 'Explore Levels';
+  }
 }
 
 function updateTable(message) {
@@ -235,6 +248,7 @@ function openView(view) {
   else (view === 'win' ? find('next-level') : close).focus();
   const card = modal.querySelector('.modal-card');
   if (card) card.scrollTop = 0;
+  syncBoardFinish();
 }
 
 function setHome(home) {
@@ -244,16 +258,29 @@ function setHome(home) {
   find('game-toolbar').inert = home;
   find('fabric-stage').hidden = home;
   preview.hidden = !home;
+  syncBoardFinish();
 }
 
 function showSettings() {
   openView('settings');
   find('sound-label').innerHTML = settingsControlIcon('sound') + '<span>Sound</span>';
+  const home = find('fabric-stage').hidden;
+  if (home) {
+    addGameThemeSetting(modal.querySelector('.settings-toggles'));
+    const howBtn = find('settings-how');
+    const stack = document.createElement('div');
+    stack.className = 'modal-stack';
+    stack.append(howBtn);
+    modal.querySelector('.modal-btn-row').replaceWith(stack);
+    find('sound-switch').onclick = toggleSound;
+    updateSound();
+    howBtn.onclick = () => openView('guide');
+    return;
+  }
   gameHaptics.addSetting(modal.querySelector('.settings-toggles'));
   addGameThemeSetting(modal.querySelector('.settings-toggles'));
   addGamePlayServiceSettings(modal.querySelector('.modal-stack'), fabricPlatform);
-  const home = find('fabric-stage').hidden;
-  find('reset').hidden = find('settings-home').hidden = home;
+  find('reset').hidden = find('settings-home').hidden = false;
   find('sound-switch').onclick = toggleSound;
   updateSound();
   find('settings-levels').hidden = Boolean(draft);
@@ -287,6 +314,7 @@ function showBook(page, focusPage = false) {
 }
 
 function showResult(stars) {
+  levelWon = true;
   openView('win');
   const row = find('result-stars');
   row.innerHTML = starIcons(stars);
@@ -335,6 +363,7 @@ function restart() {
 }
 
 function returnHome() {
+  levelWon = false;
   modal.close();
   if (draft) location.href = `editor.html${puzzleHash(model.puzzle)}`;
   else {
@@ -343,18 +372,18 @@ function returnHome() {
   }
 }
 
-async function advanceLevel() {
+async function advanceLevel(event) {
   if (draft) returnHome();
   else if (currentLevel + 1 === CAMPAIGN.length) showBook();
   else {
-    const button = find('next-level');
-    if (button.disabled) return;
+    const button = event?.currentTarget ?? find('next-level') ?? find('board-finish-action');
+    if (!button || button.disabled) return;
     button.disabled = true;
     const attempt = fabricAttempt;
     await fabricAds.betweenLevels({level: currentLevel + 1, attempt, visible: !document.hidden, transition:'level_complete'});
-    button.disabled = false;
-    if (attempt !== fabricAttempt || modal.dataset.view !== 'win' || !modal.open) return;
-    modal.close();
+    if (button.isConnected) button.disabled = false;
+    if (attempt !== fabricAttempt || !levelWon || find('fabric-stage').hidden) return;
+    if (modal.open) modal.close();
     setupLevel(currentLevel + 1);
     startPlaying();
   }
@@ -376,6 +405,8 @@ function toggleSound() {
 }
 
 find('home-play').onclick = startPlaying;
+find('board-finish-action').onclick = advanceLevel;
+modal.addEventListener('close', syncBoardFinish);
 modal.addEventListener('cancel', event => {
   if (modal.dataset.view === 'win') event.preventDefault();
 });
