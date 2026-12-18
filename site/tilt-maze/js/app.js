@@ -39,8 +39,8 @@ const mazePlatform = createPlatformRuntime({
 });
 const gameHaptics = createGameHaptics(mazePlatform.adapter, progress, () => saveProgress(progress, undefined, progressKey));
 const mazeAds = createGameAdController(mazePlatform, {attribution: mazeAttribution, onEvent: (type, detail) => mazeLog.record(type, detail),
-  onPause: () => { clearInput(); mazeAudio.setEnabled(false); },
-  onResume: () => mazeAudio.setEnabled(progress.sound && !mazePlatform.adapter?.isAudioMuted?.())});
+  onPause: () => { clearInput(); mazeAudio.setEnabled(false); syncBoardFinish(); },
+  onResume: () => { mazeAudio.setEnabled(progress.sound && !mazePlatform.adapter?.isAudioMuted?.()); syncBoardFinish(); }});
 const mazePlayServices = createPlayServicesSync(mazePlatform, {
   ads: mazeAds,
   cloudKey: progressKey,
@@ -196,6 +196,17 @@ function loadMaze(index, {restore = false} = {}) {
   updateObjectives();
   progress.level = index + 1;
   saveProgress(progress, undefined, progressKey);
+  syncBoardFinish();
+}
+
+function syncBoardFinish() {
+  const finish = byId('board-finish');
+  if (!finish) return;
+  const ready = Boolean(marble?.won && !atHome && !modal.open && !mazeAds.busy);
+  finish.hidden = !ready;
+  if (ready) {
+    byId('board-finish-action').textContent = MAZE_LEVELS[levelIndex + 1] ? 'Next Level →' : 'Explore Levels';
+  }
 }
 
 function setHome(home) {
@@ -206,6 +217,7 @@ function setHome(home) {
   byId('home-screen').hidden = !home;
   byId('maze-stage').hidden = home;
   updateJoystick();
+  syncBoardFinish();
   (home ? byId('home-play') : board).focus({preventScroll: true});
   if (!home) {
     if (levelIndex === 0 && motionControl) showCue(mobileDevice ? 'Tilt your phone toward the green exit.' : 'Tilt your controller toward the green exit.', 5200);
@@ -227,6 +239,7 @@ function openView(name) {
   if (!modal.open) modal.showModal();
   const card = modal.querySelector('.modal-card');
   if (card) card.scrollTop = 0;
+  syncBoardFinish();
   (name === 'win' ? byId('next-level') : byId('close-modal')).focus({preventScroll: true});
 }
 
@@ -256,6 +269,7 @@ function updateSettings() {
 
   if (modal.dataset.view !== 'settings' || !modal.open) return;
   byId('sound-switch').setAttribute('aria-checked', String(progress.sound));
+  if (!byId('tilt-switch')) return;
   byId('joystick-setting').hidden = !mobileDevice;
   byId('joystick-switch').setAttribute('aria-checked', String(joystickEnabled));
   byId('tilt-switch').setAttribute('aria-checked', String(Boolean(motionControl)));
@@ -331,6 +345,20 @@ function showSettings() {
   motionNotice = '';
   openView('settings');
   byId('sound-label').innerHTML = settingsControlIcon('sound') + '<span>Sound</span>';
+  if (atHome) {
+    const toggles = modal.querySelector('.settings-toggles');
+    for (const node of [...toggles.children].slice(1)) node.remove();
+    addGameThemeSetting(toggles);
+    const helpBtn = byId('settings-help');
+    const stack = document.createElement('div');
+    stack.className = 'modal-stack';
+    stack.append(helpBtn);
+    modal.querySelector('.settings-actions').replaceWith(stack);
+    byId('sound-switch').onclick = toggleSound;
+    helpBtn.onclick = () => openView('help');
+    updateSettings();
+    return;
+  }
   gameHaptics.addSetting(modal.querySelector('.settings-toggles'));
   addGameThemeSetting(modal.querySelector('.settings-toggles'));
   addGamePlayServiceSettings(modal.querySelector('.modal-stack'), mazePlatform);
@@ -381,6 +409,16 @@ function play(index) {
   startMazeAttempt();
 }
 
+async function advanceMazeLevel(button) {
+  if (mazeAds.busy || !marble?.won || atHome) return;
+  if (!MAZE_LEVELS[levelIndex + 1]) { showLevels(); return; }
+  if (button) button.disabled = true;
+  const context = mazeContext();
+  await mazeAds.betweenLevels({...context, transition:'level_complete'});
+  if (button?.isConnected) button.disabled = false;
+  if (context.attempt === mazeAttemptId && marble.won && !atHome) play(context.level);
+}
+
 function showWin() {
   writeGameSave(mazeAttemptKey, null);
   const next = MAZE_LEVELS[levelIndex + 1];
@@ -399,15 +437,7 @@ function showWin() {
   byId('next-label').textContent = next ? 'Next Level' : 'Explore Levels';
   difficultyBadge(byId('next-tier'), next?.difficulty);
   byId('win-levels').onclick = () => showLevels();
-  byId('next-level').onclick = async event => {
-    if (!next) return showLevels();
-    const button = event.currentTarget;
-    button.disabled = true;
-    const context = mazeContext();
-    await mazeAds.betweenLevels({...context, transition:'level_complete'});
-    if (context.attempt === mazeAttemptId && modal.dataset.view === 'win') play(context.level);
-    button.disabled = false;
-  };
+  byId('next-level').onclick = event => advanceMazeLevel(event.currentTarget);
   byId('win-retry').onclick = () => play(levelIndex);
   byId('win-home').onclick = () => {
     modal.close();
@@ -575,13 +605,14 @@ recenterPrompt.onclick = () => {
   board.focus({preventScroll: true});
   showCue('Tilt centered.', 1400);
 };
+byId('board-finish-action').onclick = event => advanceMazeLevel(event.currentTarget);
 modal.addEventListener('cancel', event => {
   if (mazeAds.busy || ['win', 'loss'].includes(modal.dataset.view)) event.preventDefault();
 });
 modal.addEventListener('close', () => {
   if (atHome || modal.open) return;
-  if (marble.won) showWin();
-  else board.focus({preventScroll: true});
+  syncBoardFinish();
+  if (!marble.won) board.focus({preventScroll: true});
 });
 for (const id of ['sound', 'home-sound']) byId(id).onclick = toggleSound;
 for (const id of ['settings', 'home-settings']) byId(id).onclick = showSettings;
