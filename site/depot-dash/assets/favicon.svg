@@ -1,0 +1,99 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">
+  <defs>
+    <clipPath id="depotClip">
+      <rect x="46" y="46" width="932" height="932" rx="206"/>
+    </clipPath>
+    <linearGradient id="yellowBody" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#fff275"/>
+      <stop offset="48%" stop-color="#ffde2e"/>
+      <stop offset="100%" stop-color="#f2b200"/>
+    </linearGradient>
+    <linearGradient id="yellowRoof" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#fff699"/>
+      <stop offset="55%" stop-color="#ffe23b"/>
+      <stop offset="100%" stop-color="#f5ba14"/>
+    </linearGradient>
+    <linearGradient id="bollardGrad" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#fff078"/>
+      <stop offset="100%" stop-color="#f2be1a"/>
+    </linearGradient>
+    <linearGradient id="depotGlass" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#3b358f"/>
+      <stop offset="100%" stop-color="#181352"/>
+    </linearGradient>
+    <linearGradient id="speedWake" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#ffd83b" stop-opacity="0.06"/>
+      <stop offset="100%" stop-color="#ffd83b" stop-opacity="0.36"/>
+    </linearGradient>
+  </defs>
+
+  <!-- Cream interior extending cleanly to the open right gate -->
+  <rect x="46" y="46" width="932" height="932" rx="206" fill="#fff9ed"/>
+  <rect x="860" y="348" width="156" height="328" fill="#fff9ed"/>
+
+  <g clip-path="url(#depotClip)">
+    <!-- Soft Yellow Speed Wake behind car -->
+    <rect x="56" y="370" width="290" height="284" fill="url(#speedWake)"/>
+  </g>
+
+  <!-- Bold Speed Lines -->
+  <g stroke="#160b83" stroke-width="12" stroke-linecap="round">
+    <line x1="176" y1="432" x2="210" y2="432"/>
+    <line x1="120" y1="466" x2="144" y2="466"/>
+    <line x1="164" y1="466" x2="170" y2="466"/>
+    <line x1="190" y1="466" x2="208" y2="466"/>
+    <line x1="84"  y1="512" x2="202" y2="512"/>
+    <line x1="120" y1="558" x2="144" y2="558"/>
+    <line x1="164" y1="558" x2="170" y2="558"/>
+    <line x1="190" y1="558" x2="208" y2="558"/>
+    <line x1="176" y1="592" x2="208" y2="592"/>
+  </g>
+
+  <!-- Flush edge-to-edge Red Border with open right exit -->
+  <path d="M 996,356 V 228 C 996,118 906,28 796,28 H 228 C 118,28 28,118 28,228 V 796 C 28,906 118,996 228,996 H 796 C 906,996 996,906 996,796 V 668" fill="none" stroke="#ff2145" stroke-width="56" stroke-linecap="butt" stroke-linejoin="round"/>
+
+  <!-- Two Yellow Exit Bollards capping the right gate -->
+  <rect x="932" y="308" width="84" height="62" rx="18" fill="url(#bollardGrad)" stroke="#160b83" stroke-width="14"/>
+  <rect x="932" y="654" width="84" height="62" rx="18" fill="url(#bollardGrad)" stroke="#160b83" stroke-width="14"/>
+
+  <!-- Hero Yellow Sports Car (large & bold, facing right toward exit) -->
+  <!-- 4 Wheels -->
+  <rect x="286" y="352" width="114" height="32" rx="15" fill="#181352"/>
+  <rect x="286" y="640" width="114" height="32" rx="15" fill="#181352"/>
+  <rect x="676" y="352" width="114" height="32" rx="15" fill="#181352"/>
+  <rect x="676" y="640" width="114" height="32" rx="15" fill="#181352"/>
+
+  <!-- Side Mirrors -->
+  <rect x="642" y="346" width="38" height="28" rx="11" fill="#d8d2f4" stroke="#160b83" stroke-width="11"/>
+  <rect x="642" y="650" width="38" height="28" rx="11" fill="#d8d2f4" stroke="#160b83" stroke-width="11"/>
+
+  <!-- Car Ground Shadow -->
+  <rect x="220" y="388" width="646" height="284" rx="110" fill="#160b83" opacity="0.14"/>
+
+  <!-- Car Body -->
+  <rect x="220" y="370" width="646" height="284" rx="110" fill="url(#yellowBody)" stroke="#160b83" stroke-width="18"/>
+
+  <!-- Twin White Racing Stripes -->
+  <rect x="232" y="465" width="622" height="28" rx="7" fill="#fffdf7" stroke="#b87e00" stroke-opacity="0.32" stroke-width="3"/>
+  <rect x="232" y="531" width="622" height="28" rx="7" fill="#fffdf7" stroke="#b87e00" stroke-opacity="0.32" stroke-width="3"/>
+
+  <!-- Rear Windshield -->
+  <path d="M 366,416 L 298,434 Q 278,512 298,590 L 366,608 Q 346,512 366,416 Z"
+        fill="url(#depotGlass)" stroke="#160b83" stroke-width="15" stroke-linejoin="round"/>
+
+  <!-- Glossy Yellow Roof Panel -->
+  <rect x="378" y="410" width="208" height="204" rx="46" fill="url(#yellowRoof)" stroke="#160b83" stroke-width="15"/>
+  <line x1="412" y1="436" x2="552" y2="436" stroke="#fffef2" stroke-width="11" stroke-linecap="round" opacity="0.72"/>
+
+  <!-- Front Windshield + Glare Streaks -->
+  <path d="M 582,406 L 702,422 Q 734,512 702,602 L 582,618 Q 606,512 582,406 Z"
+        fill="url(#depotGlass)" stroke="#160b83" stroke-width="15" stroke-linejoin="round"/>
+  <line x1="614" y1="442" x2="682" y2="464" stroke="#ffffff" stroke-opacity="0.50" stroke-width="13" stroke-linecap="round"/>
+  <line x1="612" y1="486" x2="670" y2="504" stroke="#ffffff" stroke-opacity="0.44" stroke-width="13" stroke-linecap="round"/>
+
+  <!-- Front Headlights & Rear Taillights -->
+  <rect x="816" y="432" width="26" height="44" rx="11" fill="#fffef0" stroke="#160b83" stroke-width="9"/>
+  <rect x="816" y="548" width="26" height="44" rx="11" fill="#fffef0" stroke="#160b83" stroke-width="9"/>
+  <rect x="236" y="436" width="22" height="40" rx="9" fill="#ff356c" stroke="#160b83" stroke-width="9"/>
+  <rect x="236" y="548" width="22" height="40" rx="9" fill="#ff356c" stroke="#160b83" stroke-width="9"/>
+</svg>
