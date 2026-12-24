@@ -1,6 +1,17 @@
 {
   "games": [
     {
+      "id": "unzip-it",
+      "title": "Unzip It!",
+      "repo": "Kaksaveksaka/arrow-escape-TBH",
+      "updatedAt": "2026-12-24T10:08:14.722Z",
+      "wipUrl": "./unzip-it/wip/",
+      "wipSha": "5d262fc",
+      "wipUpdatedAt": "2026-12-24T10:08:14.722Z",
+      "url": "./unzip-it/wip/",
+      "thumbnail": "./unzip-it/wip/assets/favicon.svg"
+    },
+    {
       "id": "arrow-escape",
       "title": "Arrow Escape",
       "repo": "Kaksaveksaka/arrow-escape-TBH",
@@ -90,17 +101,6 @@
       "thumbnail": "./infinity-loop/wip/assets/favicon.svg"
     },
     {
-      "id": "unzip-it",
-      "title": "Unzip It!",
-      "repo": "Kaksaveksaka/arrow-escape-TBH",
-      "updatedAt": "2026-12-18T14:40:25.560Z",
-      "wipUrl": "./unzip-it/wip/",
-      "wipSha": "eb4f1e7",
-      "wipUpdatedAt": "2026-12-18T14:40:25.560Z",
-      "url": "./unzip-it/wip/",
-      "thumbnail": "./unzip-it/wip/assets/favicon.svg"
-    },
-    {
       "id": "key-maker",
       "title": "Key Maker",
       "repo": "Kaksaveksaka/arrow-escape-TBH",
@@ -127,5 +127,5 @@
       "sha": "6480475"
     }
   ],
-  "updatedAt": "2026-12-24T10:07:57.251Z"
+  "updatedAt": "2026-12-24T10:08:14.722Z"
 }

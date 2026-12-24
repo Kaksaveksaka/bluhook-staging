@@ -50,8 +50,6 @@ const ads=new AdsController({provider:platform.adProvider,attribution,policy:pla
     if(type==='ad_impression')platform.analytics.trackAdEvent('Show',detail.format==='rewarded'?'RewardedVideo':'Interstitial',detail.placement,detail.network??'unknown');
     if(type==='reward_granted')platform.analytics.trackAdEvent('RewardReceived','RewardedVideo',detail.placement,detail.network??'unknown');
   }});
-platform.adapter?.onAdStateChanged?.(()=>ads.notifyStateChanged());
-ads.subscribe(()=>{if(state)updateUI();});
 const playServices=createPlayServicesSync(platform,{
   ads,
   cloudKey:ZIP_PROGRESS_KEY,
