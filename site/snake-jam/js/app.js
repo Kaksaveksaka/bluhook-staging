@@ -61,6 +61,8 @@ const ads = new AdsController({
     if (type === 'reward_granted') platform.analytics.trackAdEvent('RewardReceived', 'RewardedVideo', detail.placement, detail.network ?? 'unknown');
   }
 });
+platform.adapter?.onAdStateChanged?.(() => ads.notifyStateChanged());
+ads.subscribe(() => { if (state) updateUI(); });
 const playServices = createPlayServicesSync(platform, {
   ads,
   cloudKey: SNAKE_PROGRESS_KEY,
@@ -673,6 +675,32 @@ function showLevels(page, focusPage = false) {
 }
 
 function showSettings() {
+  const onHome = Boolean($('home-screen').closest('.home-mode'));
+  if (onHome) {
+    showModal(`
+      <h2 id="modal-title" class="modal-heading">SETTINGS</h2>
+      <div class="settings-toggles">
+        <div class="setting-row">
+          <span class="setting-label">${settingsControlIcon('sound')}<span>Sound</span></span>
+          <button id="setting-sound" class="switch" role="switch" aria-label="Sound effects" aria-checked="${progress.sound}"></button>
+        </div>
+      </div>
+      <div class="modal-stack">
+        <button class="modal-btn" id="settings-how">${icon('help')}<span>How to Play</span></button>
+      </div>
+    `, {closable: true, dismissible: true});
+    $('setting-sound').onclick = () => {
+      progress.sound = !progress.sound;
+      persist();
+      $('setting-sound').setAttribute('aria-checked', String(progress.sound));
+      updateUI();
+      if (progress.sound) sound('ui-toggle-on');
+      haptic(6, 'subtle');
+    };
+    addGameThemeSetting($('modal-content').querySelector('.settings-toggles'));
+    $('settings-how').onclick = () => showHow();
+    return;
+  }
   const canVib = gameHapticsSupported();
   showModal(`
     <h2 id="modal-title" class="modal-heading">SETTINGS</h2>
@@ -706,7 +734,6 @@ function showSettings() {
   }
   addGameThemeSetting($('modal-content').querySelector('.settings-toggles'));
   addGamePlayServiceSettings($('modal-content').querySelector('.modal-stack'), platform, {onStatus: msg => { closeModal(); message(msg); }});
-  $('settings-restart').hidden = $('settings-home').hidden = Boolean($('home-screen').closest('.home-mode'));
   $('settings-how').onclick = () => showHow();
   $('settings-levels').disabled = isBusy();
   $('settings-levels').onclick = () => showLevels();
