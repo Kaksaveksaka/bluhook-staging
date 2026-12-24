@@ -65,5 +65,11 @@ export function createFabricAudio(isEnabled) {
     const notes = kind === 'win' ? [440, 554.37, 659.25, 880] : kind === 'hint' ? [523.25, 659.25] : [330, 220];
     notes.forEach((pitch, index) => tone(pitch, pitch * 0.995, now + index * 0.075, kind === 'win' ? 0.46 : 0.15, 0.075, index === 0 ? 'triangle' : 'sine'));
   }
-  return { roll, cue };
+  function suspend() {
+    audio?.suspend?.().catch?.(() => {});
+  }
+  function resume() {
+    if (isEnabled() && audio?.state === 'suspended') audio.resume().catch(() => {});
+  }
+  return { roll, cue, suspend, resume };
 }

@@ -19,7 +19,12 @@ const motionPreference = matchMedia('(prefers-reduced-motion: reduce)');
 const modal = find('modal');
 const fabricLog = new PlaytestLog(undefined, PLATFORM_CONFIG.attribution.storagePrefix + '-playtest-v1');
 const fabricAttribution = new AttributionService(PLATFORM_CONFIG.attribution);
-const fabricPlatform = createPlatformRuntime({config: PLATFORM_CONFIG, attribution: fabricAttribution});
+const fabricPlatform = createPlatformRuntime({
+  config: PLATFORM_CONFIG,
+  attribution: fabricAttribution,
+  onAudioSuspend: () => audio.suspend(),
+  onAudioResume: () => { if (progress.sound && !fabricAds.busy && !fabricPlatform.adapter?.isAudioMuted?.()) audio.resume(); }
+});
 const gameHaptics = createGameHaptics(fabricPlatform.adapter, progress, () => saveProgress(progress, undefined, progressKey));
 const fabricAds = createGameAdController(fabricPlatform, {attribution: fabricAttribution, onEvent: (type, detail) => fabricLog.record(type, detail),
   onPause: () => { find('game').inert = true; syncBoardFinish(); }, onResume: () => { find('game').inert = false; syncBoardFinish(); }});
