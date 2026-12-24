@@ -52,6 +52,7 @@ export class NoOpPlatformAdapter {
   isPlayGamesAuthenticated() { return false; }
   onEntitlementsChanged() { return () => {}; }
   onPlayGamesChanged() { return () => {}; }
+  onAdStateChanged() { return () => {}; }
   async requestReview() { return false; }
   async showPrivacyOptions() { return {consentGranted: true, privacyOptionsRequired: false}; }
   async queryProducts() { return []; }
@@ -253,6 +254,7 @@ export class CrazyGamesPlatformAdapter {
   isPlayGamesAuthenticated() { return false; }
   onEntitlementsChanged() { return () => {}; }
   onPlayGamesChanged() { return () => {}; }
+  onAdStateChanged() { return () => {}; }
   async requestReview() { return false; }
   async showPrivacyOptions() { return {consentGranted: true, privacyOptionsRequired: false}; }
   async queryProducts() { return []; }
@@ -290,16 +292,99 @@ export class CrazyGamesPlatformAdapter {
   recordError() {}
 }
 
+function installRafPauseGate() {
+  if (typeof globalThis.requestAnimationFrame !== 'function') return null;
+  if (globalThis.__bluhookRafGate) return globalThis.__bluhookRafGate;
+  const nativeRaf = globalThis.requestAnimationFrame.bind(globalThis);
+  const nativeCaf = typeof globalThis.cancelAnimationFrame === 'function'
+    ? globalThis.cancelAnimationFrame.bind(globalThis)
+    : () => {};
+  let nextId = -1;
+  const pending = [];
+  const canceled = new Set();
+  const gate = {
+    flush() {
+      if (!pending.length) return;
+      const batch = pending.splice(0, pending.length);
+      for (const item of batch) {
+        if (canceled.delete(item.id)) continue;
+        nativeRaf(item.cb);
+      }
+    }
+  };
+  globalThis.requestAnimationFrame = cb => {
+    if (globalThis.__bluhookSdkPaused) {
+      const id = nextId--;
+      pending.push({id, cb});
+      return id;
+    }
+    return nativeRaf(cb);
+  };
+  globalThis.cancelAnimationFrame = id => {
+    if (typeof id === 'number' && id < 0) {
+      canceled.add(id);
+      return;
+    }
+    nativeCaf(id);
+  };
+  globalThis.__bluhookRafGate = gate;
+  return gate;
+}
+
 export class PlaygamaPlatformAdapter {
-  constructor(config = PLATFORM_CONFIG) {
+  constructor(config = PLATFORM_CONFIG, {onAudioSuspend = () => {}, onAudioResume = () => {}} = {}) {
     this.config = config;
     this.id = 'playgama';
+    this.onAudioSuspend = onAudioSuspend;
+    this.onAudioResume = onAudioResume;
     this.bridge = null;
     this.ready = false;
+    this.readyListeners = new Set();
+    this.audioEnabled = true;
+    this.paused = false;
+    this.adActive = false;
+    this.audioHandler = null;
+    this.pauseHandler = null;
+    this.rafGate = null;
+  }
+
+  hasSdkData() {
+    return Boolean(this.ready && this.bridge?.storage);
+  }
+
+  isPaused() {
+    return Boolean(this.paused || this.adActive);
+  }
+
+  syncSystemState() {
+    const shouldPause = Boolean(this.paused || this.adActive);
+    const shouldMute = !this.audioEnabled || shouldPause;
+    setSdkAudioMuted(shouldMute);
+    globalThis.__bluhookSdkPaused = Boolean(this.paused);
+    if (!this.paused && this.rafGate) {
+      this.rafGate.flush();
+    }
+    if (typeof document !== 'undefined') {
+      document.documentElement?.toggleAttribute?.('data-sdk-muted', shouldMute);
+      document.documentElement?.toggleAttribute?.('data-sdk-paused', shouldPause);
+      const gameRoot = document.querySelector?.('main.play-layout');
+      if (gameRoot) gameRoot.inert = shouldPause;
+    }
+    if (shouldMute) this.onAudioSuspend();
+    else this.onAudioResume();
+  }
+
+  onReady(listener) {
+    if (typeof listener !== 'function') return () => {};
+    if (this.ready) {
+      try { listener(); } catch {}
+    }
+    this.readyListeners.add(listener);
+    return () => this.readyListeners.delete(listener);
   }
 
   async init() {
-    const url = this.config.playgama?.scriptUrl;
+    const url = this.config.playgama?.scriptUrl ?? 'https://bridge.playgama.com/v2/stable/playgama-bridge.js';
     if (!globalThis.bridge && url) {
       await loadExternalScript(url);
     }
@@ -308,7 +393,55 @@ export class PlaygamaPlatformAdapter {
       await globalThis.bridge.initialize();
       this.bridge = globalThis.bridge;
       this.ready = true;
+      this.rafGate = installRafPauseGate();
+      const platformApi = this.bridge.platform;
+      if (typeof platformApi?.isAudioEnabled === 'boolean') {
+        this.audioEnabled = platformApi.isAudioEnabled;
+      }
+      if (typeof platformApi?.isPaused === 'boolean') {
+        this.paused = platformApi.isPaused;
+      }
+      const audioEvent = this.bridge.EVENT_NAME?.AUDIO_STATE_CHANGED ?? 'audio_state_changed';
+      const pauseEvent = this.bridge.EVENT_NAME?.PAUSE_STATE_CHANGED ?? 'pause_state_changed';
+      if (this.audioHandler) try { platformApi?.off?.(audioEvent, this.audioHandler); } catch {}
+      if (this.pauseHandler) try { platformApi?.off?.(pauseEvent, this.pauseHandler); } catch {}
+      this.audioHandler = isEnabled => {
+        this.audioEnabled = Boolean(isEnabled);
+        this.syncSystemState();
+      };
+      this.pauseHandler = isPaused => {
+        this.paused = Boolean(isPaused);
+        this.syncSystemState();
+      };
+      platformApi?.on?.(audioEvent, this.audioHandler);
+      platformApi?.on?.(pauseEvent, this.pauseHandler);
+      this.syncSystemState();
+      if (this.bridge.storage) {
+        const storage = this.bridge.storage;
+        setCloudDataBridge({
+          getItem: key => {
+            try { return storage.get?.(key); } catch { return null; }
+          },
+          setItem: (key, value) => {
+            try {
+              const p = storage.set?.(key, value);
+              if (p && typeof p.catch === 'function') p.catch(() => {});
+              return p;
+            } catch {}
+          },
+          removeItem: key => {
+            try {
+              const p = storage.delete?.(key);
+              if (p && typeof p.catch === 'function') p.catch(() => {});
+              return p;
+            } catch {}
+          }
+        });
+      }
       this.gameReady();
+      for (const listener of this.readyListeners) {
+        try { listener(); } catch {}
+      }
     } catch {
       this.bridge = null;
       this.ready = false;
@@ -333,48 +466,62 @@ export class PlaygamaPlatformAdapter {
 
   getAdProvider() {
     const self = this;
+    const activeHandlers = {interstitial: null, rewarded: null};
+    const detach = (adv, key, eventName, handler) => {
+      try { adv.off?.(eventName, handler); } catch {}
+      if (activeHandlers[key] === handler) activeHandlers[key] = null;
+    };
+    const runAd = (key, eventName, showFnName, {placement, onStart, onReward, onClose, onError}) => {
+      const adv = self.bridge?.advertisement;
+      if (!adv || typeof adv[showFnName] !== 'function') return false;
+      if (activeHandlers[key]) detach(adv, key, eventName, activeHandlers[key]);
+      let finished = false;
+      const handler = state => {
+        if (finished) return;
+        if (state === 'opened') {
+          self.adActive = true;
+          self.syncSystemState();
+          onStart({network: 'playgama'});
+        } else if (state === 'rewarded' && key === 'rewarded') onReward?.();
+        else if (state === 'closed') {
+          finished = true;
+          detach(adv, key, eventName, handler);
+          self.adActive = false;
+          self.syncSystemState();
+          onClose({network: 'playgama'});
+        } else if (state === 'failed') {
+          finished = true;
+          detach(adv, key, eventName, handler);
+          self.adActive = false;
+          self.syncSystemState();
+          onError('playgama_failed');
+        }
+      };
+      activeHandlers[key] = handler;
+      adv.on?.(eventName, handler);
+      try {
+        adv[showFnName](placement);
+        return true;
+      } catch {
+        finished = true;
+        detach(adv, key, eventName, handler);
+        self.adActive = false;
+        self.syncSystemState();
+        return false;
+      }
+    };
     return {
       canRequestAds: () => self.ready && Boolean(self.bridge?.advertisement),
       isReady: format => {
-        if (!self.ready || !self.bridge?.advertisement) return false;
-        if (format === 'banner') return Boolean(self.bridge.advertisement.isBannerSupported);
-        return true;
-      },
-      showInterstitial({onStart, onClose, onError}) {
         const adv = self.bridge?.advertisement;
-        if (!adv) return false;
-        const handler = state => {
-          if (state === 'opened') onStart();
-          else if (state === 'closed') {
-            adv.off?.('interstitial_state_changed', handler);
-            onClose({network: 'playgama'});
-          } else if (state === 'failed') {
-            adv.off?.('interstitial_state_changed', handler);
-            onError('playgama_failed');
-          }
-        };
-        adv.on?.('interstitial_state_changed', handler);
-        adv.showInterstitial?.();
+        if (!self.ready || !adv) return false;
+        if (format === 'banner') return Boolean(adv.isBannerSupported);
+        if (format === 'rewarded') return adv.isRewardedSupported !== false;
+        if (format === 'interstitial') return adv.isInterstitialSupported !== false;
         return true;
       },
-      showRewarded({onStart, onReward, onClose, onError}) {
-        const adv = self.bridge?.advertisement;
-        if (!adv) return false;
-        const handler = state => {
-          if (state === 'opened') onStart();
-          else if (state === 'rewarded') onReward();
-          else if (state === 'closed') {
-            adv.off?.('rewarded_state_changed', handler);
-            onClose({network: 'playgama'});
-          } else if (state === 'failed') {
-            adv.off?.('rewarded_state_changed', handler);
-            onError('playgama_failed');
-          }
-        };
-        adv.on?.('rewarded_state_changed', handler);
-        adv.showRewarded?.();
-        return true;
-      },
+      showInterstitial: handlers => runAd('interstitial', 'interstitial_state_changed', 'showInterstitial', handlers),
+      showRewarded: handlers => runAd('rewarded', 'rewarded_state_changed', 'showRewarded', handlers),
       mountBanner() {
         const adv = self.bridge?.advertisement;
         if (!adv?.isBannerSupported) return null;
@@ -398,6 +545,7 @@ export class PlaygamaPlatformAdapter {
   isPlayGamesAuthenticated() { return false; }
   onEntitlementsChanged() { return () => {}; }
   onPlayGamesChanged() { return () => {}; }
+  onAdStateChanged() { return () => {}; }
   async requestReview() { return false; }
   async showPrivacyOptions() { return {consentGranted: true, privacyOptionsRequired: false}; }
   async queryProducts() { return []; }
@@ -409,8 +557,29 @@ export class PlaygamaPlatformAdapter {
   async submitLeaderboardScore() { return false; }
   async unlockAchievement() { return false; }
   async incrementAchievement() { return false; }
-  async loadCloudSnapshot() { return null; }
-  async saveCloudSnapshot() { return false; }
+  async loadCloudSnapshot(name = 'progress') {
+    if (!this.hasSdkData() || !name) return null;
+    try {
+      const raw = await Promise.resolve(this.bridge.storage.get?.(name));
+      if (raw === null || raw === undefined) return null;
+      if (typeof raw === 'string') return JSON.parse(raw);
+      if (typeof raw === 'object') return raw;
+      return null;
+    } catch {
+      return null;
+    }
+  }
+
+  async saveCloudSnapshot(name = 'progress', data = {}) {
+    if (!this.hasSdkData() || !name) return false;
+    try {
+      const serialized = typeof data === 'string' ? data : JSON.stringify(data);
+      await Promise.resolve(this.bridge.storage.set?.(name, serialized));
+      return true;
+    } catch {
+      return false;
+    }
+  }
   recordError() {}
 }
 
@@ -425,8 +594,10 @@ export class CapacitorAndroidAdapter {
     this.plugin = null;
     this.entitlementListeners = new Set();
     this.playGamesListeners = new Set();
+    this.adStateListeners = new Set();
     this.errorHooked = false;
     this.errorCount = 0;
+    this.currentLevel = 1;
     this.state = {
       initialized: false,
       consentGranted: true,
@@ -470,6 +641,7 @@ export class CapacitorAndroidAdapter {
         if (typeof event.interstitialReady === 'boolean') this.state.interstitialReady = event.interstitialReady;
         if (typeof event.rewardedReady === 'boolean') this.state.rewardedReady = event.rewardedReady;
         if (typeof event.bannerReady === 'boolean') this.state.bannerReady = event.bannerReady;
+        this.notifyAdStateChanged();
       });
 
       await plugin.addListener?.('entitlementsUpdated', event => {
@@ -499,7 +671,8 @@ export class CapacitorAndroidAdapter {
       });
 
       const initResult = await plugin.initialize?.({
-        userSegment: this.attribution?.getSegment?.() ?? 'organic'
+        userSegment: this.attribution?.getSegment?.() ?? 'organic',
+        level: this.currentLevel
       });
       if (initResult && typeof initResult === 'object') {
         this.state = {...this.state, ...initResult, initialized: true};
@@ -513,6 +686,7 @@ export class CapacitorAndroidAdapter {
       } else {
         this.state.initialized = true;
       }
+      this.notifyAdStateChanged();
       this.installGlobalErrorBridge();
     } catch {
       this.state.initialized = false;
@@ -538,7 +712,9 @@ export class CapacitorAndroidAdapter {
   }
 
   levelStart(level) {
-    try { this.plugin?.preloadAds?.({level}); } catch {}
+    const parsed = Number(level);
+    if (Number.isFinite(parsed) && parsed > 0) this.currentLevel = Math.floor(parsed);
+    try { this.plugin?.preloadAds?.({level: this.currentLevel}); } catch {}
   }
 
   levelComplete() {}
@@ -575,13 +751,17 @@ export class CapacitorAndroidAdapter {
           else onError(res?.error ?? 'no_fill');
         }).catch(() => onError('native_error'));
       },
-      mountBanner({placement, segment}) {
-        if (!self.plugin || segment === 'organic') return null;
-        self.plugin.showBanner?.({placement, segment}).catch?.(() => {});
+      mountBanner({placement, segment, level} = {}) {
+        const resolvedLevel = Number.isFinite(Number(level)) && Number(level) > 0
+          ? Math.floor(Number(level))
+          : self.currentLevel;
+        const organicAllowed = Boolean(self.config?.ads?.bannerForOrganic)
+          && resolvedLevel >= Number(self.config?.ads?.organicBannerMinLevel ?? 16);
+        if (!self.plugin || (segment === 'organic' && !organicAllowed)) return null;
+        self.plugin.showBanner?.({placement, segment, level: resolvedLevel}).catch?.(() => {});
         return {
-          destroy() {
-            self.plugin?.hideBanner?.().catch?.(() => {});
-          }
+          // Persistent banner lifecycle is owned by native AdManager across all screens.
+          destroy() {}
         };
       }
     };
@@ -628,6 +808,19 @@ export class CapacitorAndroidAdapter {
     if (typeof listener !== 'function') return () => {};
     this.playGamesListeners.add(listener);
     return () => this.playGamesListeners.delete(listener);
+  }
+
+  onAdStateChanged(listener) {
+    if (typeof listener !== 'function') return () => {};
+    this.adStateListeners.add(listener);
+    return () => this.adStateListeners.delete(listener);
+  }
+
+  notifyAdStateChanged() {
+    const snapshot = {...this.state};
+    for (const listener of this.adStateListeners) {
+      try { listener(snapshot); } catch {}
+    }
   }
 
   async requestReview() {
@@ -801,16 +994,27 @@ export class AnalyticsBridge {
     this.adapter = adapter;
     this.attribution = attribution;
     this.webInitialized = false;
+    this.pendingNativeCalls = [];
+  }
+
+  flushPendingNativeCalls() {
+    const nativePlugin = this.adapter?.plugin;
+    if (!nativePlugin || !this.pendingNativeCalls.length) return;
+    const queued = this.pendingNativeCalls.splice(0);
+    for (const item of queued) {
+      try { nativePlugin[item.method]?.(item.payload)?.catch?.(() => {}); } catch {}
+    }
   }
 
   init() {
     const gaConfig = this.config.analytics?.gameAnalytics;
-    if (!gaConfig?.enabled) return;
     const nativePlugin = this.adapter?.plugin;
     if (nativePlugin) {
       nativePlugin.setUserSegment?.({segment: this.attribution?.getSegment?.() ?? 'organic'}).catch?.(() => {});
+      this.flushPendingNativeCalls();
       return;
     }
+    if (!gaConfig?.enabled) return;
     const ga = globalThis.gameanalytics?.GameAnalytics;
     if (ga && gaConfig.gameKey && gaConfig.secretKey) {
       try {
@@ -823,6 +1027,17 @@ export class AnalyticsBridge {
     }
   }
 
+  dispatchNative(method, payload) {
+    const nativePlugin = this.adapter?.plugin;
+    if (nativePlugin) {
+      try { nativePlugin[method]?.(payload)?.catch?.(() => {}); } catch {}
+      return;
+    }
+    if (this.adapter?.isNativeAndroid?.() && this.pendingNativeCalls.length < 32) {
+      this.pendingNativeCalls.push({method, payload});
+    }
+  }
+
   setUserSegment(segment) {
     try { this.adapter?.plugin?.setUserSegment?.({segment}); } catch {}
     if (this.webInitialized) {
@@ -832,9 +1047,7 @@ export class AnalyticsBridge {
 
   trackProgression(status, level, {score = null} = {}) {
     const levelId = `level_${String(level).padStart(3, '0')}`;
-    try {
-      this.adapter?.plugin?.trackProgression?.({status, progression01: 'campaign', progression02: levelId, score});
-    } catch {}
+    this.dispatchNative('trackProgression', {status, progression01: 'campaign', progression02: levelId, score});
     if (this.webInitialized) {
       try {
         const ga = globalThis.gameanalytics?.GameAnalytics;
@@ -848,9 +1061,7 @@ export class AnalyticsBridge {
   }
 
   trackAdEvent(action, format, placement, network = 'unknown') {
-    try {
-      this.adapter?.plugin?.trackAdEvent?.({action, adType: format, adSdkName: network, adPlacement: placement});
-    } catch {}
+    this.dispatchNative('trackAdEvent', {action, adType: format, adSdkName: network, adPlacement: placement});
     if (this.webInitialized) {
       try {
         const ga = globalThis.gameanalytics?.GameAnalytics;
@@ -864,9 +1075,7 @@ export class AnalyticsBridge {
   }
 
   trackDesign(eventId, value = null) {
-    try {
-      this.adapter?.plugin?.trackDesign?.({eventId, value});
-    } catch {}
+    this.dispatchNative('trackDesign', {eventId, value});
     if (this.webInitialized) {
       try {
         const ga = globalThis.gameanalytics?.GameAnalytics;
@@ -887,7 +1096,7 @@ export function createPlatformRuntime({
 } = {}) {
   let adapter;
   if (config.sdk === 'playgama') {
-    adapter = new PlaygamaPlatformAdapter(config);
+    adapter = new PlaygamaPlatformAdapter(config, {onAudioSuspend, onAudioResume});
   } else if (config.sdk === 'crazygames') {
     adapter = new CrazyGamesPlatformAdapter(config, {attribution, onAudioSuspend, onAudioResume});
   } else if (config.sdk === 'capacitor-play') {
