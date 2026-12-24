@@ -1,6 +1,19 @@
 {
   "games": [
     {
+      "id": "arrow-escape",
+      "title": "Arrow Escape",
+      "repo": "Kaksaveksaka/arrow-escape-TBH",
+      "updatedAt": "2026-12-24T21:22:04.633Z",
+      "url": "./arrow-escape/",
+      "branch": "monorepo",
+      "sha": "d08985f",
+      "thumbnail": "./arrow-escape/assets/favicon.svg",
+      "wipUrl": "./arrow-escape/wip/",
+      "wipSha": "5d262fc",
+      "wipUpdatedAt": "2026-12-24T10:07:57.251Z"
+    },
+    {
       "id": "rat-maze",
       "title": "Rat Maze",
       "repo": "Kaksaveksaka/arrow-escape-TBH",
@@ -134,20 +147,7 @@
       "wipUpdatedAt": "2026-12-24T10:08:14.722Z",
       "url": "./unzip-it/wip/",
       "thumbnail": "./unzip-it/wip/assets/favicon.svg"
-    },
-    {
-      "id": "arrow-escape",
-      "title": "Arrow Escape",
-      "repo": "Kaksaveksaka/arrow-escape-TBH",
-      "updatedAt": "2026-12-24T10:07:57.251Z",
-      "url": "./arrow-escape/",
-      "branch": "monorepo",
-      "sha": "local",
-      "thumbnail": "./arrow-escape/assets/favicon.svg",
-      "wipUrl": "./arrow-escape/wip/",
-      "wipSha": "5d262fc",
-      "wipUpdatedAt": "2026-12-24T10:07:57.251Z"
     }
   ],
-  "updatedAt": "2026-12-24T10:13:50.450Z"
+  "updatedAt": "2026-12-24T21:22:04.633Z"
 }
