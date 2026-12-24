@@ -33,6 +33,7 @@ const platform = createPlatformRuntime({
 const peekAds = createGameAdController(platform, {attribution: keyAttribution, onEvent: (type, detail) => keyLog.record(type, detail),
   onPause: () => { sound.enabled = false; sound.context?.suspend?.(); syncBoardFinish(); },
   onResume: () => { sound.enabled = progress.sound && !platform.adapter?.isAudioMuted?.(); if (sound.enabled) sound.context?.resume?.(); syncBoardFinish(); }});
+peekAds.subscribe?.(() => updatePeekButton());
 const keyPlayServices = createPlayServicesSync(platform, {
   ads: peekAds,
   cloudKey: storageKey,

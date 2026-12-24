@@ -9,6 +9,25 @@ export const PLATFORM_CONFIG = Object.freeze({
     "mode": "segmented",
     "inHouseAdsEnabled": false,
     "useTestAds": false,
+    "organicStartIntervalSec": 300,
+    "organicIntervalStepSec": 20,
+    "organicEndIntervalSec": 100,
+    "organicEndFrequencyLevel": 11,
+    "nonOrganicIntervalSec": 45,
+    "rewardQuietSec": 0,
+    "nonOrganicRewardQuietSec": 0,
+    "rewardCooldownSec": 30,
+    "maxHintRewards": 2,
+    "maxRevives": 1,
+    "bannerForOrganic": true,
+    "organicBannerMinLevel": 16,
+    "bannerAllScreensForOrganic": true,
+    "bannerForNonOrganic": true,
+    "bannerAllScreensForNonOrganic": true,
+    "bannerScreens": [
+      "levels",
+      "results"
+    ],
     "levelPlay": {
       "configured": true
     },
@@ -47,6 +66,6 @@ export const PLATFORM_CONFIG = Object.freeze({
     "enabled": true,
     "removeAdsProductId": "remove_ads"
   },
-  "versionName": "1.0.4",
-  "versionCode": 4
+  "versionName": "1.0.7",
+  "versionCode": 7
 });
