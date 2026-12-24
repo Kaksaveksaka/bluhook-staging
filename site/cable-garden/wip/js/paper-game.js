@@ -178,7 +178,6 @@ export function startPaperGame({id,levels,State,View,rules,campaignRevision=1,pr
     onPause:()=>{adBusy=true;board.cancelDrag();close();audio?.suspend?.();update();},
     onResume:()=>{adBusy=false;if(progress.sound&&!platform.adapter?.isAudioMuted?.())audio?.resume?.();update();},
     onEvent:(type,detail)=>log.record(type,{...detail,attempt:attemptId})});
-  ads.subscribe?.(()=>{if(state)update();});
   const playServices=createPlayServicesSync(platform,{
     ads,
     cloudKey:storageKey,
