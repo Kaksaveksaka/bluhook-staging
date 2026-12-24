@@ -61,8 +61,6 @@ const ads = new AdsController({
     if (type === 'reward_granted') platform.analytics.trackAdEvent('RewardReceived', 'RewardedVideo', detail.placement, detail.network ?? 'unknown');
   }
 });
-platform.adapter?.onAdStateChanged?.(() => ads.notifyStateChanged());
-ads.subscribe(() => { if (state) updateUI(); });
 const playServices = createPlayServicesSync(platform, {
   ads,
   cloudKey: SNAKE_PROGRESS_KEY,
