@@ -1,6 +1,17 @@
 {
   "games": [
     {
+      "id": "rat-maze",
+      "title": "Rat Maze",
+      "repo": "Kaksaveksaka/arrow-escape-TBH",
+      "updatedAt": "2026-12-24T10:13:50.450Z",
+      "wipUrl": "./rat-maze/wip/",
+      "wipSha": "f6e4487",
+      "wipUpdatedAt": "2026-12-24T10:13:50.450Z",
+      "url": "./rat-maze/wip/",
+      "thumbnail": "./rat-maze/wip/assets/favicon.svg"
+    },
+    {
       "id": "circuit-lab",
       "title": "Circuit Lab",
       "repo": "Kaksaveksaka/arrow-escape-TBH",
@@ -138,5 +149,5 @@
       "wipUpdatedAt": "2026-12-24T10:07:57.251Z"
     }
   ],
-  "updatedAt": "2026-12-24T10:11:02.572Z"
+  "updatedAt": "2026-12-24T10:13:50.450Z"
 }

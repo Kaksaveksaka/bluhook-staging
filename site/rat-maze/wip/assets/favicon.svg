@@ -1,0 +1,93 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">
+  <defs>
+    <clipPath id="badgeClip">
+      <rect x="50" y="50" width="924" height="924" rx="204"/>
+    </clipPath>
+    <radialGradient id="ratFur" cx="0.38" cy="0.32" r="0.72">
+      <stop offset="0%" stop-color="#dfe4ed"/>
+      <stop offset="55%" stop-color="#9ea6b8"/>
+      <stop offset="100%" stop-color="#6e778e"/>
+    </radialGradient>
+    <linearGradient id="cheeseTop" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#fff07c"/>
+      <stop offset="100%" stop-color="#ffca28"/>
+    </linearGradient>
+  </defs>
+  <rect x="46" y="46" width="932" height="932" rx="206" fill="#fff7e2"/>
+  <g clip-path="url(#badgeClip)">
+    <!-- Cream pantry floor -->
+    <rect x="46" y="46" width="932" height="932" fill="#fff7e2"/>
+
+    <!-- Top-left wooden wall block -->
+    <g>
+      <rect x="18" y="18" width="290" height="170" rx="28" fill="#8b5526" stroke="#5c3416" stroke-width="18" transform="translate(0, 26)"/>
+      <rect x="18" y="18" width="290" height="170" rx="28" fill="#d9a566" stroke="#5c3416" stroke-width="18"/>
+      <path d="M 52,58 L 270,58" stroke="#f5d6aa" stroke-width="18" stroke-linecap="round" opacity="0.8"/>
+    </g>
+
+    <!-- Bottom-left pit hole -->
+    <circle cx="236" cy="768" r="134" fill="#a792df" stroke="#160b83" stroke-width="18"/>
+    <circle cx="236" cy="776" r="102" fill="#5e48a8"/>
+    <circle cx="236" cy="788" r="74" fill="#201259"/>
+    <path d="M 182,840 A 80,80 0 0 0 290,840" fill="none" stroke="#cdbdf2" stroke-width="10" stroke-linecap="round" opacity="0.72"/>
+
+    <!-- Hero L-shaped wooden maze wall -->
+    <path d="M 1016,320 L 664,672 Q 612,724 664,776 L 860,972" fill="none" stroke="#5c3416" stroke-width="154" stroke-linecap="round" stroke-linejoin="round" transform="translate(0, 32)"/>
+    <path d="M 1016,320 L 664,672 Q 612,724 664,776 L 860,972" fill="none" stroke="#8b5526" stroke-width="112" stroke-linecap="round" stroke-linejoin="round" transform="translate(0, 32)"/>
+    <path d="M 1016,320 L 664,672 Q 612,724 664,776 L 860,972" fill="none" stroke="#5c3416" stroke-width="154" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M 1016,320 L 664,672 Q 612,724 664,776 L 860,972" fill="none" stroke="#d9a566" stroke-width="112" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M 998,308 L 668,638" fill="none" stroke="#f5d6aa" stroke-width="18" stroke-linecap="round" opacity="0.78"/>
+
+    <!-- Full Golden Swiss Cheese Goal (Top-Right, no circle) -->
+    <g transform="translate(736, 250) scale(1.25)">
+      <ellipse cx="0" cy="70" rx="115" ry="34" fill="#5c3416" opacity="0.18"/>
+      <path d="M -116,12 L 116,58 L 116,96 L -116,50 Z" fill="#f09e1d" stroke="#5c3416" stroke-width="14" stroke-linejoin="round"/>
+      <path d="M -116,12 L 28,-102 L 116,58 Z" fill="url(#cheeseTop)" stroke="#5c3416" stroke-width="14" stroke-linejoin="round"/>
+      <circle cx="8" cy="-12" r="22" fill="#e89612"/>
+      <circle cx="58" cy="18" r="17" fill="#e89612"/>
+      <circle cx="-40" cy="4" r="14" fill="#e89612"/>
+      <circle cx="-48" cy="42" r="11" fill="#a85c04"/>
+      <circle cx="68" cy="64" r="12" fill="#a85c04"/>
+      <path d="M -80,-8 L 14,-82" stroke="#fffde0" stroke-width="11" stroke-linecap="round" opacity="0.92"/>
+    </g>
+
+    <!-- Cute Cartoon Rat (Hero Center, facing top-right toward cheese) -->
+    <g transform="translate(415, 485) rotate(-32) scale(1.22)">
+      <!-- Drop shadow -->
+      <ellipse cx="0" cy="24" rx="145" ry="110" fill="#3b2416" opacity="0.18"/>
+      <!-- Pink curving tail -->
+      <path d="M -126,0 Q -205,48 -260,-20 T -335,10" fill="none" stroke="#ff8fb1" stroke-width="32" stroke-linecap="round"/>
+      <!-- Tiny paws -->
+      <ellipse cx="64" cy="-94" rx="28" ry="18" fill="#ffadc6" stroke="#24163b" stroke-width="14"/>
+      <ellipse cx="64" cy="94" rx="28" ry="18" fill="#ffadc6" stroke="#24163b" stroke-width="14"/>
+      <ellipse cx="-68" cy="-102" rx="32" ry="22" fill="#ffadc6" stroke="#24163b" stroke-width="14"/>
+      <ellipse cx="-68" cy="102" rx="32" ry="22" fill="#ffadc6" stroke="#24163b" stroke-width="14"/>
+      <!-- Plump mouse body -->
+      <path d="M -138,0 C -138,-96 -46,-116 38,-90 C 102,-70 152,-32 162,0 C 152,32 102,70 38,90 C -46,116 -138,96 -138,0 Z" fill="url(#ratFur)" stroke="#24163b" stroke-width="22" stroke-linejoin="round"/>
+      <!-- Soft back sheen -->
+      <ellipse cx="-30" cy="-22" rx="64" ry="38" fill="#ffffff" opacity="0.30"/>
+      <!-- Whiskers -->
+      <g stroke="#24163b" stroke-width="10" stroke-linecap="round" opacity="0.86">
+        <path d="M 122,-36 L 188,-82"/>
+        <path d="M 128,-20 L 200,-34"/>
+        <path d="M 128,-6 L 192,4"/>
+        <path d="M 122,36 L 188,82"/>
+        <path d="M 128,20 L 200,34"/>
+        <path d="M 128,6 L 192,-4"/>
+      </g>
+      <!-- Round ears -->
+      <circle cx="18" cy="-94" r="54" fill="#9ea6b8" stroke="#24163b" stroke-width="20"/>
+      <circle cx="22" cy="-94" r="30" fill="#ff9ab8"/>
+      <circle cx="18" cy="94" r="54" fill="#9ea6b8" stroke="#24163b" stroke-width="20"/>
+      <circle cx="22" cy="94" r="30" fill="#ff9ab8"/>
+      <!-- Glossy bead eyes -->
+      <circle cx="88" cy="-38" r="20" fill="#1a102b"/>
+      <circle cx="94" cy="-44" r="7" fill="#ffffff"/>
+      <circle cx="88" cy="38" r="20" fill="#1a102b"/>
+      <circle cx="94" cy="32" r="7" fill="#ffffff"/>
+      <!-- Pink button nose -->
+      <circle cx="164" cy="0" r="22" fill="#ff6996" stroke="#24163b" stroke-width="14"/>
+    </g>
+  </g>
+  <rect x="28" y="28" width="968" height="968" rx="228" fill="none" stroke="#ff2145" stroke-width="56"/>
+</svg>

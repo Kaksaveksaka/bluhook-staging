@@ -1,0 +1,687 @@
+/* Rat Maze Signature Warm Bakery Palette (Light Mode) */
+:root:has(#game.tilt-game) {
+  --paper: #fff7e6;
+  --surface: #fffdf5;
+  --card: #fff4dd;
+  --ink: #4a2a14;
+  --ui-ink: #5c3416;
+  --muted: #8c6a4a;
+  --lavender: #f2e2c6;
+  --shadow-soft: rgba(92, 52, 22, 0.16);
+  --shadow-card: rgba(92, 52, 22, 0.24);
+  --shadow-lilac: #dfc9a6;
+  --yellow: #ffd93d;
+  --green: #58d69c;
+}
+:root[data-keyboard-focus]:has(#game.tilt-game) :is(.play-layout, dialog) :focus-visible {
+  outline: 3px solid #ffd93d;
+  outline-offset: 3px;
+}
+/* Dialog Backdrop & Scrollable Modal Polish */
+#maze-modal::backdrop { background: rgba(44, 24, 12, 0.62); }
+body[data-theme="zen-dark"] #maze-modal::backdrop { background: rgba(14, 9, 16, 0.78); }
+#maze-modal .modal-card {
+  scrollbar-width: thin;
+  scrollbar-color: #b08962 transparent;
+}
+#maze-modal[data-view="win"] .modal-card,
+#maze-modal[data-view="loss"] .modal-card {
+  overflow: visible;
+}
+#maze-modal .modal-center {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+#maze-modal .modal-center .modal-heading {
+  width: 100%;
+  text-align: center;
+}
+#maze-modal .modal-center .result-actions {
+  width: 100%;
+}
+body[data-theme="zen-dark"]:has(#game.tilt-game) :is(.modal-primary, .modal-green, .home-play-btn) {
+  border-color: #8f6845;
+  box-shadow: 0 calc(var(--frame) * .009) 0 #3d210e, 0 calc(var(--frame) * .016) 0 #120d0c;
+}
+body[data-theme="zen-dark"]:has(#game.tilt-game) .level-option.current {
+  box-shadow: 0 0 0 calc(var(--frame) * .0095) var(--yellow), 0 calc(var(--frame) * .009) 0 #3d210e, 0 calc(var(--frame) * .016) 0 #120d0c;
+}
+body[data-theme="zen-dark"]:has(#game.tilt-game) .level-option.completed {
+  border-color: #5c3416;
+}
+.tilt-game [hidden], #maze-modal [hidden] { display: none; }
+.maze-stage {
+  position: absolute;
+  inset: max(15%, calc(env(safe-area-inset-top) + 12cqw)) 5% max(8%, env(safe-area-inset-bottom));
+}
+.tilt-game.has-arrows .maze-stage { bottom: max(118px, calc(108px + env(safe-area-inset-bottom))); }
+.maze-arrows {
+  position: absolute;
+  left: 50%;
+  bottom: max(14px, calc(10px + env(safe-area-inset-bottom)));
+  transform: translateX(-50%);
+  display: grid;
+  grid-template-columns: repeat(3, clamp(42px, 11.5cqw, 48px));
+  grid-template-rows: repeat(2, clamp(40px, 10.8cqw, 46px));
+  gap: 6px;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  z-index: 3;
+}
+.maze-arrow {
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 2.5px solid var(--ui-ink);
+  border-radius: 12px;
+  background: #fff6df;
+  color: var(--ui-ink);
+  box-shadow: inset 0 2px #fff, 0 3px var(--ui-ink), 0 5px var(--shadow-lilac);
+  touch-action: none;
+  pointer-events: none;
+  transition: transform 0.06s ease, background-color 0.06s ease, box-shadow 0.06s ease;
+}
+.maze-arrow svg {
+  width: 54%;
+  height: 54%;
+  fill: currentColor;
+  stroke: var(--ui-ink);
+  stroke-width: 1.4;
+  stroke-linejoin: round;
+  pointer-events: none;
+}
+.maze-arrow.active {
+  background: #ffe073;
+  transform: translateY(2px);
+  box-shadow: inset 0 1px #fff6c2, 0 1px var(--ui-ink);
+}
+.maze-arrow-up { grid-column: 2; grid-row: 1; }
+.maze-arrow-left { grid-column: 1; grid-row: 2; }
+.maze-arrow-down { grid-column: 2; grid-row: 2; }
+.maze-arrow-right { grid-column: 3; grid-row: 2; }
+.maze-area {
+  container-type: size;
+  height: 100%;
+  display: grid;
+  place-items: center;
+}
+.maze-play {
+  width: min(99cqw, calc((94cqh - 3rem) * var(--cols) / var(--rows)));
+  display: grid;
+  justify-items: center;
+  position: relative;
+}
+.maze-play.tutorial-lane { width: min(84cqw, 300px); }
+.maze-input {
+  outline-offset: 5px;
+  border-radius: 4cqw;
+  width: 100%;
+  cursor: grab;
+  touch-action: none;
+  -webkit-touch-callout: none;
+}
+.maze-input:active { cursor: grabbing; }
+:root[data-keyboard-focus]:has(#game.tilt-game) #game.tilt-game .maze-input:focus-visible,
+:root[data-keyboard-focus] #game.tilt-game .maze-input:focus-visible,
+#game.tilt-game .maze-input:focus-visible { outline: none; }
+.maze-frame {
+  border: max(2px, .68cqw) solid #5c3416;
+  border-radius: inherit;
+  padding: clamp(4px, 1.5cqw, 10px);
+  background: #f6e1bf;
+  box-shadow: inset 0 2px #fff6e6, 0 4px #5c3416, 0 8px rgba(92, 52, 22, .22);
+  transform: perspective(600px) rotateX(var(--pitch, 0deg)) rotateY(var(--roll, 0deg));
+  pointer-events: none;
+}
+.maze-frame svg {
+  display: block;
+  width: 100%;
+  border-radius: max(4px, 2.4cqw);
+  border: 1px solid #c9975d;
+}
+.maze-floor { fill: #fff7e2; }
+.maze-walls { fill: #d9a566; }
+.maze-wall-light { fill: none; stroke: #f5d6aa; stroke-width: .085; }
+.maze-wall-edges { fill: none; stroke: #6e4119; stroke-width: .065; stroke-linecap: round; }
+.maze-start { fill: none; stroke: #d4b992; stroke-width: .06; stroke-dasharray: .15 .11; }
+
+/* Lurking Cat (O) — chunky 3/4 sitting ginger-cream tabby, no circle backdrop */
+.maze-lurk-tail { fill: none; stroke: #331c0e; stroke-width: .145; stroke-linecap: round; }
+.maze-lurk-tail-core { fill: none; stroke: #e8862c; stroke-width: .075; stroke-linecap: round; }
+.maze-lurk-body, .maze-lurk-fur { stroke: #331c0e; stroke-width: .046; stroke-linejoin: round; }
+.maze-lurk-spot { fill: #d9701e; opacity: .88; }
+.maze-lurk-stripe { fill: none; stroke: #9e450a; stroke-width: .036; stroke-linecap: round; }
+.maze-lurk-belly { fill: #fff3db; }
+.maze-lurk-muzzle { fill: #fff3db; }
+.maze-lurk-paw { fill: #fff3db; stroke: #331c0e; stroke-width: .036; }
+.maze-lurk-toes { fill: none; stroke: #8c5229; stroke-width: .022; stroke-linecap: round; }
+.maze-lurk-ear { fill: #f29438; stroke: #331c0e; stroke-width: .044; stroke-linejoin: round; }
+.maze-lurk-mouth { fill: none; stroke: #331c0e; stroke-width: .028; stroke-linecap: round; stroke-linejoin: round; }
+.maze-lurk-whisker { fill: none; stroke: #331c0e; stroke-width: .022; stroke-linecap: round; opacity: .86; }
+.maze-lurk-eye-glint { fill: #ffffff; }
+.maze-cat-alert { opacity: 0; pointer-events: none; }
+.maze-cat-alert-mark { fill: #ff4757; stroke: #fffaf0; stroke-width: .022; }
+
+/* Cartoon Non-Graphic Cat Catch Burst FX */
+.maze-catch-fx { pointer-events: none; }
+.maze-catch-puff { fill: #fffaf0; stroke: #e3d3b8; stroke-width: .03; }
+.maze-catch-star { fill: #ffd93d; stroke: #b86e00; stroke-width: .022; stroke-linejoin: round; }
+.maze-catch-swipe { fill: none; stroke: #fffaf0; stroke-width: .045; stroke-linecap: round; opacity: .9; }
+@keyframes maze-cat-shake {
+  0%, 100% { transform: translate(0, 0); }
+  20% { transform: translate(-4px, 2px); }
+  45% { transform: translate(4px, -2px); }
+  70% { transform: translate(-2px, -1px); }
+}
+.maze-play.cat-shake { animation: maze-cat-shake .28s ease-out; }
+
+/* Full Golden Swiss Cheese Goal (Unlocked vs Locked — No Circle!) */
+.maze-cheese-shadow { fill: #5c3416; opacity: .18; }
+.maze-cheese-side { stroke: #5c3416; stroke-width: .036; stroke-linejoin: round; }
+.maze-cheese-top { stroke: #5c3416; stroke-width: .038; stroke-linejoin: round; }
+.maze-cheese-hole { fill: #e89612; stroke: #c47705; stroke-width: .014; }
+.maze-cheese-hole-dark { fill: #a85c04; }
+.maze-cheese-shine { fill: none; stroke: #fffde0; stroke-width: .038; stroke-linecap: round; opacity: .92; }
+.maze-cheese-sparkle { fill: #fff6a8; stroke: #d68500; stroke-width: .018; stroke-linejoin: round; }
+.maze-goal-shutter, .maze-goal-cage, .maze-goal-lock, .maze-goal-shackle { display: none; }
+.maze-goal.locked .maze-goal-cheese { opacity: .68; }
+.maze-goal.locked .maze-cheese-sparkle { display: none; }
+.maze-goal.locked .maze-goal-shutter { display: block; stroke: #4e443d; stroke-width: .048; stroke-linecap: round; }
+.maze-goal.locked .maze-goal-cage { display: block; fill: rgba(84, 73, 67, .12); stroke: #4e443d; stroke-width: .05; }
+.maze-goal.locked .maze-goal-lock { display: block; fill: #ffe073; stroke: #3d210e; stroke-width: .036; }
+.maze-goal.locked .maze-goal-shackle { display: block; fill: none; stroke: #3d210e; stroke-width: .042; stroke-linecap: round; }
+
+/* Star Checkpoint */
+.maze-checkpoint-pad { fill: #fff2a8; stroke: #3d210e; stroke-width: .055; }
+.maze-checkpoint-star { fill: #ffca28; stroke: #3d210e; stroke-width: .042; stroke-linejoin: round; }
+.maze-checkpoint-check { display: none; fill: none; stroke: #1d7a47; stroke-width: .075; stroke-linecap: round; stroke-linejoin: round; }
+.maze-checkpoint.visited .maze-checkpoint-pad { fill: #e6f7ea; stroke: #76b88e; }
+.maze-checkpoint.visited .maze-checkpoint-star { display: none; }
+.maze-checkpoint.visited .maze-checkpoint-check { display: block; }
+
+/* Rat / Mouse Character */
+.maze-shadow { fill: #3b2416; opacity: .24; }
+.maze-rat-tail { fill: none; stroke: #ff8fb1; stroke-width: .058; stroke-linecap: round; }
+.maze-rat-paw { fill: #ffadc6; stroke: #2d1a38; stroke-width: .022; }
+.maze-rat-body { stroke: #24163b; stroke-width: .046; stroke-linejoin: round; }
+.maze-rat-body.maze-hit { stroke: #e76b16; stroke-width: .08; }
+.maze-rat-glint { fill: #ffffff; opacity: .34; }
+.maze-rat-ear { fill: #9ea6b8; stroke: #24163b; stroke-width: .038; }
+.maze-rat-ear-inner { fill: #ff9ab8; }
+.maze-rat-eye { fill: #1a102b; }
+.maze-rat-eye-glint { fill: #ffffff; }
+.maze-rat-nose { fill: #ff6996; stroke: #24163b; stroke-width: .026; }
+.maze-rat-whisker { fill: none; stroke: #2d1a38; stroke-width: .018; stroke-linecap: round; opacity: .82; }
+.maze-rat.maze-hit .maze-rat-ear { stroke: #e76b16; stroke-width: .062; }
+
+/* Spiked Hazard Wall (R) */
+.maze-spike-blades { fill: #ff3e6d; stroke: #3d210e; stroke-width: .045; stroke-linejoin: round; }
+.maze-spike-core { fill: #c61a4c; stroke: #3d210e; stroke-width: .045; }
+.maze-spike-bevel { fill: #ff6e92; stroke: #8f0f36; stroke-width: .028; }
+.maze-spike-rivet { fill: #ffe6ee; }
+
+/* 2D Corner-Attached Live-Wire Fence Tile (A) */
+@keyframes maze-wire-pulse {
+  0% { opacity: .45; stroke-width: .095; }
+  100% { opacity: .88; stroke-width: .14; }
+}
+@keyframes maze-wire-core-pulse {
+  0% { opacity: .88; }
+  100% { opacity: 1; }
+}
+@keyframes maze-wire-warn-pulse {
+  0% { opacity: .35; }
+  100% { opacity: .72; }
+}
+.maze-wire-glow { fill: none; stroke: #ffe854; stroke-width: .115; stroke-linecap: round; animation: maze-wire-pulse .24s infinite alternate ease-in-out; }
+.maze-wire-sheath { fill: none; stroke: #ffe854; stroke-width: .06; stroke-linecap: round; }
+.maze-wire-strand { fill: none; stroke: #fffbe0; stroke-width: .028; stroke-linecap: round; animation: maze-wire-core-pulse .24s infinite alternate ease-in-out; }
+.maze-wire-warn-glow { fill: #ffe854; stroke: #ffe854; stroke-width: 11; stroke-linejoin: round; animation: maze-wire-warn-pulse .24s infinite alternate ease-in-out; }
+.maze-wire-warn-tri { fill: #ffe854; stroke: #1c120d; stroke-width: 4; stroke-linejoin: round; }
+.maze-wire-warn-mark { fill: #1c120d; }
+.maze-wire-warn-dot { fill: #ffffff; }
+.maze-wire-post-glow { fill: rgba(255, 232, 84, .34); animation: maze-wire-warn-pulse .24s infinite alternate ease-in-out; }
+.maze-wire-post { fill: #ff9d1c; stroke: #1c120d; stroke-width: .028; }
+.maze-wire-post-hi { fill: none; stroke: #ffc857; stroke-width: .022; stroke-linecap: round; }
+.maze-wire-post-lo { fill: none; stroke: #c96d0e; stroke-width: .024; stroke-linecap: round; }
+.maze-wire-post-dot { fill: #ffffff; }
+
+/* Mechanical Gate (G) & Dome Switch (T) */
+.maze-gate-pillar { fill: #8b65d9; stroke: #3d210e; stroke-width: .045; }
+.maze-gate-bar { fill: #d7bfff; stroke: #3d210e; stroke-width: .036; }
+.maze-gate-lock { fill: #ffe169; stroke: #3d210e; stroke-width: .036; }
+.maze-block-G.open .maze-gate-bar,
+.maze-block-G.open .maze-gate-lock { display: none; }
+.maze-block-G.open .maze-gate-pillar { fill: #c6f3d8; opacity: .65; }
+.maze-switch-base { fill: #7f66c4; stroke: #3d210e; stroke-width: .05; }
+.maze-switch-ring { fill: #c89eff; stroke: #3d210e; stroke-width: .05; }
+.maze-switch-shine { fill: none; stroke: #ffffff; stroke-width: .045; stroke-linecap: round; opacity: .85; }
+.maze-switch.pressed .maze-switch-ring { fill: #6be8a4; }
+
+/* Rat Boost Speed Lines */
+.maze-rat-speed-line { fill: none; stroke: #18b89b; stroke-width: .048; stroke-linecap: round; }
+
+/* Turbo Boost Pad (I) — standalone circular badge with lightning bolt */
+.maze-boost-ring { fill: #28a68a; stroke: #3d210e; stroke-width: .042; }
+.maze-boost-bolt { fill: #ffd93d; stroke: #3d210e; stroke-width: .034; stroke-linejoin: round; stroke-linecap: round; }
+
+/* Mechanical Tread Conveyors (><^v) */
+.maze-belt { fill: #b3ebd0; stroke: #5aa984; stroke-width: .032; }
+.maze-belt-rail { stroke: #316952; stroke-width: .05; stroke-linecap: round; }
+.maze-belt-slat { stroke: #7fc8a7; stroke-width: .04; }
+.maze-belt-arrow { fill: none; stroke: #1e5e46; stroke-width: .075; stroke-linecap: round; stroke-linejoin: round; }
+
+/* Sticky Peanut Butter / Mud (M) */
+@keyframes maze-mud-bubble {
+  0%, 100% { transform: scale(.78); opacity: .72; }
+  45% { transform: scale(1.22); opacity: 1; }
+  65% { transform: scale(1.3); opacity: .28; }
+}
+.maze-mud { fill: #c99762; stroke: #8f5f30; stroke-width: .032; }
+.maze-mud-pool { fill: #9c6836; }
+.maze-mud-bubble { fill: #7c4d21; transform-box: fill-box; transform-origin: center; }
+.maze-mud-tile.active .maze-mud-bubble { animation: maze-mud-bubble 1.1s infinite ease-in-out; }
+.maze-mud-tile.active .maze-mud-b2 { animation-delay: .35s; }
+.maze-mud-tile.active .maze-mud-b3 { animation-delay: .7s; }
+.maze-mud-glint { fill: none; stroke: #f2cfa3; stroke-width: .035; stroke-linecap: round; }
+.maze-mud-fx-layer { pointer-events: none; }
+.maze-mud-splat-drop { fill: #8f5926; stroke: #5c3416; stroke-width: .018; }
+.maze-mud-ripple { fill: none; stroke: #f5d6a3; stroke-width: .042; }
+
+/* Triggered Snap Rat Trap (D) */
+.maze-trap-wood { fill: #d49c63; stroke: #5c3416; stroke-width: .042; }
+.maze-trap-grain { fill: none; stroke: #a86c36; stroke-width: .022; stroke-linecap: round; opacity: .6; }
+.maze-trap-pedal { fill: #ffe066; stroke: #7a4b12; stroke-width: .03; }
+.maze-trap-bait { fill: #f5a81c; stroke: #8c4d00; stroke-width: .018; }
+.maze-trap-bar { fill: #cfd6e3; stroke: #2b2f42; stroke-width: .028; }
+.maze-trap-coil { fill: none; stroke: #495066; stroke-width: .026; stroke-linecap: round; }
+.maze-trap-bail-open { fill: none; stroke: #e2e7f0; stroke-width: .046; stroke-linejoin: round; stroke-linecap: round; }
+.maze-trap-bail-closed { display: none; fill: none; stroke: #ff3a66; stroke-width: .056; stroke-linejoin: round; stroke-linecap: round; }
+.maze-trap-warn-lines { display: none; fill: none; stroke: #ff8c00; stroke-width: .042; stroke-linecap: round; }
+.maze-trap-puff { fill: #fff6cf; stroke: #ffd059; stroke-width: .04; opacity: .85; }
+.maze-trap-spark { fill: none; stroke: #ff9922; stroke-width: .045; stroke-linecap: round; }
+.maze-snap-trap.crumbling .maze-trap-wood { fill: #ffd278; stroke: #c45c00; }
+.maze-snap-trap.crumbling .maze-trap-warn-lines { display: block; }
+.maze-snap-trap.snapped .maze-trap-wood { fill: #b07446; stroke: #4d2210; }
+.maze-snap-trap.snapped .maze-trap-bail-open { display: none; }
+.maze-snap-trap.snapped .maze-trap-bail-closed { display: block; }
+.maze-snap-trap.snapped .maze-trap-pedal { opacity: .65; }
+
+/* Kitchen Stove Burner Pulse Traps (X / x) */
+.maze-pulse-pad { fill: #d8d5e2; stroke: #4c4666; stroke-width: .048; }
+.maze-pulse-coil-outer { fill: none; stroke: #4c4666; stroke-width: .065; }
+.maze-pulse-coil-inner { fill: none; stroke: #635c80; stroke-width: .052; }
+.maze-pulse-grate { fill: none; stroke: #343047; stroke-width: .038; stroke-linecap: round; }
+.maze-pulse-dot { fill: #4c4666; stroke: #3d210e; stroke-width: .022; }
+.maze-pulse-beam { fill: none; stroke: #b2a3d4; stroke-width: .05; stroke-linecap: round; opacity: .35; }
+.maze-pulse.warn .maze-pulse-pad { fill: #ffe6a6; stroke: #c96800; }
+.maze-pulse.warn .maze-pulse-coil-outer { stroke: #ff8f00; }
+.maze-pulse.warn .maze-pulse-coil-inner { stroke: #ffb300; }
+.maze-pulse.warn .maze-pulse-dot { fill: #ff7b00; }
+.maze-pulse.warn .maze-pulse-beam { stroke: #ff9900; stroke-width: .075; opacity: .85; }
+.maze-pulse.active .maze-pulse-pad { fill: #ffc4d4; stroke: #b80d40; }
+.maze-pulse.active .maze-pulse-coil-outer { stroke: #ff124f; stroke-width: .08; }
+.maze-pulse.active .maze-pulse-coil-inner { stroke: #ff5b24; stroke-width: .065; }
+.maze-pulse.active .maze-pulse-dot { fill: #ff1744; }
+.maze-pulse.active .maze-pulse-beam { stroke: #ff1755; stroke-width: .11; opacity: 1; }
+
+/* Prowling Cocoa-Cream Cats (H / V) — upright 3/4 style with red collar & gold bell */
+.maze-patrol-track-outer { stroke: #c4a37d; stroke-width: .16; stroke-linecap: round; opacity: .55; }
+.maze-patrol-track { stroke: #f2dfc2; stroke-width: .07; stroke-linecap: round; stroke-dasharray: .12 .12; }
+.maze-prowl-tail { fill: none; stroke: #2b1710; stroke-width: .14; stroke-linecap: round; }
+.maze-prowl-tail-core { fill: none; stroke: #6e4c3f; stroke-width: .07; stroke-linecap: round; }
+.maze-prowl-body, .maze-prowl-fur { stroke: #2b1710; stroke-width: .046; stroke-linejoin: round; }
+.maze-prowl-stripe { fill: none; stroke: #3b2218; stroke-width: .034; stroke-linecap: round; }
+.maze-prowl-cream { fill: #fff3db; }
+.maze-prowl-cream-flat { fill: #f7e6c9; }
+.maze-prowl-paw { fill: #fff3db; stroke: #2b1710; stroke-width: .034; }
+.maze-prowl-toes { fill: none; stroke: #7d5342; stroke-width: .022; stroke-linecap: round; }
+.maze-prowl-collar { fill: none; stroke: #ff3e63; stroke-width: .058; stroke-linecap: round; }
+.maze-prowl-bell { fill: #ffd93d; stroke: #3d210e; stroke-width: .026; }
+.maze-prowl-ear { fill: #6e4c3f; stroke: #2b1710; stroke-width: .042; stroke-linejoin: round; }
+.maze-prowl-eye { fill: #ffe055; stroke: #4d2e00; stroke-width: .022; }
+.maze-prowl-mouth { fill: none; stroke: #2b1710; stroke-width: .028; stroke-linecap: round; stroke-linejoin: round; }
+.maze-prowl-whisker { fill: none; stroke: #2b1710; stroke-width: .022; stroke-linecap: round; opacity: .88; }
+.maze-cat-ear-inner { fill: #ff94ad; }
+.maze-cat-eye { fill: #7ef249; stroke: #22380c; stroke-width: .018; }
+.maze-cat-pupil { fill: #15121e; }
+.maze-cat-nose { fill: #ff5c8a; stroke: #36190a; stroke-width: .014; }
+
+/* Dimensional Portals (P / Q) */
+.maze-portal-ring { stroke: #3d210e; stroke-width: .055; }
+.maze-portal-well { fill: #241566; }
+.maze-portal-swirl { fill: none; stroke-width: .062; stroke-linecap: round; }
+.maze-portal-core { stroke: #3d210e; stroke-width: .036; }
+.maze-portal-P .maze-portal-ring { fill: #7bd6ff; }
+.maze-portal-P .maze-portal-swirl { stroke: #9be8ff; }
+.maze-portal-P .maze-portal-core { fill: #ffffff; }
+.maze-portal-Q .maze-portal-ring { fill: #f59eff; }
+.maze-portal-Q .maze-portal-swirl { stroke: #ffc7ff; }
+.maze-portal-Q .maze-portal-core { fill: #ffffff; }
+
+/* Ruby Heart Pickups (+) */
+.maze-heart-halo { fill: #ffe5ee; stroke: #f29ab8; stroke-width: .042; }
+.maze-heart-icon { fill: #ff457a; stroke: #3d210e; stroke-width: .046; stroke-linejoin: round; }
+.maze-heart-shine { fill: #ffffff; opacity: .85; }
+.maze-heart-pickup.taken { opacity: 0; }
+
+/* Crystal Key Gems (*) */
+.maze-key-halo { fill: #fff3c4; stroke: #f2be42; stroke-width: .042; }
+.maze-key-body { fill: #3cc8ff; stroke: #3d210e; stroke-width: .046; stroke-linejoin: round; }
+.maze-key-facet { fill: #b8ecff; }
+.maze-key-shine { fill: #ffffff; }
+.maze-key-gem.collected { opacity: 0; }
+
+/* Gravity Wells (W) */
+.maze-well-aura { fill: none; stroke: #9d82e8; stroke-width: .045; stroke-dasharray: .12 .12; opacity: .65; }
+.maze-well-ring { fill: #4a2fa6; stroke: #3d210e; stroke-width: .052; }
+.maze-well-swirl { fill: none; stroke: #b89eff; stroke-width: .055; stroke-linecap: round; }
+.maze-well-core { fill: #12093a; }
+.maze-well-spark { fill: #e2d4ff; }
+
+/* Arcade Mushroom Bumpers (B) */
+.maze-bumper-ring { fill: #ffdc4d; stroke: #3d210e; stroke-width: .055; }
+.maze-bumper-star { fill: #ff9c38; stroke: #3d210e; stroke-width: .035; stroke-linejoin: round; }
+.maze-bumper-cap { fill: #ff5b8d; stroke: #3d210e; stroke-width: .045; }
+.maze-bumper-shine { fill: #ffffff; opacity: .85; }
+.maze-bumper.hit .maze-bumper-ring { fill: #ffffff; }
+.maze-bumper.hit .maze-bumper-cap { fill: #ff2164; }
+
+/* Topbar Health & Key Counter */
+.maze-health { display: flex; justify-content: center; gap: .8cqw; margin-top: 1.4cqw; }
+.maze-health svg { width: 4.5cqw; height: 4.5cqw; fill: #ff5281; stroke: #3d210e; stroke-width: 1.8; }
+.maze-health svg.lost { fill: #e3dbed; }
+.maze-keys {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  margin-top: 1.2cqw;
+  padding: 2px 10px;
+  border-radius: 999px;
+  border: 2px solid #5c3416;
+  background: #e3f7ff;
+  color: #5c3416;
+  font: 800 clamp(11px, 3cqw, 14px)/1.2 var(--display);
+}
+.maze-keys svg { width: 1.15em; height: 1.15em; fill: #3cc8ff; stroke: #5c3416; stroke-width: 1.8; stroke-linejoin: round; }
+.maze-keys.ready { background: #d9f8e7; }
+
+/* Home Screen Tilt / Gyro Action */
+.tilt-game .home-actions { gap: 2.7cqw; }
+.tilt-game .home-tilt { min-height: 9cqw; font-size: max(14px, 4.2cqw); padding: 6px 10px; }
+.tilt-game .home-tilt svg { width: 5cqw; height: 5cqw; }
+.tilt-game .home-tilt[aria-pressed="true"] { background: #d9f8e7; }
+.home-motion-note { margin: 0; text-align: center; font-size: 12px; font-weight: 600; line-height: 1.3; }
+.maze-feedback {
+  position: absolute;
+  inset: auto 0 calc(100% + 28px);
+  display: grid;
+  justify-items: center;
+  pointer-events: none;
+  z-index: 4;
+  transform: perspective(600px) rotateX(var(--pitch, 0deg)) rotateY(var(--roll, 0deg));
+}
+.maze-recenter {
+  position: absolute;
+  z-index: 2;
+  bottom: -13px;
+  left: 50%;
+  transform: translateX(-50%);
+  min-height: 38px;
+  padding: 5px 13px;
+  border: 2px solid var(--ui-ink);
+  border-radius: 999px;
+  background: var(--yellow);
+  color: #5c3416;
+  box-shadow: 0 2px var(--ui-ink), 0 4px var(--shadow-lilac);
+  font: 800 13px/1.2 var(--display);
+  white-space: nowrap;
+}
+.maze-cue {
+  margin: 0 auto;
+  max-width: 34ch;
+  padding: 6px 14px;
+  border-radius: 999px;
+  border: 2px solid #8f5c32;
+  background: #fff3d6;
+  color: #5c3416;
+  box-shadow: 0 3px 0 rgba(92, 52, 22, 0.2);
+  text-align: center;
+  font: 800 clamp(12px, 3.2cqw, 16px)/1.25 var(--display);
+}
+.maze-home-art {
+  position: absolute;
+  inset: 32% 6% 29%;
+  container-type: size;
+  display: grid;
+  place-items: center;
+}
+.maze-home-art .maze-frame {
+  width: min(74cqw, 97cqh);
+  border-radius: 5cqw;
+  transform: rotate(-8deg);
+}
+
+/* World-Tabbed 500-Level Selector */
+.world-tabs {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 6px;
+  margin-bottom: 10px;
+}
+.world-tab {
+  border: 2px solid var(--ui-ink);
+  border-radius: 10px;
+  background: var(--surface);
+  color: var(--ui-ink);
+  font: 800 12px/1.2 var(--display);
+  padding: 6px 2px;
+  cursor: pointer;
+}
+.world-tab.active {
+  background: var(--yellow);
+  box-shadow: 0 2px 0 var(--ui-ink);
+}
+.world-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  margin-bottom: 8px;
+  font-family: var(--display);
+  color: var(--ui-ink);
+}
+.world-title { font-weight: 800; font-size: 15px; }
+.world-progress { font-weight: 700; font-size: 13px; opacity: .8; }
+
+.maze-instructions { padding-inline-start: 1.25em; margin-block: 0; line-height: 1.45; }
+.maze-instructions li + li { margin-top: .65em; }
+.motion-note { margin: 0; font-weight: 600; font-size: max(12px, calc(var(--frame) * .034)); line-height: 1.4; }
+.tilt-icon { stroke: currentColor; fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.arrows-icon { fill: currentColor; }
+.settings-actions, .result-actions { row-gap: calc(var(--frame) * .042); }
+#maze-modal .level-grid { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+#maze-modal .level-option svg { width: max(10px, calc(var(--frame) * .031)); height: auto; }
+.maze-check { color: #5c3416; }
+@media (prefers-reduced-motion: reduce) {
+  .maze-input .maze-frame,
+  .maze-feedback { transform: none; }
+  .maze-play.cat-shake,
+  .maze-wire-glow,
+  .maze-wire-strand,
+  .maze-wire-warn-glow,
+  .maze-wire-post-glow,
+  .maze-mud-tile.active .maze-mud-bubble { animation: none; }
+}
+@media (min-width: 700px) {
+  .tilt-game:not(.home-mode) { width: min(94vw, 1100px); }
+  .tilt-game .game-topbar {
+    top: max(22px, 3.5%);
+    left: 0;
+    right: 0;
+    width: min(90%, 620px, 115dvh);
+    height: 94px;
+    margin-inline: auto;
+    container-type: inline-size;
+  }
+  .maze-stage { inset: max(188px, 22%) 5% 5%; }
+  .maze-play { width: min(98cqw, calc((91cqh - 3rem) * var(--cols) / var(--rows))); }
+  .maze-play.tutorial-lane { width: min(98cqw, 740px, calc((91cqh - 3rem) * var(--cols) / var(--rows))); }
+  .maze-input { border-radius: 20px; }
+  .maze-frame svg { border-radius: 10px; }
+  .maze-cue { font-size: clamp(13px, 2.5cqh, 17px); }
+}
+
+body[data-theme="zen-dark"]:has(#game.tilt-game) {
+  --paper: #171320;
+  --surface: #261e2f;
+  --card: #211a2a;
+  --ink: #f7e6c9;
+  --ui-ink: #f0d7b0;
+  --lavender: #382c42;
+  --shadow-soft: rgba(10, 6, 12, 0.55);
+  --shadow-card: rgba(10, 6, 12, 0.72);
+  --shadow-lilac: #120d0c;
+  --muted: #b09579;
+  --yellow: #ffd93d;
+  --green: #48d1b5;
+}
+body[data-theme="zen-dark"]:has(#game.tilt-game) .level-pill {
+  border-color: #8f6845;
+  box-shadow: 0 1cqw 0 #593e2e, 0 1.9cqw 0 #120d0c;
+}
+body[data-theme="zen-dark"]:has(#game.tilt-game) .level-pill:active {
+  box-shadow: 0 .2cqw 0 #593e2e, 0 .6cqw 0 #120d0c;
+}
+body[data-theme="zen-dark"]:has(#game.tilt-game) .pill-level {
+  color: #fff3db;
+  -webkit-text-stroke-color: #2b180e;
+}
+body[data-theme="zen-dark"]:has(#game.tilt-game) :is(.sound-button, .settings-button, .vibrate-button, .modal-close) {
+  border-color: #c9a176;
+  color: #3d210e;
+  --ui-ink: #3d210e;
+  --icon-accent: #3d210e;
+  box-shadow: inset 0 calc(var(--frame) * .0032) 0 #ffffff40, 0 calc(var(--frame) * .008) 0 #593e2e, 0 calc(var(--frame) * .014) 0 #120d0c;
+}
+body[data-theme="zen-dark"]:has(#game.tilt-game) :is(.sound-button, .vibrate-button)[aria-pressed="false"] {
+  background: #33263d;
+  border-color: #9e7854;
+  color: #f7e6c9;
+  --ui-ink: #171320;
+  --icon-fill: #f7e6c9;
+  --icon-accent: #171320;
+  box-shadow: inset 0 calc(var(--frame) * .003) 0 #544061, 0 calc(var(--frame) * .008) 0 #1f1726, 0 calc(var(--frame) * .014) 0 #120d0c;
+}
+body[data-theme="zen-dark"]:has(#game.tilt-game) :is(.modal-card, .board-finish) {
+  border-color: #8f6845;
+  box-shadow: 0 calc(var(--frame) * .014) 0 #120d0c, 0 calc(var(--frame) * .028) 0 var(--shadow-card);
+}
+body[data-theme="zen-dark"]:has(#game.tilt-game) :is(.modal-btn, .home-levels-btn, .level-option:not(.locked)) {
+  border-color: #8f6845;
+  box-shadow: 0 calc(var(--frame) * .009) 0 #120d0c, 0 calc(var(--frame) * .016) 0 #0a0706;
+}
+body[data-theme="zen-dark"]:has(#game.tilt-game) :is(.modal-green, .modal-primary, .home-play-btn, .next-diff-badge, .level-option.completed, .level-option.completed small) {
+  color: #3d210e;
+  border-color: #3d210e;
+}
+body[data-theme="zen-dark"]:has(#game.tilt-game) :is(.home-logo .logo-arrow, .home-logo .logo-escape, .modal-heading.win, .modal-heading.danger) {
+  -webkit-text-stroke-color: #3d210e;
+  text-shadow: 0 calc(var(--frame) * .0065) 0 #3d210e, 0 calc(var(--frame) * .012) 0 var(--shadow-soft);
+}
+body[data-theme="zen-dark"]:has(#game.tilt-game) .switch { border-color: #a67e56; }
+body[data-theme="zen-dark"]:has(#game.tilt-game) .level-option.locked {
+  background: #231c2e;
+  color: #9e866c;
+  border-color: #544059;
+  box-shadow: 0 calc(var(--frame) * .006) 0 #120d0c;
+}
+body[data-theme="zen-dark"]:has(#game.tilt-game) .maze-cue {
+  background: #2c2135;
+  border-color: #966b46;
+  color: #ffe8c2;
+  box-shadow: 0 3px 0 #120d0c;
+}
+body[data-theme="zen-dark"]:has(#game.tilt-game) .maze-check { color: #3d210e; }
+body[data-theme="zen-dark"] #game.tilt-game .maze-input,
+#game.tilt-game .maze-input {
+  background: transparent;
+  border: none;
+  box-shadow: none;
+}
+body[data-theme="zen-dark"] #game.tilt-game .maze-frame {
+  background: #2b211e;
+  border-color: #8f6845;
+  box-shadow: inset 0 2px #42332d, 0 5px #120d0c, 0 10px rgba(0, 0, 0, .42);
+}
+body[data-theme="zen-dark"] #game.tilt-game .maze-frame svg { border-color: #705036; }
+body[data-theme="zen-dark"] #game.tilt-game .maze-floor { fill: #2d2538; }
+body[data-theme="zen-dark"] #game.tilt-game .maze-walls { fill: #593e2e; }
+body[data-theme="zen-dark"] #game.tilt-game .maze-wall-light { stroke: #7a5640; }
+body[data-theme="zen-dark"] #game.tilt-game .maze-wall-edges { stroke: #221611; }
+body[data-theme="zen-dark"] #game.tilt-game .maze-start { stroke: #7c6f8c; }
+body[data-theme="zen-dark"] .maze-arrow {
+  background: #2c2236;
+  border-color: #a67e56;
+  color: #f7e6c9;
+  box-shadow: inset 0 2px #43344f, 0 3px #120d0c, 0 5px #0a0706;
+}
+body[data-theme="zen-dark"] .maze-arrow svg { stroke: #171320; }
+body[data-theme="zen-dark"] .maze-arrow.active {
+  background: #ffd463;
+  color: #3d210e;
+  border-color: #5c3416;
+  box-shadow: inset 0 1px #fff1b8, 0 1px #120d0c;
+}
+body[data-theme="zen-dark"] .maze-recenter,
+body[data-theme="zen-dark"] .world-tab.active {
+  color: #3d210e;
+  border-color: #5c3416;
+}
+body[data-theme="zen-dark"] .home-tilt[aria-pressed="true"] {
+  background: #1c5c50;
+  border-color: #48d1b5;
+  color: #f7e6c9;
+}
+body[data-theme="zen-dark"] .maze-cheese-shadow { fill: #070914; opacity: .45; }
+body[data-theme="zen-dark"] .maze-goal.locked .maze-goal-shutter,
+body[data-theme="zen-dark"] .maze-goal.locked .maze-goal-cage { stroke: #d4c4b0; }
+body[data-theme="zen-dark"] .maze-rat-body,
+body[data-theme="zen-dark"] .maze-rat-ear,
+body[data-theme="zen-dark"] .maze-rat-nose { stroke: #171320; }
+body[data-theme="zen-dark"] .maze-health svg.lost { fill: #33273d; stroke: #6e586e; }
+body[data-theme="zen-dark"] .maze-keys { background: #2d2642; border-color: #7bbbe6; color: #f7e6c9; }
+body[data-theme="zen-dark"] .maze-keys svg { stroke: #171320; }
+body[data-theme="zen-dark"] .maze-keys.ready { background: #1c5c50; border-color: #48d1b5; color: #f7e6c9; }
+body[data-theme="zen-dark"] .maze-pulse-pad { fill: #282c42; stroke: #6e7eb3; }
+body[data-theme="zen-dark"] .maze-pulse-grate { stroke: #9099bd; }
+body[data-theme="zen-dark"] .maze-lurk-body,
+body[data-theme="zen-dark"] .maze-lurk-fur,
+body[data-theme="zen-dark"] .maze-lurk-ear,
+body[data-theme="zen-dark"] .maze-lurk-paw { stroke: #1a0f08; }
+body[data-theme="zen-dark"] .maze-lurk-tail { stroke: #1a0f08; }
+body[data-theme="zen-dark"] .maze-lurk-whisker { stroke: #fff3db; opacity: .9; }
+body[data-theme="zen-dark"] .maze-prowl-whisker { stroke: #fff3db; opacity: .92; }
+body[data-theme="zen-dark"] .maze-prowl-body,
+body[data-theme="zen-dark"] .maze-prowl-fur,
+body[data-theme="zen-dark"] .maze-prowl-ear,
+body[data-theme="zen-dark"] .maze-prowl-paw,
+body[data-theme="zen-dark"] .maze-prowl-tail { stroke: #1a0f0a; }
+body[data-theme="zen-dark"] .maze-prowl-tail-core { stroke: #8a6454; }
+body[data-theme="zen-dark"] .maze-prowl-ear { fill: #8a6454; }
+body[data-theme="zen-dark"] #game.tilt-game .maze-boost-ring { fill: #1a5c50; stroke: #78ebd3; }
+body[data-theme="zen-dark"] #game.tilt-game .maze-boost-bolt { fill: #ffe055; stroke: #102a2e; }
+body[data-theme="zen-dark"] .maze-catch-puff { fill: #e8ecff; stroke: #9aa7d4; }
+body[data-theme="zen-dark"] .maze-patrol-track-outer { stroke: #4d4766; }
+body[data-theme="zen-dark"] .maze-patrol-track { stroke: #2c2842; }
+body[data-theme="zen-dark"] .maze-heart-halo { fill: #4d2236; stroke: #d45b87; }
+body[data-theme="zen-dark"] .maze-key-halo { fill: #4a3f1d; stroke: #d4a635; }
+@media (pointer: coarse), (max-width: 768px) {
+  .maze-feedback {
+    inset: auto 0 calc(100% + 22px);
+    z-index: 4;
+  }
+}
