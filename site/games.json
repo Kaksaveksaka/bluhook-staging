@@ -1,6 +1,17 @@
 {
   "games": [
     {
+      "id": "circuit-lab",
+      "title": "Circuit Lab",
+      "repo": "Kaksaveksaka/arrow-escape-TBH",
+      "updatedAt": "2026-12-24T10:11:02.572Z",
+      "wipUrl": "./circuit-lab/wip/",
+      "wipSha": "5d262fc",
+      "wipUpdatedAt": "2026-12-24T10:11:02.572Z",
+      "url": "./circuit-lab/wip/",
+      "thumbnail": "./circuit-lab/wip/assets/favicon.svg"
+    },
+    {
       "id": "tilt-maze",
       "title": "Tilt Maze",
       "repo": "Kaksaveksaka/arrow-escape-TBH",
@@ -127,5 +138,5 @@
       "wipUpdatedAt": "2026-12-24T10:07:57.251Z"
     }
   ],
-  "updatedAt": "2026-12-24T10:10:45.158Z"
+  "updatedAt": "2026-12-24T10:11:02.572Z"
 }

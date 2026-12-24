@@ -1,0 +1,399 @@
+:root {
+  --frame: min(100vw, 61dvh, 520px);
+  --circuit-pcb: #f0e8d5;
+  --circuit-pcb-border: var(--ui-ink);
+  --circuit-slot: #fff9ee;
+  --circuit-slot-border: rgba(39, 35, 118, 0.22);
+  --circuit-trace-off: #94a3b8;
+  --circuit-live: #1aa45b;
+  --circuit-hot: #f59e0b;
+  --circuit-danger: #ef4444;
+  --circuit-high: #1aa45b;
+  --circuit-low: #3b82f6;
+  --paper-card: #fffaf0;
+}
+
+body[data-theme="zen-dark"] {
+  --circuit-pcb: #1a2138;
+  --circuit-pcb-border: #93a6e8;
+  --circuit-slot: #12172a;
+  --circuit-slot-border: rgba(147, 166, 232, 0.28);
+  --circuit-trace-off: #64748b;
+  --paper-card: #1e2640;
+}
+
+.circuit-layout .game-topbar,
+.circuit-layout .home-topbar {
+  left: 6%;
+  right: 6%;
+  top: max(3.5%, env(safe-area-inset-top));
+}
+
+.circuit-layout [hidden],
+#circuit-dialog [hidden] {
+  display: none !important;
+}
+
+.circuit-layout .home-brand { top: 11%; }
+.circuit-layout .home-actions { bottom: max(5%, env(safe-area-inset-bottom)); }
+
+.circuit-home-art {
+  position: absolute;
+  top: 35%;
+  left: 7%;
+  width: 86%;
+  height: 28%;
+  transform: rotate(-4deg);
+  pointer-events: none;
+}
+
+.circuit-play {
+  position: absolute;
+  inset: max(13.5%, calc(env(safe-area-inset-top) + 14cqw)) 4% max(3%, env(safe-area-inset-bottom));
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto auto;
+  gap: clamp(8px, 2.2cqw, 12px);
+}
+
+.circuit-prompt {
+  width: 100%;
+  text-align: center;
+  font: 700 clamp(12px, 3.3cqw, 15px)/1.3 var(--display);
+  color: var(--ink);
+  background: var(--surface);
+  border: max(2px, .45cqw) solid var(--ui-ink);
+  border-radius: clamp(10px, 3.5cqw, 15px);
+  padding: clamp(6px, 1.8cqw, 10px) clamp(10px, 3cqw, 14px);
+  box-shadow: 0 .6cqw var(--shadow-lilac);
+}
+
+.circuit-stage {
+  position: relative;
+  min-height: 0;
+  align-self: stretch;
+  display: grid;
+  place-items: center;
+}
+
+#circuit-board {
+  display: block;
+  width: 100%;
+  height: 100%;
+  max-height: 100%;
+  touch-action: manipulation;
+  user-select: none;
+}
+
+.circuit-feedback {
+  position: absolute;
+  bottom: 6px;
+  left: 50%;
+  transform: translateX(-50%);
+  max-width: 92%;
+  padding: 6px 14px;
+  border-radius: 999px;
+  font: 800 clamp(11px, 3cqw, 14px)/1.25 var(--display);
+  background: var(--ui-ink);
+  color: #fffaf0;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.18s ease;
+  text-align: center;
+  z-index: 5;
+}
+
+.circuit-feedback.is-visible { opacity: 1; }
+.circuit-feedback.is-warn { background: #dc2626; color: #fff; }
+.circuit-feedback.is-ok { background: #1aa45b; color: #fff; }
+
+/* PCB & SVG Elements */
+.pcb-board {
+  fill: var(--circuit-pcb);
+  stroke: var(--circuit-pcb-border);
+  stroke-width: 3.2;
+}
+
+.pcb-slot .slot-bg {
+  fill: var(--circuit-slot);
+  stroke: var(--circuit-slot-border);
+  stroke-width: 2;
+  transition: stroke 0.15s ease, fill 0.15s ease;
+}
+
+.pcb-slot.is-empty { cursor: pointer; }
+.pcb-slot.is-empty:hover .slot-bg,
+.pcb-slot.is-selected .slot-bg {
+  stroke: #2563eb;
+  stroke-width: 3;
+}
+
+.pin-dot { fill: var(--circuit-slot-border); }
+.cell-glyph { cursor: pointer; }
+
+.trace-line {
+  fill: none;
+  stroke-width: 6.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.trace-pulse {
+  fill: none;
+  stroke: #fef08a;
+  stroke-width: 3;
+  stroke-linecap: round;
+  stroke-dasharray: 5 11;
+  animation: circuitFlow 0.85s linear infinite;
+  pointer-events: none;
+}
+
+@keyframes circuitFlow {
+  to { stroke-dashoffset: -16; }
+}
+
+.solder-pad { fill: var(--ui-ink); }
+.solder-junction { fill: var(--ui-ink); }
+.bridge-insulator { fill: var(--circuit-pcb); stroke: var(--ui-ink); stroke-width: 2; }
+
+.comp-body {
+  fill: var(--paper-card);
+  stroke: var(--ui-ink);
+  stroke-width: 2.6;
+}
+
+.comp-battery.is-hot .comp-body { fill: #fef3c7; }
+.comp-gnd.is-short .comp-body { fill: #fee2e2; stroke: #dc2626; }
+.gnd-symbol { fill: none; stroke: var(--ui-ink); stroke-width: 2.4; stroke-linecap: round; }
+
+.comp-label {
+  font-size: 13px;
+  font-weight: 900;
+  fill: var(--ink);
+  text-anchor: middle;
+}
+
+.comp-sub {
+  font-size: 8.5px;
+  font-weight: 800;
+  fill: #64748b;
+  text-anchor: middle;
+}
+
+.comp-tiny {
+  font-size: 9px;
+  font-weight: 800;
+  fill: var(--ink);
+  text-anchor: middle;
+}
+
+.block-post { fill: #cbd5e1; stroke: var(--ui-ink); stroke-width: 2.5; }
+.block-hole { fill: var(--ui-ink); }
+
+.resistor-body { fill: #fde68a; stroke: #182033; stroke-width: 2.4; }
+.diode-arrow { fill: var(--ui-ink); }
+.diode-bar { stroke: var(--ui-ink); stroke-width: 3; stroke-linecap: round; }
+.is-blocked .comp-body { stroke: #dc2626; fill: #fee2e2; }
+
+.switch-blade { stroke: var(--ui-ink); stroke-width: 3.4; stroke-linecap: round; }
+.comp-switch.is-open .comp-body { fill: #fef9c3; }
+.comp-switch.is-closed .comp-body { fill: #dcfce7; }
+
+.comp-led .led-halo { fill: transparent; transition: fill 0.2s ease; }
+.comp-led .led-bulb { fill: #e2e8f0; stroke: var(--ui-ink); stroke-width: 2.6; }
+.comp-led .led-filament { fill: none; stroke: #182033; stroke-width: 2; stroke-linecap: round; }
+.comp-led.is-lit .led-halo { fill: rgba(34, 197, 94, 0.28); }
+.comp-led.is-lit .led-bulb { fill: #4ade80; }
+.comp-led.is-overload .led-halo { fill: rgba(239, 68, 68, 0.35); }
+.comp-led.is-overload .led-bulb { fill: #ef4444; }
+.comp-led.is-dim .led-bulb { fill: #fde047; opacity: 0.7; }
+
+.comp-input.is-high .comp-body { fill: #dcfce7; stroke: #15803d; }
+.comp-input.is-low .comp-body { fill: #dbeafe; stroke: #1d4ed8; }
+body[data-theme="zen-dark"] .comp-input .comp-label,
+body[data-theme="zen-dark"] .comp-battery .comp-label { fill: #182033; }
+
+.comp-probe .probe-ring { fill: transparent; }
+.comp-probe .probe-core { fill: #e2e8f0; stroke: var(--ui-ink); stroke-width: 2.6; }
+.comp-probe.is-lit .probe-ring { fill: rgba(34, 197, 94, 0.28); }
+.comp-probe.is-lit .probe-core { fill: #4ade80; }
+.comp-probe.is-wrong .probe-ring { fill: rgba(239, 68, 68, 0.28); }
+.comp-probe.is-wrong .probe-core { fill: #fca5a5; }
+body[data-theme="zen-dark"] .comp-probe .comp-label { fill: #182033; }
+
+.gate-body { fill: #dbeafe; stroke: var(--ui-ink); stroke-width: 2.5; }
+.gate-label { font-size: 11px; font-weight: 900; fill: #182033; text-anchor: middle; }
+
+/* Component Tray */
+.circuit-tray {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: clamp(5px, 1.5cqw, 8px);
+  width: 100%;
+  padding: clamp(6px, 1.8cqw, 9px);
+  background: var(--circuit-pcb);
+  border: max(2px, .55cqw) solid var(--ui-ink);
+  border-radius: clamp(11px, 4.5cqw, 19px);
+  box-shadow: 0 .95cqw var(--shadow-lilac), inset 0 1.2px rgba(255, 255, 255, 0.25);
+}
+
+.tray-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 10px 5px 6px;
+  border-radius: 11px;
+  border: 2px solid var(--ui-ink);
+  background: var(--circuit-slot);
+  color: var(--ink);
+  font: 800 clamp(11px, 3cqw, 13px)/1 var(--display);
+  cursor: pointer;
+  transition: transform 0.1s ease, background 0.15s ease;
+}
+
+.tray-chip svg { width: 26px; height: 26px; flex: 0 0 auto; }
+.tray-chip.is-active {
+  background: #dbeafe;
+  border-color: #2563eb;
+  color: #182033;
+  transform: translateY(-2px);
+}
+body[data-theme="zen-dark"] .tray-chip.is-active {
+  background: #2563eb;
+  color: #fff;
+}
+.tray-chip:disabled { opacity: 0.38; cursor: not-allowed; }
+.tray-badge {
+  background: var(--ui-ink);
+  color: var(--surface);
+  border-radius: 999px;
+  padding: 2px 7px;
+  font-size: 0.78em;
+}
+
+/* Toolbar inside circuit-play */
+.circuit-play .game-toolbar {
+  position: static;
+  height: clamp(43px, 13cqw, 62px);
+  gap: 3%;
+  --tool-count: 4;
+}
+.circuit-play .game-toolbar:has(#circuit-fit:not([hidden])) { --tool-count: 5; }
+.circuit-play .tool-button {
+  border-radius: clamp(11px, 4cqw, 20px);
+  font-size: max(11px, 3.4cqw);
+}
+.circuit-play .tool-button svg {
+  width: clamp(18px, 6cqw, 28px);
+  height: clamp(18px, 6cqw, 28px);
+}
+
+/* Modals, Lesson Card & Field Guide */
+.modal-title {
+  margin: 0 0 4px;
+  text-align: center;
+  font: 900 clamp(20px, 5.5cqw, 26px)/1.15 var(--display);
+  color: var(--ink);
+}
+
+.modal-subtitle {
+  margin: 0 0 10px;
+  text-align: center;
+  font-size: 0.94rem;
+  color: var(--ink);
+  opacity: 0.88;
+}
+
+.modal-actions {
+  display: grid;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.lesson-card {
+  text-align: left;
+  background: rgba(59, 130, 246, 0.1);
+  border: 2px solid var(--ui-ink);
+  border-radius: 16px;
+  padding: 12px 14px;
+  margin: 10px 0;
+}
+
+.lesson-eyebrow {
+  font-size: 0.72rem;
+  font-weight: 900;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: #3b82f6;
+  margin-bottom: 3px;
+}
+
+.lesson-title {
+  font-size: 1.05rem;
+  font-weight: 900;
+  margin: 0 0 6px;
+  color: var(--ink);
+}
+
+.lesson-copy {
+  font-size: 0.88rem;
+  line-height: 1.42;
+  margin: 0 0 6px;
+  color: var(--ink);
+}
+
+.lesson-meta {
+  font-size: 0.8rem;
+  line-height: 1.38;
+  color: var(--ink);
+  opacity: 0.82;
+  margin: 4px 0 0;
+}
+
+.lesson-formula {
+  display: inline-block;
+  margin-top: 8px;
+  padding: 3px 10px;
+  border-radius: 8px;
+  background: var(--ui-ink);
+  color: var(--surface);
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 0.78rem;
+  font-weight: 700;
+}
+
+.guide-list {
+  max-height: 54dvh;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-right: 4px;
+  text-align: left;
+}
+
+.guide-item {
+  border: 2px solid var(--ui-ink);
+  border-radius: 14px;
+  padding: 10px 12px;
+  background: var(--circuit-slot);
+  color: var(--ink);
+}
+
+.guide-item.is-locked { opacity: 0.55; }
+
+.guide-chapter {
+  font-size: 0.78rem;
+  font-weight: 900;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: #3b82f6;
+  margin-top: 6px;
+}
+
+.home-guide-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}

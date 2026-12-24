@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#fff9ed">
+  <meta name="description" content="Wire circuits, tame voltage, build logic gates, and learn electronics as you solve.">
+  <title>Circuit Lab — Bluhook Games</title>
+  <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="paper-board.css">
+  <link rel="stylesheet" href="circuit.css">
+  <link rel="stylesheet" href="game-shell.css">
+</head>
+<body>
+<svg class="icon-library" aria-hidden="true" xmlns="http://www.w3.org/2000/svg"><defs>
+  <symbol id="i-grid" viewBox="0 0 24 24"><rect x="3" y="3" width="8" height="8" rx="2"/><rect x="13" y="3" width="8" height="8" rx="2"/><rect x="3" y="13" width="8" height="8" rx="2"/><rect x="13" y="13" width="8" height="8" rx="2"/></symbol>
+  <symbol id="i-settings" viewBox="0 0 23.94 24"><path fill="var(--icon-fill, #fffaf0)" stroke="var(--ui-ink)" stroke-width="2" stroke-linejoin="round" paint-order="stroke fill" fill-rule="evenodd" d="M11.9 1.6Q11.2 1.6 10.8 1.8Q10.3 1.9 10.1 2.1Q9.8 2.3 9.7 2.8Q9.5 3.2 9.4 3.6Q9.4 4.1 9.2 4.4Q8.9 4.7 8.6 4.8Q8.3 4.8 7.8 4.4Q7.2 4 6.8 3.9Q6.4 3.8 5.9 4Q5.4 4.2 4.8 4.8Q4.1 5.5 3.9 5.8Q3.7 6.2 3.7 6.6Q3.7 6.9 3.9 7.3Q4 7.6 4.3 8Q4.7 8.4 4.7 8.8Q4.7 9.1 4.5 9.3Q4.3 9.6 3.6 9.7Q2.9 9.8 2.5 10.1Q2 10.3 1.8 10.8Q1.6 11.2 1.6 12.1Q1.6 12.9 1.7 13.3Q1.8 13.6 2 13.9Q2.3 14.2 2.6 14.3Q3 14.5 3.6 14.6Q4.3 14.6 4.5 14.8Q4.7 15 4.7 15.4Q4.7 15.8 4.3 16.3Q4 16.7 3.9 17.3Q3.7 17.8 3.9 18.3Q4.1 18.8 4.7 19.4Q5.3 19.9 5.7 20.1Q6 20.3 6.4 20.3Q6.8 20.3 7.2 20.1Q7.5 20 8 19.6Q8.4 19.3 8.7 19.3Q9 19.3 9.2 19.6Q9.4 19.8 9.4 20.3Q9.5 20.7 9.7 21.1Q9.8 21.6 10.3 21.9Q10.7 22.2 11.3 22.3Q11.9 22.4 12.6 22.4Q13.2 22.3 13.6 22Q14 21.7 14.2 21.2Q14.4 20.7 14.4 20.3Q14.5 19.8 14.7 19.6Q14.9 19.3 15.3 19.3Q15.6 19.3 16.1 19.7Q16.7 20.1 17.2 20.2Q17.7 20.3 18.1 20.1Q18.6 19.9 19.1 19.4Q19.7 18.8 19.9 18.5Q20.1 18.2 20.1 17.8Q20.2 17.3 20 17Q19.9 16.6 19.5 16.3Q19.2 15.9 19.1 15.6Q19.1 15.2 19.3 14.9Q19.5 14.7 20.3 14.6Q21 14.4 21.4 14.1Q21.9 13.8 22.1 13.4Q22.3 13.1 22.3 12.4Q22.3 11.8 22.3 11.4Q22.2 10.9 21.9 10.5Q21.6 10.1 21.1 9.8Q20.6 9.6 20.1 9.6Q19.7 9.6 19.4 9.3Q19.2 9 19.1 8.7Q19.1 8.4 19.6 7.8Q20 7.3 20.1 6.8Q20.2 6.3 20 5.8Q19.8 5.4 19.4 5Q19 4.5 18.6 4.3Q18.2 4 17.9 3.9Q17.5 3.8 17.1 3.9Q16.6 4 16.1 4.3Q15.6 4.7 15.3 4.7Q15 4.7 14.8 4.5Q14.5 4.3 14.3 3.5Q14.2 2.8 13.9 2.4Q13.6 2 13.1 1.8Q12.6 1.6 11.9 1.6Z M10.7 8.3Q11.4 8 12.1 8.1Q12.8 8.1 13.4 8.3Q14.1 8.6 14.8 9.3Q15.4 9.9 15.7 10.7Q16 11.5 15.9 12.3Q15.8 13.2 15.5 13.8Q15.2 14.4 14.6 14.9Q14.1 15.5 13.4 15.8Q12.8 16 12.1 16Q11.4 16 10.6 15.8Q9.8 15.5 9.2 14.8Q8.5 14.2 8.3 13.5Q8 12.8 8 12.1Q8 11.3 8.3 10.4Q8.7 9.6 9.3 9.1Q10 8.5 10.7 8.3Z"/></symbol>
+  <symbol id="i-sound-hud" viewBox="0 0 24 19.29"><path fill="var(--icon-fill, #fffaf0)" stroke="var(--ui-ink)" stroke-width="2.1" stroke-linejoin="round" paint-order="stroke fill" fill-rule="evenodd" d="M12.9 1.8Q12.4 1.6 11.9 1.8Q11.5 2 9.3 3.8Q7 5.5 4.9 5.7Q2.8 5.8 2.4 6.1Q2 6.4 1.8 6.9Q1.6 7.4 1.6 9.8Q1.6 12.1 1.7 12.4Q1.8 12.7 2.1 13.1Q2.4 13.4 2.8 13.6Q3.3 13.8 5.2 13.9Q7 13.9 9.4 15.8Q11.8 17.6 12.2 17.6Q12.5 17.7 12.8 17.6Q13.2 17.5 13.4 17.1Q13.7 16.8 13.8 16.5Q13.9 16.2 13.9 9.6Q14 3 13.7 2.5Q13.4 1.9 12.9 1.8Z M18.9 2.2Q18.6 2.2 18.3 2.5Q17.9 2.7 17.9 3.1Q17.8 3.5 18.5 4.3Q19.1 5.2 19.4 5.8Q19.7 6.5 19.9 7.3Q20.2 8 20.3 8.8Q20.3 9.7 20.2 10.4Q20.1 11.2 19.8 12.1Q19.5 13 18.6 14.3Q17.8 15.6 17.8 15.9Q17.8 16.3 18.1 16.6Q18.4 16.8 18.6 16.9Q18.8 16.9 19.1 16.8Q19.5 16.6 20.1 15.8Q20.8 15 21.4 13.7Q22 12.3 22.2 11.3Q22.4 10.2 22.4 8.9Q22.3 7.7 21.9 6.3Q21.4 4.9 21 4.3Q20.6 3.6 20.1 3Q19.6 2.4 19.4 2.3Q19.1 2.2 18.9 2.2Z M16.2 4.8Q15.8 4.8 15.4 5Q15.1 5.2 15.1 5.6Q15 6 15.6 6.8Q16.1 7.7 16.3 8.3Q16.4 8.9 16.4 9.6Q16.4 10.2 16.2 10.9Q16 11.7 15.6 12.3Q15.1 12.8 15 13.2Q14.9 13.5 15.2 13.9Q15.4 14.3 15.9 14.4Q16.4 14.5 16.8 14.2Q17.2 13.8 17.7 13Q18.2 12.2 18.4 11.6Q18.6 10.9 18.7 9.9Q18.8 9 18.6 8.1Q18.3 7.2 18 6.5Q17.6 5.8 17.1 5.3Q16.6 4.8 16.2 4.8Z"/></symbol>
+  <symbol id="i-muted" viewBox="0 0 24 19.24"><path fill="var(--icon-fill, #ff356c)" stroke="var(--ui-ink)" stroke-width="2.1" stroke-linejoin="round" paint-order="stroke fill" fill-rule="evenodd" d="M12.9 1.8Q12.4 1.6 11.9 1.8Q11.4 2 9.2 3.8Q6.9 5.5 4.8 5.6Q2.8 5.7 2.4 6.1Q2 6.4 1.8 6.9Q1.6 7.4 1.6 9.8Q1.6 12.1 1.7 12.4Q1.8 12.7 2.1 13Q2.4 13.3 2.8 13.6Q3.3 13.8 5.1 13.8Q6.9 13.8 9.4 15.7Q11.8 17.5 12.2 17.6Q12.5 17.6 12.8 17.5Q13.1 17.4 13.4 17.1Q13.7 16.8 13.8 16.5Q13.9 16.2 13.9 9.6Q13.9 3 13.6 2.5Q13.3 1.9 12.9 1.8Z M21.4 6Q20.9 6 20.7 6Q20.5 6.1 19.6 6.9Q18.8 7.8 17.9 6.9Q17 6.1 16.6 6.1Q16.1 6.1 15.8 6.3Q15.4 6.6 15.3 6.8Q15.1 7.1 15.2 7.5Q15.3 7.9 16.1 8.8Q17 9.7 16.1 10.7Q15.1 11.7 15.1 12.1Q15.2 12.4 15.5 12.8Q15.8 13.2 16.1 13.3Q16.4 13.3 16.7 13.2Q17 13.1 17.9 12.3Q18.7 11.5 19.4 12.2Q20.2 12.9 20.5 13.1Q20.8 13.2 21.1 13.2Q21.4 13.2 21.8 12.9Q22.2 12.7 22.3 12.4Q22.4 12.1 22.3 11.8Q22.2 11.4 21.4 10.5Q20.6 9.6 21.4 8.8Q22.2 7.9 22.3 7.5Q22.4 7 22.1 6.5Q21.8 6.1 21.4 6Z"/></symbol>
+  <symbol id="i-play" viewBox="0 0 24 24"><polygon points="6 4 20 12 6 20 6 4" fill="currentColor" stroke="none"/></symbol>
+  <symbol id="i-undo" viewBox="0 0 24 24">
+    <path d="M9.5 4.5 4 10l5.5 5.5M4 10h10.5a5 5 0 0 1 0 10H12" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+  </symbol>
+  <symbol id="i-restart" viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></symbol>
+  <symbol id="i-close" viewBox="0 0 24 24"><path d="m5.5 5.5 13 13M18.5 5.5l-13 13" stroke-width="3.2"/></symbol>
+  <symbol id="i-book" viewBox="0 0 24 24"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></symbol>
+  <symbol id="i-bulb" viewBox="0 0 24 24"><path d="M9 18h6m-5 3h4m-4-6c0-2-4-3-4-7a6 6 0 1 1 12 0c0 4-4 5-4 7"/></symbol>
+  <symbol id="i-fit" viewBox="0 0 24 24"><path d="M8 3H5a2 2 0 0 0-2 2v3m18 0V5a2 2 0 0 0-2-2h-3m0 18h3a2 2 0 0 0 2-2v-3M3 16v3a2 2 0 0 0 2 2h3"/></symbol>
+</defs></svg>
+
+<main id="circuit-game" class="play-layout circuit-layout home-mode" aria-label="Circuit Lab">
+  <header id="circuit-header" class="game-topbar" hidden>
+    <button class="icon-button sound-button" id="game-sound" type="button" aria-label="Sound" aria-pressed="true"><svg aria-hidden="true"><use href="#i-sound-hud"/></svg></button>
+    <div class="level-health">
+      <button class="level-pill" id="circuit-levels" type="button" aria-label="Choose a level">
+        <span class="pill-fill" aria-hidden="true"></span>
+        <span class="pill-content"><span class="pill-level" id="level-number">LEVEL 01</span><span class="difficulty" id="difficulty">Easy</span></span>
+      </button>
+    </div>
+    <button class="icon-button settings-button" id="circuit-settings" type="button" aria-label="Settings"><svg aria-hidden="true"><use href="#i-settings"/></svg></button>
+  </header>
+
+  <section id="circuit-play" class="circuit-play" aria-label="Circuit breadboard" hidden>
+    <div class="circuit-prompt" id="circuit-prompt"></div>
+    <div id="circuit-stage" class="circuit-stage">
+      <svg id="circuit-board" viewBox="0 0 320 320" role="group" aria-label="Circuit board"></svg>
+      <div class="circuit-feedback" id="circuit-feedback" role="status" aria-live="polite"></div>
+    </div>
+    <div id="circuit-tray" class="circuit-tray" role="group" aria-label="Component tray"></div>
+    <div id="circuit-tools" class="game-toolbar" role="group" aria-label="Circuit tools">
+      <button class="tool-button" id="circuit-undo" type="button" disabled><svg aria-hidden="true"><use href="#i-undo"/></svg><span>Undo</span></button>
+      <button class="tool-button" id="circuit-reset" type="button" disabled><svg aria-hidden="true"><use href="#i-restart"/></svg><span>Reset</span></button>
+      <button class="tool-button hint-button" id="circuit-hint" type="button" aria-label="Hint"><span class="hint-count" aria-hidden="true" hidden></span><svg aria-hidden="true"><use href="#i-bulb"/></svg><span>Hint</span></button>
+      <button class="tool-button" id="circuit-guide-btn" type="button"><svg aria-hidden="true"><use href="#i-book"/></svg><span>Learn</span></button>
+      <button class="tool-button fit-button" id="circuit-fit" type="button" hidden><svg aria-hidden="true"><use href="#i-fit"/></svg><span>Fit</span></button>
+    </div>
+  </section>
+
+  <section id="home-screen" class="home-screen" aria-label="Home">
+    <header class="home-topbar">
+      <button class="icon-button sound-button" type="button" id="home-sound" aria-label="Sound" aria-pressed="true"><svg aria-hidden="true"><use href="#i-sound-hud"/></svg></button>
+      <button class="icon-button settings-button" id="home-settings" type="button" aria-label="Settings"><svg aria-hidden="true"><use href="#i-settings"/></svg></button>
+    </header>
+    <div class="home-brand">
+      <h1 class="home-logo"><span class="logo-arrow">CIRCUIT</span><span class="logo-escape">LAB</span></h1>
+      <p class="home-credit">by TBH</p>
+    </div>
+    <svg id="circuit-home-art" class="circuit-home-art" viewBox="0 0 320 180" aria-hidden="true"></svg>
+    <div class="home-actions">
+      <button class="modal-green home-play-btn" id="home-play" type="button"><svg aria-hidden="true"><use href="#i-play"/></svg><span>Play</span></button>
+      <button class="modal-btn home-levels-btn" id="home-levels" type="button"><svg aria-hidden="true"><use href="#i-grid"/></svg><span>Levels</span></button>
+      <button class="modal-btn home-guide-btn" id="home-guide" type="button"><svg aria-hidden="true"><use href="#i-book"/></svg><span>Field Guide</span></button>
+    </div>
+  </section>
+</main>
+
+<dialog id="circuit-dialog" aria-labelledby="circuit-dialog-title">
+  <div class="modal-shell">
+    <form method="dialog"><button class="icon-button modal-close" id="circuit-close" aria-label="Close"><svg aria-hidden="true"><use href="#i-close"/></svg></button></form>
+    <div class="modal-card" id="circuit-dialog-content"></div>
+  </div>
+</dialog>
+
+<div class="tbh-splash" id="tbh-splash" aria-hidden="true"><div class="tbh-splash-ring"></div><span class="tbh-splash-mark">TBH</span></div>
+<script type="module" src="js/app.js"></script>
+</body>
+</html>
