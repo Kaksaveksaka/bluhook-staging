@@ -19,13 +19,11 @@ export const AD_POLICY = Object.freeze({
   organicStartIntervalSec: 0,
   organicEndIntervalSec: 200,
   organicEndFrequencyLevel: 15,
-  nonOrganicIntervalSec: 45,
+  nonOrganicIntervalSec: 60,
   rewardQuietSec: 60,
-  nonOrganicRewardQuietSec: 0,
   rewardCooldownSec: 30,
   bannerForOrganic: false,
   bannerForNonOrganic: true,
-  bannerAllScreensForNonOrganic: true,
   bannerScreens: Object.freeze(['levels', 'results'])
 });
 
@@ -77,39 +75,23 @@ export class AdsController {
     this.busy = false;
     this.adsRemoved = false;
     this.banner = null;
-    this.stateListeners = new Set();
 
     if (this.attribution?.subscribe) {
       this.unsubscribeAttribution = this.attribution.subscribe(() => {
         if (this.isOrganic() && this.isSegmented() && !this.policy.bannerForOrganic) {
           this.hideBanner();
         }
-        this.notifyStateChanged();
       });
-    }
-  }
-
-  subscribe(listener) {
-    if (typeof listener !== 'function') return () => {};
-    this.stateListeners.add(listener);
-    return () => this.stateListeners.delete(listener);
-  }
-
-  notifyStateChanged() {
-    for (const listener of this.stateListeners) {
-      try { listener(); } catch {}
     }
   }
 
   setProvider(provider) {
     this.provider = provider;
-    this.notifyStateChanged();
   }
 
   setAdsRemoved(removed) {
     this.adsRemoved = Boolean(removed);
     if (this.adsRemoved) this.hideBanner();
-    this.notifyStateChanged();
   }
 
   isSegmented() {
@@ -166,10 +148,7 @@ export class AdsController {
       if (!Number.isFinite(requiredIntervalMs)) return false;
       const now = this.now();
       const elapsedSinceLast = this.lastInterstitial === -Infinity ? now - this.startedAt : now - this.lastInterstitial;
-      const rewardQuietSec = this.isOrganic(context)
-        ? Number(this.policy.rewardQuietSec ?? 60)
-        : Number(this.policy.nonOrganicRewardQuietSec ?? 0);
-      const rewardQuietMs = Math.max(0, rewardQuietSec) * 1000;
+      const rewardQuietMs = Number(this.policy.rewardQuietSec ?? 60) * 1000;
       return elapsedSinceLast >= requiredIntervalMs && now - this.lastReward >= rewardQuietMs;
     }
 
@@ -183,19 +162,15 @@ export class AdsController {
 
   bannerAllowed(context) {
     const screens = this.policy.bannerScreens ?? ['levels', 'results'];
-    if (this.adsRemoved || this.busy || context.custom) return false;
+    if (this.adsRemoved || this.busy || context.custom || !screens.includes(context.screen)) return false;
     if (this.isSegmented()) {
-      const isOrg = this.isOrganic(context);
-      const allowedForSegment = isOrg
+      const allowedForSegment = this.isOrganic(context)
         ? Boolean(this.policy.bannerForOrganic)
         : Boolean(this.policy.bannerForNonOrganic);
       if (!allowedForSegment) return false;
-      if ((isOrg || this.policy.bannerAllScreensForNonOrganic === false) && !screens.includes(context.screen)) {
-        return false;
-      }
       return this.ready('banner', context.screen);
     }
-    return screens.includes(context.screen) && context.level >= this.policy.firstAdLevel && this.ready('banner', context.screen);
+    return context.level >= this.policy.firstAdLevel && this.ready('banner', context.screen);
   }
 
   async show(format, placement, context = {}) {
@@ -297,9 +272,6 @@ export function createGameAdController(platform, options = {}) {
   }
   platform.adapter?.onEntitlementsChanged?.(({adsRemoved}) => {
     controller.setAdsRemoved(Boolean(adsRemoved));
-  });
-  platform.adapter?.onAdStateChanged?.(() => {
-    controller.notifyStateChanged();
   });
   return controller;
 }
