@@ -1,6 +1,19 @@
 {
   "games": [
     {
+      "id": "cable-garden",
+      "title": "Cable Link",
+      "repo": "Kaksaveksaka/arrow-escape-TBH",
+      "updatedAt": "2026-12-24T21:23:27.257Z",
+      "wipUrl": "./cable-garden/wip/",
+      "wipSha": "5d262fc",
+      "wipUpdatedAt": "2026-12-24T10:09:04.910Z",
+      "url": "./cable-garden/",
+      "thumbnail": "./cable-garden/assets/favicon.svg",
+      "branch": "monorepo",
+      "sha": "d08985f"
+    },
+    {
       "id": "infinity-loop",
       "title": "Infinity Loop",
       "repo": "Kaksaveksaka/arrow-escape-TBH",
@@ -138,20 +151,7 @@
       "thumbnail": "./depot-dash/assets/favicon.svg",
       "branch": "monorepo",
       "sha": "6480475"
-    },
-    {
-      "id": "cable-garden",
-      "title": "Cable Link",
-      "repo": "Kaksaveksaka/arrow-escape-TBH",
-      "updatedAt": "2026-12-24T10:09:04.910Z",
-      "wipUrl": "./cable-garden/wip/",
-      "wipSha": "5d262fc",
-      "wipUpdatedAt": "2026-12-24T10:09:04.910Z",
-      "url": "./cable-garden/",
-      "thumbnail": "./cable-garden/assets/favicon.svg",
-      "branch": "monorepo",
-      "sha": "6480475"
     }
   ],
-  "updatedAt": "2026-12-24T21:23:07.696Z"
+  "updatedAt": "2026-12-24T21:23:27.257Z"
 }
