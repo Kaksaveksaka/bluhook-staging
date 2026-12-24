@@ -105,8 +105,6 @@ const ads = new AdsController({
     }
   }
 });
-platform.adapter?.onAdStateChanged?.(() => ads.notifyStateChanged());
-ads.subscribe(() => { if (state) updateUI(); });
 const playServices = createPlayServicesSync(platform, {
   ads,
   cloudKey: LOOP_PROGRESS_KEY,
